@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CloseIcon, LogOutIcon, LogoMark, MenuIcon } from "@/components/icons";
-import { currentUser, workspace } from "@/lib/fake-data";
+import { currentUser } from "@/lib/fake-data";
+import { useStore } from "@/lib/store";
 import { isActive, mainNav, settingsNav, type NavItem } from "@/lib/nav";
 
 const tabs = mainNav.filter((item) => item.tab);
@@ -13,6 +14,7 @@ const menuItems = [...mainNav.filter((item) => !item.tab), settingsNav];
 /** The bar at the top on a phone: workspace name and a menu for the rest. */
 export function PhoneHeader() {
   const [open, setOpen] = useState(false);
+  const { workspace } = useStore();
   const menuId = useId();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -63,7 +65,7 @@ export function PhoneHeader() {
         <div
           id={menuId}
           hidden={!open}
-          className="absolute right-0 top-full mt-2 w-64 rounded-xl border border-line bg-paper p-2 shadow-lg"
+          className="toast-in absolute right-0 top-full mt-2 w-64 rounded-xl border border-line bg-paper p-2 shadow-lg"
         >
           <ul className="flex flex-col">
             {menuItems.map((item) => (
@@ -139,7 +141,7 @@ export function PhoneTabs() {
               <Link
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`${base} ${active ? "font-bold text-pen" : "text-muted hover:text-ink"}`}
+                className={`${base} transition-colors ${active ? "font-bold text-pen" : "text-muted hover:text-ink"}`}
               >
                 <Icon width={22} height={22} strokeWidth={active ? 2.2 : 1.8} />
                 {item.tab}
