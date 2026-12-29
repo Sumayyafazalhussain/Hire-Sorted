@@ -1,7 +1,14 @@
 "use client";
 
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
-import { AlertIcon, EyeIcon, EyeOffIcon } from "@/components/icons";
+import {
+  AlertIcon,
+  ChevronDownIcon,
+  CloseIcon,
+  EyeIcon,
+  EyeOffIcon,
+  SearchIcon,
+} from "@/components/icons";
 
 type FieldProps = {
   label: string;
@@ -10,17 +17,19 @@ type FieldProps = {
   error?: string;
   /** Shown on the right of the label, for example "Forgot password?". */
   labelAside?: ReactNode;
+  /** Adds "(optional)" after the label. */
+  optional?: boolean;
 };
 
-const inputBase =
-  "w-full min-h-12 rounded-[10px] border bg-paper px-3.5 text-base text-ink placeholder:text-pencil " +
-  "focus-visible:outline-offset-0";
+export const controlClass =
+  "w-full rounded-[10px] border bg-paper text-base text-ink placeholder:text-pencil " +
+  "transition-[border-color,box-shadow] duration-150 focus-visible:outline-offset-0";
 
-function inputClass(error?: string) {
-  return `${inputBase} ${error ? "border-danger" : "border-line-strong hover:border-pencil"}`;
+function borderClass(error?: string) {
+  return error ? "border-danger" : "border-line-strong hover:border-pencil";
 }
 
-// Pages stay in the page after you leave them, so ids must be unique:
+// Pages stay in the document after you leave them, so ids must be unique:
 // useId gives every field its own.
 function useFieldIds(hint?: ReactNode, error?: string) {
   const id = useId();
@@ -30,10 +39,20 @@ function useFieldIds(hint?: ReactNode, error?: string) {
   return { id, hintId, errorId, describedBy: describedBy || undefined };
 }
 
+export function FieldError({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <p id={id} className="flex items-start gap-1.5 text-sm text-danger">
+      <AlertIcon width={16} height={16} className="mt-0.5 shrink-0" />
+      {children}
+    </p>
+  );
+}
+
 function FieldFrame({
   id,
   label,
   labelAside,
+  optional,
   hint,
   hintId,
   error,
@@ -45,6 +64,7 @@ function FieldFrame({
       <div className="flex items-baseline justify-between gap-3">
         <label htmlFor={id} className="text-[15px] font-bold">
           {label}
+          {optional ? <span className="font-normal text-muted"> (optional)</span> : null}
         </label>
         {labelAside}
       </div>
@@ -54,12 +74,7 @@ function FieldFrame({
           {hint}
         </div>
       ) : null}
-      {error ? (
-        <p id={errorId} className="flex items-start gap-1.5 text-sm text-danger">
-          <AlertIcon width={16} height={16} className="mt-0.5 shrink-0" />
-          {error}
-        </p>
-      ) : null}
+      {error ? <FieldError id={errorId}>{error}</FieldError> : null}
     </div>
   );
 }
@@ -69,18 +84,56 @@ export function TextField({
   hint,
   error,
   labelAside,
+  optional,
   className = "",
   ...input
 }: FieldProps & ComponentProps<"input">) {
   const ids = useFieldIds(hint, error);
   return (
-    <FieldFrame label={label} hint={hint} error={error} labelAside={labelAside} {...ids}>
+    <FieldFrame
+      label={label}
+      hint={hint}
+      error={error}
+      labelAside={labelAside}
+      optional={optional}
+      {...ids}
+    >
       <input
         id={ids.id}
         aria-invalid={error ? true : undefined}
         aria-describedby={ids.describedBy}
-        className={`${inputClass(error)} ${className}`}
+        className={`${controlClass} ${borderClass(error)} min-h-12 px-3.5 ${className}`}
         {...input}
+      />
+    </FieldFrame>
+  );
+}
+
+export function TextArea({
+  label,
+  hint,
+  error,
+  labelAside,
+  optional,
+  className = "",
+  ...textarea
+}: FieldProps & ComponentProps<"textarea">) {
+  const ids = useFieldIds(hint, error);
+  return (
+    <FieldFrame
+      label={label}
+      hint={hint}
+      error={error}
+      labelAside={labelAside}
+      optional={optional}
+      {...ids}
+    >
+      <textarea
+        id={ids.id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={ids.describedBy}
+        className={`${controlClass} ${borderClass(error)} min-h-32 px-3.5 py-3 leading-relaxed ${className}`}
+        {...textarea}
       />
     </FieldFrame>
   );
@@ -91,19 +144,27 @@ export function PasswordField({
   hint,
   error,
   labelAside,
+  optional,
   ...input
 }: FieldProps & Omit<ComponentProps<"input">, "type">) {
   const ids = useFieldIds(hint, error);
   const [visible, setVisible] = useState(false);
   return (
-    <FieldFrame label={label} hint={hint} error={error} labelAside={labelAside} {...ids}>
+    <FieldFrame
+      label={label}
+      hint={hint}
+      error={error}
+      labelAside={labelAside}
+      optional={optional}
+      {...ids}
+    >
       <div className="relative">
         <input
           id={ids.id}
           type={visible ? "text" : "password"}
           aria-invalid={error ? true : undefined}
           aria-describedby={ids.describedBy}
-          className={`${inputClass(error)} pr-14`}
+          className={`${controlClass} ${borderClass(error)} min-h-12 px-3.5 pr-14`}
           {...input}
         />
         <button
@@ -111,7 +172,8 @@ export function PasswordField({
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? "Hide password" : "Show password"}
           aria-pressed={visible}
-          className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-[10px] text-muted hover:text-ink"
+          title={visible ? "Hide password" : "Show password"}
+          className="absolute inset-y-1 right-1 flex w-11 items-center justify-center rounded-lg text-muted transition-colors hover:bg-desk hover:text-ink"
         >
           {visible ? <EyeOffIcon /> : <EyeIcon />}
         </button>
@@ -120,25 +182,105 @@ export function PasswordField({
   );
 }
 
+/** A dropdown. The label sits above it in small text, for filter bars. */
 export function SelectField({
   label,
   children,
   className = "",
+  strongLabel = false,
+  error,
   ...select
-}: { label: string } & ComponentProps<"select">) {
+}: {
+  label: string;
+  strongLabel?: boolean;
+  error?: string;
+} & ComponentProps<"select">) {
+  const id = useId();
+  return (
+    <div className={`flex min-w-0 flex-col gap-1 ${className}`}>
+      <label htmlFor={id} className={strongLabel ? "text-[15px] font-bold" : "text-sm text-muted"}>
+        {label}
+      </label>
+      <div className="relative">
+        <select
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          className={`${controlClass} ${borderClass(error)} ${strongLabel ? "min-h-12" : "min-h-11"} min-w-0 appearance-none truncate pl-3 pr-10 text-[15px]`}
+          {...select}
+        >
+          {children}
+        </select>
+        <ChevronDownIcon
+          width={18}
+          height={18}
+          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted"
+        />
+      </div>
+      {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
+    </div>
+  );
+}
+
+/** A search box with a clear button. */
+export function SearchField({
+  label,
+  value,
+  onValueChange,
+  className = "",
+  ...input
+}: {
+  label: string;
+  value: string;
+  onValueChange: (value: string) => void;
+} & Omit<ComponentProps<"input">, "value" | "onChange">) {
   const id = useId();
   return (
     <div className={`flex min-w-0 flex-col gap-1 ${className}`}>
       <label htmlFor={id} className="text-sm text-muted">
         {label}
       </label>
-      <select
-        id={id}
-        className="min-h-11 w-full min-w-0 cursor-pointer rounded-[10px] border border-line-strong bg-paper px-3 text-[15px] text-ink hover:border-pencil"
-        {...select}
-      >
-        {children}
-      </select>
+      <div className="relative">
+        <SearchIcon
+          width={18}
+          height={18}
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+        />
+        <input
+          id={id}
+          type="search"
+          value={value}
+          onChange={(e) => onValueChange(e.target.value)}
+          className={`${controlClass} ${borderClass()} min-h-11 pl-10 pr-10 text-[15px] [&::-webkit-search-cancel-button]:hidden`}
+          {...input}
+        />
+        {value ? (
+          <button
+            type="button"
+            onClick={() => onValueChange("")}
+            aria-label="Clear search"
+            className="absolute right-1 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted hover:bg-desk hover:text-ink"
+          >
+            <CloseIcon width={16} height={16} />
+          </button>
+        ) : null}
+      </div>
     </div>
+  );
+}
+
+export function Checkbox({
+  label,
+  hideLabel = false,
+  className = "",
+  ...input
+}: { label: ReactNode; hideLabel?: boolean } & Omit<ComponentProps<"input">, "type">) {
+  return (
+    <label
+      className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-2.5 text-[15px] ${className}`}
+    >
+      <input type="checkbox" className="size-[18px] shrink-0 cursor-pointer" {...input} />
+      <span className={hideLabel ? "sr-only" : undefined}>{label}</span>
+    </label>
   );
 }
