@@ -56,4 +56,96 @@
     outline: 3px solid var(--color-pen);
     outline-offset: 2px;
   }
+
+  ::selection {
+    background: var(--color-highlighter);
+    color: var(--color-ink);
+  }
+
+  /* Tailwind gives buttons the arrow pointer. Show the hand, as links do. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  select,
+  label[for] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  input[type="checkbox"] {
+    accent-color: var(--color-pen);
+  }
+
+  dialog::backdrop {
+    background: rgb(28 36 51 / 0.45);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+}
+
+/* One small entrance for messages and panels that answer an action. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Home page: the highlighter marks the proof, one line after another. */
+@keyframes sweep {
+  to {
+    background-size: 100% 100%;
+  }
+}
+
+@keyframes note-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+
+@layer utilities {
+  .toast-in {
+    animation: rise-in 180ms ease-out;
+  }
+  .spin {
+    animation: spin 800ms linear infinite;
+  }
+  .sweep {
+    background: linear-gradient(var(--color-highlighter), var(--color-highlighter)) no-repeat 0 0 / 0% 100%;
+    -webkit-box-decoration-break: slice;
+    box-decoration-break: slice;
+    animation: sweep 700ms cubic-bezier(0.3, 0.7, 0.4, 1) forwards;
+  }
+  .note-in {
+    animation: note-in 450ms ease-out backwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-in,
+  .note-in {
+    animation: none;
+  }
+  .sweep {
+    animation: none;
+    background-size: 100% 100%;
+  }
+  .spin {
+    animation-duration: 2.4s;
+  }
 }
