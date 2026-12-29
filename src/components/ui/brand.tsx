@@ -66,8 +66,12 @@ const dotClass: Record<CandidateStatus, string> = {
 export function StatusBadge({ status }: { status: CandidateStatus }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-sm">
-      <span className={`size-2 shrink-0 rounded-full ${dotClass[status]}`} aria-hidden="true" />
+      <StatusDot status={status} />
       {statusLabels[status]}
     </span>
   );
+}
+
+export function StatusDot({ status, className = "" }: { status: CandidateStatus; className?: string }) {
+  return <span className={`size-2 shrink-0 rounded-full ${dotClass[status]} ${className}`} aria-hidden="true" />;
 }
