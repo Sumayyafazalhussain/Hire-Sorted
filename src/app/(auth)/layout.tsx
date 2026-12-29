@@ -7,7 +7,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="grid min-h-dvh bg-paper lg:grid-cols-2">
       <div className="flex flex-col px-5 py-6 sm:px-10 lg:px-16 lg:py-10">
-        <Link href="/login" className="self-start rounded-md" aria-label="HireSorted, log in">
+        <Link href="/" className="self-start rounded-md" aria-label="HireSorted home">
           <Logo />
         </Link>
         <main className="flex flex-1 flex-col pb-10 pt-12 sm:justify-center sm:py-10">
@@ -33,9 +33,9 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
           </figcaption>
           <ol className="flex flex-col">
             {[
-              { name: "Hira Baig", city: "Lahore", score: 92, label: "Strong" as const },
-              { name: "Usman Qureshi", city: "Islamabad", score: 85, label: "Strong" as const },
-              { name: "Mahnoor Akhtar", city: "Lahore", score: 74, label: "Good" as const },
+              { name: "Hira Baig", city: "Lahore", score: 91, label: "Strong" as const },
+              { name: "Usman Qureshi", city: "Islamabad", score: 86, label: "Strong" as const },
+              { name: "Areeba Khalid", city: "Karachi", score: 77, label: "Good" as const },
             ].map((person, i) => (
               <li
                 key={person.name}
