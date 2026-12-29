@@ -1,13 +1,21 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { InboxIcon } from "@/components/icons";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { ChevronRightIcon, InboxIcon } from "@/components/icons";
+import { EmptyState } from "@/components/ui/bits";
 import { Score, StatusBadge } from "@/components/ui/brand";
-import { Button, ButtonLink, buttonClass } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/fields";
-import { formatDaysAgo, scoreLabel } from "@/lib/candidates";
-import { TODAY, applications, inboxEmails, jobs, type Application } from "@/lib/fake-data";
-import { mainNav } from "@/lib/nav";
+import {
+  assessAll,
+  byBestMatch,
+  formatDaysAgo,
+  formatDaysAgoInSentence,
+  type Assessed,
+} from "@/lib/candidates";
+import { TODAY } from "@/lib/fake-data";
+import { useStore } from "@/lib/store";
 
 const ranges = [
   { value: "7", label: "Last 7 days", days: 7, phrase: "in the last 7 days" },
@@ -20,35 +28,41 @@ type RangeValue = (typeof ranges)[number]["value"];
 const DEFAULT_JOB = "all";
 const DEFAULT_RANGE: RangeValue = "30";
 
-const openJobs = jobs.filter((job) => job.status === "open");
-const openJobIds = new Set(openJobs.map((job) => job.id));
-const jobTitle = (id: string) => jobs.find((job) => job.id === id)?.title ?? "";
-
 export function DashboardView() {
+  const { jobs, applications, emails } = useStore();
   const [jobId, setJobId] = useState(DEFAULT_JOB);
   const [rangeValue, setRangeValue] = useState<RangeValue>(DEFAULT_RANGE);
   const range = ranges.find((r) => r.value === rangeValue) ?? ranges[1];
+
+  const openJobs = jobs.filter((job) => job.status === "open");
+  const openJobIds = new Set(openJobs.map((job) => job.id));
+  const jobTitle = (id: string) => jobs.find((job) => job.id === id)?.title ?? "";
+  const assessed = useMemo(() => assessAll(applications, jobs), [applications, jobs]);
 
   // Everything below comes from the same filtered list, so the numbers and
   // the lists always match the filters.
   const matchesJob = (id: string | null) => (jobId === "all" ? true : id === jobId);
   const inRange = (daysAgo: number) => daysAgo < range.days;
 
-  const apps = applications.filter(
+  const apps = assessed.filter(
     (a) => openJobIds.has(a.jobId) && matchesJob(a.jobId) && inRange(a.importedDaysAgo),
   );
   const notReviewed = apps.filter((a) => a.status === "new").length;
   const pending = apps.filter((a) => a.status === "pending").length;
-  const waitingInInbox = inboxEmails.filter(
-    (e) => !e.imported && matchesJob(e.jobId) && inRange(e.daysAgo),
+  // Counted the same way as "with a CV to import" on the Inbox screen.
+  const waitingInInbox = emails.filter(
+    (e) =>
+      !e.imported &&
+      e.attachments.length > 0 &&
+      (jobId === "all" || e.jobId === jobId || (e.jobId === null && e.match === "possible")) &&
+      inRange(e.daysAgo),
   ).length;
+  const inboxHref = `/inbox?date=${rangeValue}${jobId === "all" ? "" : `&job=${jobId}`}`;
 
   const shownJobs = openJobs.filter((job) => matchesJob(job.id));
   const jobRows = shownJobs.map((job) => {
     const forJob = apps.filter((a) => a.jobId === job.id);
-    const best = forJob
-      .filter((a) => a.status !== "rejected")
-      .sort((a, b) => b.score - a.score)[0];
+    const best = forJob.filter((a) => a.status !== "rejected").sort(byBestMatch)[0];
     return {
       job,
       notReviewed: forJob.filter((a) => a.status === "new").length,
@@ -131,9 +145,9 @@ export function DashboardView() {
               {waitingInInbox === 1 ? "hasn’t" : "haven’t"} been imported yet.
             </span>
           </p>
-          <ScreenLink href="/inbox" variant="secondary">
+          <ButtonLink href={inboxHref} variant="secondary" className="shrink-0">
             Open inbox
-          </ScreenLink>
+          </ButtonLink>
         </section>
       ) : null}
 
@@ -153,7 +167,12 @@ export function DashboardView() {
               className="flex flex-col gap-4 p-4 md:grid md:grid-cols-[minmax(0,1.5fr)_5.5rem_5.5rem_minmax(0,1.4fr)_auto] md:items-center md:gap-5 md:px-5"
             >
               <div className="min-w-0">
-                <p className="font-bold">{job.title}</p>
+                <Link
+                  href={`/screening?job=${job.id}`}
+                  className="font-bold hover:text-pen hover:underline decoration-2 underline-offset-[3px]"
+                >
+                  {job.title}
+                </Link>
                 <p className="text-sm text-muted">
                   <span className="font-bold text-ink">{job.code}</span>
                   <span className="ml-2">{job.city}</span>
@@ -170,19 +189,20 @@ export function DashboardView() {
                       <span className="text-sm text-muted">Best match</span>
                       <span className="truncate font-bold">{best.name}</span>
                     </p>
-                    <Score
-                      score={best.score}
-                      label={scoreLabel(best.score, best.missingMustHave)}
-                      size="sm"
-                    />
+                    <Score score={best.score} label={best.label} size="sm" />
                   </div>
                 ) : (
                   <p className="text-sm text-muted">No CVs imported {range.phrase}.</p>
                 )}
               </div>
-              <ScreenLink href={`/screening?job=${job.id}`} variant="secondary">
+              <ButtonLink
+                href={`/screening?job=${job.id}`}
+                variant="secondary"
+                className="shrink-0"
+                aria-label={`Review ${job.title}`}
+              >
                 Review
-              </ScreenLink>
+              </ButtonLink>
             </li>
           ))}
         </ul>
@@ -200,15 +220,12 @@ export function DashboardView() {
           ) : null}
         </div>
         {recent.length === 0 ? (
-          <div className="flex flex-col items-start gap-4 rounded-2xl border border-dashed border-line-strong bg-paper p-5">
-            <div>
-              <p className="font-bold">No CVs imported {range.phrase}.</p>
-              <p className="mt-1 text-[15px] text-muted">
-                Import CVs from your inbox, or choose a longer time in the filters.
-              </p>
-            </div>
-            <ScreenLink href="/inbox">Open inbox</ScreenLink>
-          </div>
+          <EmptyState
+            title={`No CVs imported ${range.phrase}.`}
+            action={<ButtonLink href="/inbox">Open inbox</ButtonLink>}
+          >
+            Import CVs from your inbox, or choose a longer time in the filters.
+          </EmptyState>
         ) : (
           <div className="rounded-2xl border border-line bg-paper">
             <div
@@ -223,7 +240,7 @@ export function DashboardView() {
             </div>
             <ul className="divide-y divide-line-soft">
               {recent.map((a) => (
-                <RecentRow key={a.id} application={a} />
+                <RecentRow key={a.id} application={a} jobTitle={jobTitle(a.jobId)} />
               ))}
             </ul>
           </div>
@@ -251,61 +268,34 @@ function Count({ value, label }: { value: number; label: string }) {
   );
 }
 
-function RecentRow({ application: a }: { application: Application }) {
+function RecentRow({ application: a, jobTitle }: { application: Assessed; jobTitle: string }) {
   const when = formatDaysAgo(a.importedDaysAgo, TODAY);
-  const whenInSentence = when === "Today" || when === "Yesterday" ? when.toLowerCase() : when;
   return (
-    <li className="flex flex-col gap-2 p-4 md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.3fr)_6rem_minmax(0,1fr)_7.5rem] md:items-center md:gap-4 md:px-5">
+    <li className="relative flex flex-col gap-2 p-4 transition-colors hover:bg-mist md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.3fr)_6rem_minmax(0,1fr)_7.5rem] md:items-center md:gap-4 md:px-5">
       <div className="min-w-0">
-        <p className="truncate font-bold">{a.name}</p>
+        <Link
+          href={`/screening?job=${a.jobId}&candidate=${a.id}`}
+          className="block truncate font-bold after:absolute after:inset-0 after:content-[''] hover:text-pen"
+        >
+          {a.name}
+        </Link>
         <p className="truncate text-sm text-muted">{a.city}</p>
       </div>
       <p className="flex flex-wrap gap-x-1 text-sm text-muted md:contents">
         <span className="md:text-[15px] md:text-ink">
-          {jobTitle(a.jobId)}
+          {jobTitle}
           <span className="md:hidden">,</span>
         </span>
-        <span className="md:hidden">imported {whenInSentence}</span>
+        <span className="md:hidden">imported {formatDaysAgoInSentence(a.importedDaysAgo, TODAY)}</span>
         <span className="hidden md:inline">{when}</span>
       </p>
       <div className="flex items-center justify-between gap-4 md:contents">
-        <Score score={a.score} label={scoreLabel(a.score, a.missingMustHave)} size="sm" />
-        <StatusBadge status={a.status} />
+        <Score score={a.score} label={a.label} size="sm" />
+        <span className="flex items-center justify-between gap-2">
+          <StatusBadge status={a.status} />
+          <ChevronRightIcon width={16} height={16} className="hidden text-muted md:block" />
+        </span>
       </div>
     </li>
-  );
-}
-
-/**
- * A button that opens another screen. Screens that aren't built yet show the
- * button greyed out, the same way the menu marks them "Soon".
- */
-function ScreenLink({
-  href,
-  variant = "primary",
-  children,
-}: {
-  href: string;
-  variant?: "primary" | "secondary";
-  children: ReactNode;
-}) {
-  const path = href.split("?")[0];
-  const ready = mainNav.some((item) => item.href === path && item.ready);
-  if (!ready) {
-    return (
-      <button
-        type="button"
-        disabled
-        title="This screen is built in a later step"
-        className={`${buttonClass({ variant })} shrink-0`}
-      >
-        {children}
-      </button>
-    );
-  }
-  return (
-    <ButtonLink href={href} variant={variant} className="shrink-0">
-      {children}
-    </ButtonLink>
   );
 }
