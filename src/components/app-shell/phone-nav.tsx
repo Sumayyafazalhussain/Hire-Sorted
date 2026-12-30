@@ -3,16 +3,18 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { logOut } from "@/app/(app)/actions";
 import { CloseIcon, LogOutIcon, LogoMark, MenuIcon } from "@/components/icons";
 import { pageWidth } from "@/lib/page-width";
 import { useStore } from "@/lib/store";
 import { isActive, mainNav, settingsNav, type NavItem } from "@/lib/nav";
+import { InventedDataSwitch } from "./invented-data-switch";
 
 const tabs = mainNav.filter((item) => item.tab);
 const menuItems = [...mainNav.filter((item) => !item.tab), settingsNav];
 
 /** The bar at the top on a phone: workspace name and a menu for the rest. */
-export function PhoneHeader() {
+export function PhoneHeader({ invented }: { invented: boolean }) {
   const [open, setOpen] = useState(false);
   const { workspace, user } = useStore();
   const pathname = usePathname();
@@ -80,14 +82,19 @@ export function PhoneHeader() {
               <p className="font-bold">{user.name}</p>
               <p className="break-all text-muted">{user.email}</p>
             </div>
-            <Link
-              href="/login"
-              onClick={() => setOpen(false)}
-              className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-[15px] hover:bg-desk"
-            >
-              <LogOutIcon className="shrink-0" />
-              Log out
-            </Link>
+            {/* Logs out on this device only. */}
+            <form action={logOut}>
+              <button
+                type="submit"
+                className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[15px] hover:bg-desk"
+              >
+                <LogOutIcon className="shrink-0" />
+                Log out
+              </button>
+            </form>
+            <div className="mt-2 empty:hidden">
+              <InventedDataSwitch on={invented} />
+            </div>
           </div>
         </div>
       </div>
