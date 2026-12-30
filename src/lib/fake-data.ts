@@ -475,8 +475,8 @@ export const sentEmailSeeds: (Pick<SentEmail, "id" | "applicationId" | "template
 /** Bulk emails go out slowly, with a limit per day. */
 export const DAILY_EMAIL_LIMIT = 200;
 
-/** The workspace's own AI key. Only its last 4 characters are kept here. */
-export type AiSetting = { provider: AiProviderId; keyEnd: string; addedDaysAgo: number };
+/** The workspace's own AI key. Only how it starts and its last 4 characters are kept here. */
+export type AiSetting = { provider: AiProviderId; keyStart: string; keyEnd: string; addedDaysAgo: number };
 
 export type Settings = {
   /** Unused candidates are deleted after this many months. */
@@ -491,5 +491,5 @@ export const defaultSettings: Settings = {
   retentionMonths: 12,
   twoStep: false,
   mailboxDelete: false,
-  ai: { provider: "anthropic", keyEnd: "x7Qa", addedDaysAgo: 34 },
+  ai: { provider: "anthropic", keyStart: "sk-ant-", keyEnd: "x7Qa", addedDaysAgo: 34 },
 };
