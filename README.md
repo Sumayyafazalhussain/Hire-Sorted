@@ -1,36 +1,37 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# HireSorted
 
-## Getting Started
+HireSorted is a web app for HR teams at small and mid-size companies. HR connects the inbox where CVs arrive, imports the CVs for one job, and gets a ranked shortlist in which every score points to the line in the CV that proves it. The AI ranks and drafts; HR makes every decision.
 
-First, run the development server:
+- [PLAN.md](PLAN.md): what the app must do, the security rules and the database tables
+- [PROGRESS.md](PROGRESS.md): everything built so far, screen by screen
+- [CLAUDE.md](CLAUDE.md): how the work is done, step by step
+
+## Run it on your computer
+
+You need Node.js 22 or later.
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open http://localhost:3000. The screens use invented data that resets when the page is reloaded.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Keys
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The Supabase project address and publishable key go in `.env.local`, which is never committed:
 
-## Learn More
+```bash
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+```
 
-To learn more about Next.js, take a look at the following resources:
+Never put a secret key in this file under a `NEXT_PUBLIC_` name: anything named that way is sent to the browser.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Checks
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npx tsc --noEmit   # types
+npm run lint       # code rules
+npm run build      # production build
+```
