@@ -1,12 +1,8 @@
 import { ToastProvider } from "@/components/ui/toast";
-import { StoreProvider } from "@/lib/store";
 
-// Everything after login shares one store of fake data, so a decision made
-// on one screen shows on the others.
+// Everything after login. Workspace setup and the app screens share the
+// toast messages, so "Your workspace is ready" still shows after moving on.
+// Who is signed in is checked in each page and layout below, on the server.
 export default function SignedInLayout({ children }: LayoutProps<"/">) {
-  return (
-    <StoreProvider>
-      <ToastProvider>{children}</ToastProvider>
-    </StoreProvider>
-  );
+  return <ToastProvider>{children}</ToastProvider>;
 }
