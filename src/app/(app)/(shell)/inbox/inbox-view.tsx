@@ -17,6 +17,7 @@ import { SearchField, SelectField } from "@/components/ui/fields";
 import { useToast } from "@/components/ui/toast";
 import { formatDaysAgo } from "@/lib/candidates";
 import { TODAY, type FileType } from "@/lib/fake-data";
+import { phoneBleed } from "@/lib/page-width";
 import { useStore, type ImportPlan, type StoredEmail } from "@/lib/store";
 
 const dateRanges = [
@@ -342,7 +343,7 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
       ) : (
         <div className="flex flex-col gap-3">
           {/* Choose emails, then import. Sticks to the top while scrolling. */}
-          <div className="sticky top-[61px] z-10 -mx-4 md:top-0 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-line bg-desk/95 px-4 py-2.5 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:bg-paper/95 sm:px-4">
+          <div className={`sticky top-[61px] z-10 md:top-0 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-line bg-desk/95 ${phoneBleed} py-2.5 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:bg-paper/95 sm:px-4`}>
             <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px]">
               <input
                 ref={selectAllRef}
