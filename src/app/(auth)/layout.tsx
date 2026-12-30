@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { Logo, Score } from "@/components/ui/brand";
+import { pageWidth } from "@/lib/page-width";
 
 // Login, signup and password pages: the form on the left, and on a laptop
 // an example shortlist on the right that shows what the app does.
 export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="grid min-h-dvh bg-paper lg:grid-cols-2">
-      <div className="flex flex-col px-5 py-6 sm:px-10 lg:px-16 lg:py-10">
+      <div className={`${pageWidth} flex flex-col py-6 lg:py-10`}>
         <Link href="/" className="self-start rounded-md" aria-label="HireSorted home">
           <Logo />
         </Link>
