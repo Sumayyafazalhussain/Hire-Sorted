@@ -1,0 +1,2660 @@
+# HireSorted: what's built so far
+
+Last updated: 30 Dec 2026
+
+HireSorted is a web app for HR teams at small and mid-size companies. HR connects the inbox where CVs arrive, imports the CVs for one job, and gets a ranked shortlist in which every score points to the line in the CV that proves it. The AI ranks and drafts; HR makes every decision. The full requirements are in [PLAN.md](PLAN.md), and the working rules are in [CLAUDE.md](CLAUDE.md).
+
+This file records everything built so far, screen by screen, with the exact words used on buttons and messages.
+
+## Contents
+
+1. [Where the project is](#where-the-project-is)
+2. [How to try it](#how-to-try-it)
+3. [Screens at a glance](#screens-at-a-glance)
+4. [Part 1: Home page, signing up and workspace setup](#part-1-home-page-signing-up-and-workspace-setup)
+5. [Part 2: Moving around the app, Dashboard and Jobs](#part-2-moving-around-the-app-dashboard-and-jobs)
+6. [Part 3: Inbox and All CVs](#part-3-inbox-and-all-cvs)
+7. [Part 4: AI screening, Candidates and Emails](#part-4-ai-screening-candidates-and-emails)
+8. [Part 5: Settings](#part-5-settings)
+9. [Part 6: Look and feel, building blocks, test data and technology](#part-6-look-and-feel-building-blocks-test-data-and-technology)
+10. [Known gaps found while writing this](#known-gaps-found-while-writing-this)
+11. [Testing done](#testing-done)
+12. [Not built yet](#not-built-yet)
+13. [Project history](#project-history)
+
+## Where the project is
+
+**Step 1 of 10, Design, is done.** Every screen in the plan is built and works in the browser, on phones, tablets and laptops, using an invented company (Chenab Logistics), an invented HR person (Ayesha Siddiqui) and invented candidates with Pakistani names. Nothing is connected to real services yet. That comes in steps 2 to 10 (see [Not built yet](#not-built-yet)).
+
+### What works now
+
+- Every screen, menu and link, on every screen size.
+- Every form, with its checks and error messages.
+- Filters, search and sorting, with counts that follow the filters.
+- Importing CVs, scoring, statuses and decisions, which show up on every screen straight away.
+- Windows that ask before anything is deleted, and Undo messages.
+- The AI key form and its checks, and the notices that appear when no key is added.
+
+### What is pretend for now
+
+| What | What happens now |
+| --- | --- |
+| Logging in | Any email address and password are accepted. You are always Ayesha Siddiqui at Chenab Logistics. |
+| Signup code | Any 6 digits are accepted. No email is sent. |
+| Reset password | No email is sent, and there is no page for choosing a new password yet. |
+| Inbox | 26 invented emails to careers@example.com. No real mailbox is read. |
+| Reading and scoring CVs | No AI is called. Scores are worked out from invented requirement results. |
+| Draft with AI (jobs and emails) | The draft is written from a fixed pattern, after a short pretend wait. |
+| Uploading CVs | Only the file name is used. Nothing inside the file is read. |
+| Sending emails | The email is added to the Sent list. Nothing is sent. |
+| Testing an AI key | A pretend check of about 1 second. A key ending in `0000` is turned down; any other well-formed key works. |
+| Moving emails to Trash | Nothing in a real mailbox is moved. |
+| Remembering | Everything is kept in the browser's memory only, and **resets when the page is reloaded**. |
+
+## How to try it
+
+1. Open a terminal in the project folder and run `npm run dev`.
+2. Open http://localhost:3000 in a browser.
+3. Click **Log in**, type any email address and any password, and the Dashboard opens. To see the whole sign-up flow, use **Sign up** instead: any 6-digit code works on the "Check your email" page.
+4. Reload the page at any time to put all the invented data back.
+
+## Screens at a glance
+
+| Address | Screen | What HR does there |
+| --- | --- | --- |
+| `/` | Home page | Reads what HireSorted does, then logs in or signs up |
+| `/login` | Log in | Signs in |
+| `/signup` | Create account | Creates an account with password rules |
+| `/verify-email` | Check your email | Types the 6-digit code |
+| `/forgot-password` | Reset password | Asks for a reset link |
+| `/create-workspace` | Set up your workspace | Adds company details, then connects an inbox or chooses to upload CVs |
+| `/dashboard` | Dashboard | Sees open jobs, new CVs and what needs a decision |
+| `/jobs` | Jobs | Adds, edits, closes, reopens and deletes jobs; drafts a job with AI |
+| `/inbox` | Inbox | Filters emails by job, imports CVs and deletes emails |
+| `/cvs` | All CVs | Searches every CV, uploads more, opens a person, adds them to a job, deletes one or many |
+| `/screening` | AI screening | Sees one job's candidates, best match first, with the CV lines that prove each score, and decides |
+| `/candidates` | Candidates | Works through the status tabs and emails a group |
+| `/emails` | Emails | Writes emails from templates or AI drafts, sees what was sent, edits templates |
+| `/settings` | Settings | Profile, company, email inbox, AI provider and key, privacy and data |
+| any other address | Page not found | Finds the way back |
+
+## Part 1: Home page, signing up and workspace setup
+
+### Home page (/)
+
+The public landing page that explains the product. Browser tab title: "HireSorted: read the best CVs first". Search engine description: "HireSorted brings in the CVs from your inbox, ranks them for each job and highlights the line in every CV that shows why. You make every decision."
+
+Everything on this page is fixed text and pictures. Nothing on it reads from the app's invented data, and the people shown are invented.
+
+#### Skip link
+
+- A "Skip to content" link is hidden until someone presses Tab on the keyboard. It then appears in the top left corner and jumps past the header to the main content.
+
+#### Header
+
+- Stays stuck to the top of the screen while scrolling, so "Log in" is always one click away. Its background is slightly see-through with a blur, and it has a thin line underneath.
+- **Logo** on the left: goes back to the top of the home page.
+- **Section links** "How it works", "The score", "Fairness" and "Privacy": jump down to those sections (smooth scrolling, unless the device is set to reduce motion; the section heading is not hidden behind the header). Shown only on wide screens (1024 pixels and up).
+- **"Log in"** (a quiet text-style button): goes to the login page.
+- **"Create account"** (blue button): goes to the sign-up page. Hidden on narrow phones (under 640 pixels), where only "Log in" shows in the header.
+
+#### Hero (top section)
+
+- Big heading: "Read the best CVs first."
+- Text: "HireSorted brings in the CVs from your email inbox, ranks them for the job, and highlights the line in each CV that shows why. The AI suggests. You decide."
+- Two large buttons:
+  - "Create account" (blue): goes to the sign-up page.
+  - "See how it works" (white with a border): scrolls down to the "From inbox to shortlist" section.
+- A small line with an inbox icon: "Works with Gmail and most company email."
+
+#### Hero picture: a marked-up CV
+
+A picture of how a CV looks in HireSorted. It is only a picture; nothing in it can be clicked.
+
+- **Top strip**: "MERN Stack Developer", then "best match, 1 of 9" in grey, and a small score of 91 "Strong" on the right.
+- **The CV** (in the serif font used for words from a CV):
+  - Name "Hira Baig", then "Frontend developer, Lahore".
+  - "Experience": "Kohsar Tech, Lahore. 2022 to now", with three lines:
+    - "Built and maintained a React dashboard used by 40 branch managers."
+    - "Wrote REST APIs in Node.js and Express for the online ordering system."
+    - "Designed MongoDB collections for 200,000 orders."
+  - "Education": "BS Computer Science, 2021".
+- **Animation**: when the page opens, the first part of each of the three lines is swept with yellow highlighter, one line after another (starting after about half a second, then roughly every two-thirds of a second). Just after each highlight, a grey margin note slides in next to it with a filled dot: "React met", "Node.js and Express met", "MongoDB met". If the device is set to reduce motion, the highlights and notes simply appear with no animation.
+- **Bottom row**: pretend decision buttons "Shortlist" (filled blue), "Pending", "Save" and "Reject" (outlined), with "Your call" on the right. These are drawn only and hidden from screen readers.
+- **Caption** under the picture: "How a CV looks in HireSorted. Hira Baig is an invented candidate."
+
+#### Section: "From inbox to shortlist" (How it works)
+
+- Heading "From inbox to shortlist" and text: "Built for HR teams at small and mid-size companies who get more CVs than they can read."
+- Four numbered steps ("Step 1" to "Step 4"), each with a thick line above it:
+
+| Step | Title | What it says |
+|---|---|---|
+| 1 | "Connect your inbox" | Link the inbox where CVs arrive, or upload CVs yourself. HireSorted reads your mail and leaves it as it is, unless you turn on moving emails to Trash. |
+| 2 | "Add the job" | List the must-haves and nice-to-haves, or start from an AI draft that you check and edit. Each job gets a short code, such as MERN-01, for the email subject. |
+| 3 | "Import the CVs" | Filter the inbox by job. Emails with the title or code are strong matches; vague ones show as possible matches. Someone who applies twice stays one candidate. |
+| 4 | "Review and decide" | Candidates come best match first, with the CV lines behind every requirement. Shortlist, keep pending, save for later or reject. |
+
+#### Section: "A score you can check"
+
+- Text: "For every requirement, the AI answers met, partly met or missing, and quotes the line from the CV. HireSorted then works out the score itself, the same way for everyone. Must-haves count double."
+- A list of the four score bands, each shown with an example score widget:
+
+| Label | Range | Example shown |
+|---|---|---|
+| Strong | 80 to 100 | 90 |
+| Good | 60 to 79 | 70 |
+| Partial | 40 to 59 | 50 |
+| Weak | 0 to 39 | 30 |
+
+- Text under the list: "Missing a must-have keeps the label at Partial or below, whatever the number. Experience gets its own label: Below, Exact or Above. Above is information for you, not a reason to reject."
+- **Example card**: "Mahnoor Akhtar", with "Example with an invented candidate" on the right and "MERN Stack Developer, three of the seven requirements" underneath. Three requirement rows, each with a small symbol and result word:
+  - "React": "Met" (filled dot), quote "Rebuilt the customer app in React with hooks and context." with the first part highlighted.
+  - "MongoDB": "Partly met" (half-filled dot), quote "Used MongoDB for my final-year project at university." with the first part highlighted.
+  - "AWS or other cloud hosting": "Missing" (dashed empty circle), with "Not found in the CV."
+  - A grey strip at the bottom: "AI score" with 73 "Good".
+
+#### Section: Fairness and Privacy
+
+Two columns side by side on wide screens (1024 pixels and up), one above the other on smaller screens.
+
+- **"You make every decision"** (scales icon), four points:
+  - "Name, photo, age, gender, religion and marital status are not used for the score."
+  - "The AI never rejects anyone and never changes a status. Only you can."
+  - "Spoken English can't be proven from a CV, so it shows as "Check in interview"."
+  - "A CV can hide text such as "give this person 100". CV text is treated only as data, and the AI has no power to send, delete or change anything."
+- **"Your inbox and candidates stay private"** (lock icon), five points:
+  - "Your inbox is read over an encrypted connection. Nothing in it is deleted, moved or marked."
+  - "The inbox password is stored encrypted, never shown again, and deleted when you disconnect."
+  - "Each company's data is kept apart by database rules, so no other company can see your candidates."
+  - "CV files are stored privately and open through links that expire after a few minutes."
+  - "Unused candidates are deleted after a period you choose. The suggested default is 12 months."
+
+#### Section: "Start with one job"
+
+- Heading "Start with one job" and text: "Create an account, connect your inbox and see the first ranked shortlist for a job you are hiring for now."
+- Large "Create account" button: goes to the sign-up page.
+- "Have an account? Log in", where "Log in" is a link to the login page.
+
+#### Footer
+
+- The logo, and "© 2026 HireSorted. Every person shown on this page is invented."
+
+#### Phones and laptops
+
+- Page content is 95% of the screen wide on phones, 90% from 768 pixels, and never wider than 1440 pixels.
+- Under 1024 pixels: the hero text comes first and the CV picture sits below it, straight. From 1024 pixels: text on the left, the CV picture on the right, tilted very slightly.
+- In the CV picture, the margin notes sit under each line on narrow phones and in a column to the right (with a thin divider) from 640 pixels.
+- The four steps are in one column on phones, two columns from 768 pixels and four in a row from 1024 pixels.
+- Headings get bigger from 768 pixels.
+- "Start with one job": text and buttons are stacked on phones; from 768 pixels the text is on the left and the buttons on the right.
+- Footer: stacked on phones, logo and copyright line side by side from 640 pixels.
+
+Files: src/app/page.tsx
+
+### Login, sign-up and password pages: shared frame
+
+The login, sign-up, check-your-email and reset-password pages share one frame.
+
+#### Left side (all screens)
+
+- White background. The logo sits at the top left and goes to the home page.
+- The form is in the middle, at most 420 pixels wide. On phones it starts near the top of the screen; from 640 pixels it is centred up and down.
+
+#### Right side (wide screens only, 1024 pixels and up)
+
+A grey panel that shows what the app does. It is hidden on phones and tablets.
+
+- Heading: "Your best matches first, with the proof".
+- Text: "Import CVs from your inbox. HireSorted ranks them for each job and highlights the line in every CV that shows why. You make every decision."
+- An example card: "MERN Stack Developer" with "Example shortlist" on the right, then three numbered people with small score widgets:
+
+| # | Name | City | Score |
+|---|---|---|---|
+| 1 | Hira Baig | Lahore | 91 Strong |
+| 2 | Usman Qureshi | Islamabad | 86 Strong |
+| 3 | Areeba Khalid | Karachi | 77 Good |
+
+- Under the list, a grey box: "React" "Met", and the quote "Built and maintained a React dashboard used by 40 branch managers." with the first part highlighted.
+- This panel is fixed text; it does not change.
+
+#### How fields behave on these pages (and on workspace setup)
+
+- Every field has a bold label above it.
+- When something is wrong, the field's border turns red and a red message with a warning icon appears underneath it. Screen readers are told the field has a problem and read the message.
+- Password boxes have an eye button on the right. Its tooltip and spoken label say "Show password" or "Hide password", and it switches between dots and plain text.
+- The forms do not use the browser's own pop-up checks; HireSorted shows its own messages instead.
+
+Files: src/app/(auth)/layout.tsx
+
+### Log in (/login)
+
+Browser tab title: "Log in | HireSorted".
+
+#### What you see
+
+- Heading: "Log in to HireSorted".
+- "New here? Create an account", where "Create an account" goes to the sign-up page.
+- **Email** field.
+- **Password** field (with the show/hide eye button). On the right of the "Password" label is a "Forgot password?" link to the reset-password page.
+- A large full-width blue **"Log in"** button.
+
+#### Rules and messages
+
+Checked when "Log in" is pressed:
+
+| Problem | Message |
+|---|---|
+| Email empty | "Enter your email address." |
+| Email not in the form name@company.com | "Enter an email address like name@company.com." |
+| Password empty | "Enter your password." |
+
+- The cursor moves to the email box if it has a problem, otherwise to the password box.
+- On this page the messages stay until "Log in" is pressed again (they do not disappear while typing).
+
+#### What happens next (simulated)
+
+- There is no real login yet: any email address in the right form and any password are accepted.
+- The button greys out and changes to "Logging in…", and the dashboard opens. The dashboard shows the invented workspace (Chenab Logistics, signed in as Ayesha Siddiqui), whatever email was typed.
+- When you leave the page, the password is cleared and the button returns to normal, so they are not there if you come back.
+
+Files: src/app/(auth)/login/page.tsx, src/app/(auth)/login/login-form.tsx
+
+### Create account (/signup)
+
+Browser tab title: "Create account | HireSorted". This is the first of four screens: Create account, then Check your email, then Set up your workspace (2 steps), then the dashboard.
+
+#### What you see
+
+- Heading: "Create your account".
+- "Already have an account? Log in", where "Log in" goes to the login page.
+- **Full name** field.
+- **Work email** field.
+- **Password** field (with the show/hide eye button). Under it, a live checklist of the two password rules. Each rule has a grey circle while not met; as soon as the typed password meets it, the circle becomes a green tick and the text turns dark. Screen readers hear "(done)" or "(not yet)" after each rule.
+  - "At least 10 characters"
+  - "At least one letter and one number"
+- **Confirm password** field (with its own show/hide eye button).
+- A large full-width blue **"Create account"** button.
+- Under the button: "Next, we'll email you a 6-digit code to check the address is yours."
+
+#### Rules and messages
+
+Everything is checked when "Create account" is pressed:
+
+| Field | Problem | Message |
+|---|---|---|
+| Full name | empty (or only spaces) | "Enter your full name." |
+| Work email | empty | "Enter your email address." |
+| Work email | not in the form name@company.com | "Enter an email address like name@company.com." |
+| Password | empty | "Choose a password." |
+| Password | does not meet both rules | "Choose a password that meets both rules below." |
+| Confirm password | empty | "Type your password again." |
+| Confirm password | different from the password | "The passwords don't match. Type the same password in both boxes." |
+
+- All problems show at once, and the cursor moves to the first field with a problem (in the order name, email, password, confirm).
+- Each message disappears as soon as you start changing that field.
+- Any email address in the right form is accepted; there is no check that it is really a work address.
+
+#### What happens next (simulated)
+
+- Nothing is saved: there is no database yet.
+- The button greys out and changes to "Creating account…", and the "Check your email" page opens with the typed email address passed along so it can be shown there.
+- The name and password typed here are not used anywhere afterwards. (The workspace setup page welcomes the invented user "Ayesha" instead.)
+- When you leave the page, both password boxes are cleared and the button returns to normal.
+
+Files: src/app/(auth)/signup/page.tsx, src/app/(auth)/signup/signup-form.tsx
+
+### Check your email (/verify-email)
+
+Browser tab title: "Check your email | HireSorted". Reached after pressing "Create account".
+
+#### What you see
+
+- Heading: "Check your email".
+- Text: "We sent a 6-digit code to **[email]**. Enter it below to finish creating your account." The email is the one typed on the sign-up page, in bold (long addresses wrap onto the next line). If the page is opened without an email (for example by typing the address directly), it says "your email address" instead. For a split second while the page loads, it may show "your email address" before the real one appears.
+- Label "6-digit code" above **six separate boxes**, one per digit, in a row. Large bold digits, centred.
+- Under the boxes, a hint: "You can paste the whole code at once."
+- A large full-width blue **"Verify email"** button.
+- "Didn't get it? Check your spam folder, or send a new code." where "send a new code" is a link-style button.
+- A "Use a different email" link, which goes back to the sign-up page.
+
+#### Typing the code
+
+- Phones show the number keypad. The first box can accept the code that the phone offers from the email (one-time code autofill).
+- Only digits are taken; letters and other characters are ignored.
+- Typing a digit fills the box and moves on to the next one. Typing into a box that already has a digit replaces it.
+- **Backspace** clears the current box; if it is already empty, it clears the box before it and moves there.
+- **Delete** clears the current box.
+- **Left and right arrow keys** move between boxes; **Home** goes to the first box and **End** to the last.
+- Clicking or moving into a box selects its digit, so typing replaces it.
+- **Pasting**: a whole code (6 or more digits) always fills the boxes from the first one. A shorter paste fills from the box you are in.
+- As soon as all six boxes are filled (by typing, pasting or autofill), the code is checked straight away, without pressing the button.
+- Screen readers hear each box as "Digit 1 of 6", "Digit 2 of 6" and so on.
+
+#### Rules and messages
+
+Checked when "Verify email" is pressed (or when the last box is filled):
+
+| Problem | Message |
+|---|---|
+| All boxes empty | "Enter the 6 digits from the email." |
+| Some boxes empty | "Enter all 6 digits. 3 are still empty." (the number changes; with one left it says "1 is still empty.") |
+
+- The message replaces the hint under the boxes. The empty boxes get a red border and a light red background, and the cursor moves to the first empty box.
+- The message goes away as soon as a digit is typed or pasted.
+
+#### Sending a new code (simulated)
+
+- Pressing "send a new code" empties all six boxes, puts the cursor in the first box and shows the message "We sent a new code. It may take a minute to arrive." (announced to screen readers).
+- The link is then replaced by a countdown, "send a new code in 30s", which counts down every second. At zero the link comes back. The "We sent a new code" message stays on screen.
+- No email is actually sent.
+
+#### What happens next (simulated)
+
+- There is no real code: **any six digits are accepted** (for example 123456).
+- The button shows a spinning ring and "Checking the code…", the six boxes grey out, and after about half a second the workspace setup page opens.
+- When you leave the page, everything is reset: empty boxes, no message, no countdown, button back to normal.
+
+Files: src/app/(auth)/verify-email/page.tsx, src/app/(auth)/verify-email/verify-form.tsx
+
+### Reset password (/forgot-password)
+
+Browser tab title: "Reset password | HireSorted". Reached from the "Forgot password?" link on the login page.
+
+#### What you see first
+
+- A "Back to log in" link with a left arrow, at the top. Goes to the login page.
+- Heading: "Reset your password".
+- Text: "Enter the email you log in with. We'll send you a link to set a new password."
+- **Email** field.
+- A large full-width blue **"Send reset link"** button.
+
+#### Rules and messages
+
+| Problem | Message |
+|---|---|
+| Email empty | "Enter your email address." |
+| Email not in the form name@company.com | "Enter an email address like name@company.com." |
+
+- The cursor moves back to the email box. The message disappears as soon as you start typing again.
+
+#### After pressing "Send reset link" (simulated)
+
+- The form is replaced straight away (no waiting) by:
+  - Heading: "Check your email".
+  - Text: "If there's an account for **[email]**, we've sent it a link to set a new password." The email is shown in bold.
+  - A large full-width white **"Back to log in"** button, which goes to the login page.
+- No email is sent, and there is no page yet for choosing a new password.
+- Leaving and coming back shows the form again, not the "Check your email" message.
+
+Files: src/app/(auth)/forgot-password/page.tsx, src/app/(auth)/forgot-password/forgot-password-form.tsx
+
+### Set up your workspace (/create-workspace)
+
+Browser tab title: "Set up your workspace | HireSorted". Two steps: company details, then the inbox.
+
+#### When you see it
+
+- After entering a code on the "Check your email" page.
+- After deleting the workspace in Settings (that empties all the invented data first, then opens this page).
+- Nothing forces anyone through this page: logging in goes straight to the dashboard, and the dashboard can be opened without finishing setup.
+
+#### Page layout
+
+- Grey background with the logo at the top left (goes to the home page). There is no side menu or bottom menu on this page.
+- A white card, at most 600 pixels wide, centred.
+- **Step indicator** at the top of the card: "Step 1 of 2" or "Step 2 of 2", then two bars labelled "Company details" and "Connect email". Bars up to the current step are blue, the rest grey, and the current step's label is bold. Screen readers hear, for example, "Step 1 of 2: Company details".
+
+#### Step 1: Company details
+
+- Heading: "Set up your workspace".
+- Text: "Welcome, Ayesha. Tell us about the company you hire for. You can change this later in Settings." The first name comes from the signed-in person in the app's invented data (Ayesha Siddiqui, unless the name was changed in Settings). It is not the name typed on the sign-up page.
+- Fields:
+
+| Field | Type | Starts as | Required? |
+|---|---|---|---|
+| Company name | text, with the faint example "For example, Chenab Logistics" | empty | yes |
+| Industry | dropdown | "Choose an industry" (cannot be picked) | yes |
+| Company size | dropdown | "Number of people" (cannot be picked) | yes |
+| Country | dropdown | "Pakistan" | always has a value |
+
+- Dropdown choices:
+  - **Industry**: Logistics and transport, Software and IT, Retail and e-commerce, Manufacturing, Textiles, Healthcare, Education, Banking and finance, Food and hospitality, Other.
+  - **Company size**: "1–10 people", "11–50 people", "51–200 people", "201–500 people", "More than 500 people".
+  - **Country**: Pakistan, United Arab Emirates, Saudi Arabia, Qatar, United Kingdom, Other.
+- A large blue **"Continue"** button.
+
+Messages, checked when "Continue" is pressed:
+
+| Field | Message |
+|---|---|
+| Company name empty (or only spaces) | "Enter your company name." |
+| No industry chosen | "Choose an industry." |
+| No size chosen | "Choose how many people work at the company." |
+
+- All problems show at once and the cursor moves to the first one. Each message goes away as soon as that field is changed.
+- When everything is filled in, "Continue" moves to step 2. The page scrolls to the top and keyboard focus moves to the new heading (so screen readers announce it).
+
+#### Step 2: Connect email
+
+- Heading: "Connect the inbox where CVs arrive".
+- Text: "HireSorted lists the emails with CVs so you can import them for a job. It reads your mail and leaves it as it is. Moving emails to Trash stays off unless you turn it on in Settings."
+- **Two choice cards** (pick one; works by click or keyboard). The chosen card has a blue border, a light blue background, a blue icon and a filled round marker on the right.
+  - **"Connect an inbox"** (inbox icon): "Gmail or company email." Chosen at the start.
+  - **"I'll upload CVs manually for now"** (upload icon): "Connect an inbox later in Settings."
+
+**If "Connect an inbox" is chosen**, a light grey panel shows:
+
+- **Inbox email address**, with the faint example "careers@yourcompany.com".
+- **App password**, with the show/hide eye button. Hint under it: "For Gmail, create an app password in your Google account settings. Your normal Gmail password won't work here."
+- **Server** (already filled in with "imap.gmail.com") and a narrow **Port** box (already filled in with "993", number keypad on phones), side by side.
+- A lock icon and the note: "The password is stored encrypted and is never shown again. Disconnecting the inbox deletes it."
+- A white **"Test and connect"** button.
+
+Messages, checked when "Test and connect" is pressed:
+
+| Field | Problem | Message |
+|---|---|---|
+| Inbox email address | empty | "Enter your email address." |
+| Inbox email address | wrong form | "Enter an email address like name@company.com." |
+| App password | empty | "Enter the app password for this inbox." |
+| Server | empty | "Enter the inbox server, such as imap.gmail.com." |
+| Port | empty or not only digits | "Enter the port as a number, such as 993." |
+
+- The cursor moves to the email box or the password box if one of them has a problem. Each message goes away as soon as that field is changed.
+
+The connection test (simulated):
+
+- No real inbox is contacted. The button shows a spinning ring and "Testing…" for just over a second, then the test always succeeds.
+- The button then reads "Connected" and is greyed out, and a green tick message appears next to it: "Connected to [email]" (announced to screen readers).
+- Changing any of the four fields afterwards undoes "Connected", and the test has to be run again.
+
+**If "I'll upload CVs manually for now" is chosen**, the grey panel is hidden and no inbox details are needed.
+
+Bottom of the card:
+
+- **"Back"** (quiet text-style button): returns to step 1, with everything typed so far kept.
+- **"Go to dashboard"** (large blue button).
+  - If "Connect an inbox" is chosen but the test has not been run (or a field was changed after it), a red message appears under the choice cards: "Test the connection first, or choose to upload CVs yourself for now." It goes away when you switch to the other choice card (clicking the card that is already chosen does not clear it).
+  - Otherwise the button shows a spinning ring and "Setting up…" for under half a second, then the dashboard opens with a message at the bottom of the screen: "[Company name] is ready. Add a job to get started."
+
+#### What is saved (simulated)
+
+- The company name, industry, size and country, and the inbox choice, are kept in the app's memory for this visit only. With "Connect an inbox", the inbox email address is kept and the inbox counts as connected; with "upload manually", no inbox address is kept. These show up elsewhere, for example the company name in the side menu and in Settings.
+- The app password is never kept: it is cleared when "Go to dashboard" is pressed.
+- Setup only replaces the company details and inbox choice. The invented jobs, candidates and emails are still there afterwards, unless the workspace was first deleted in Settings.
+- Everything resets when the browser page is reloaded.
+- When you leave this page, it starts again at step 1 next time, with the app password cleared and the connection needing a new test.
+
+#### The message at the bottom of the screen (toast)
+
+- Dark box with a yellow tick, the message text and a close (X) button labelled "Dismiss".
+- Goes away by itself after 6 seconds, but waits while the mouse pointer is over it or it has keyboard focus.
+- On phones it appears centred near the bottom, above the bottom menu; from 768 pixels it appears in the bottom right corner.
+
+#### Phones and laptops
+
+- Under 640 pixels: Industry and Company size are stacked; the two choice cards are stacked; "Continue" and "Test and connect" stretch the full width; at the bottom of step 2, "Go to dashboard" is on top and "Back" is underneath, both full width.
+- From 640 pixels: Industry and Company size sit side by side; the choice cards sit side by side; "Continue" sits on the right; "Test and connect" has its normal width with the "Connected" message beside it; "Back" is on the left and "Go to dashboard" on the right.
+
+Files: src/app/(app)/create-workspace/page.tsx, src/app/(app)/create-workspace/workspace-setup.tsx, src/lib/workspace-options.ts
+
+### Page not found
+
+Shown for any web address that does not exist. Browser tab title: "Page not found | HireSorted".
+
+- Centred on the screen: the logo (not a link here), the heading "We can't find that page", the text "Check the address, or go back to the dashboard." and a large blue **"Go to dashboard"** button that opens the dashboard.
+- It uses the plain page background, with no side menu.
+
+Files: src/app/not-found.tsx
+
+### Checking rules and choice lists
+
+The same rules are used on every page above.
+
+#### Email addresses
+
+- Spaces at the start and end are ignored.
+- Empty: "Enter your email address."
+- Must look like something@something.something with no spaces, otherwise: "Enter an email address like name@company.com."
+- Only the form is checked. No address is checked against real accounts.
+
+#### Passwords (sign-up only)
+
+- At least 10 characters.
+- At least one letter (a to z, either case) and at least one number.
+- Both rules must be met. Login does not check these rules, only that a password was typed.
+
+#### Company choices
+
+- The industry, company size and country lists shown in step 1 of workspace setup. The same lists are used again in Settings.
+
+Files: src/lib/validation.ts, src/lib/workspace-options.ts
+
+## Part 2: Moving around the app, Dashboard and Jobs
+
+### App frame (the navigation around every screen)
+
+Every screen after login sits inside the same frame. All of these screens share one set of invented data, so a change on one screen (closing a job, for example) shows straight away on the others. Reloading the page puts all the data back to how it started. The "Create workspace" page uses the same data but has no frame around it.
+
+The browser tab shows the screen name followed by "| HireSorted", for example "Dashboard | HireSorted" and "Jobs | HireSorted".
+
+#### Laptop and tablet (768px wide and up): the sidebar
+
+A white menu runs down the left side. It is 240px wide (256px from 1024px up) and stays in place while the page scrolls. From top to bottom:
+
+- The HireSorted logo and name. Clicking it goes to the Dashboard.
+- "Workspace", with the workspace name under it in bold ("Chenab Logistics" to start with). It comes from the workspace settings, so a change there shows here at once.
+- The main menu: Dashboard, Jobs, Inbox, All CVs, AI screening, Candidates, Emails. Each has an icon.
+- At the bottom, under a thin line: Settings, then a round badge with the user's initials ("AS"), their name ("Ayesha Siddiqui") and email ("ayesha.siddiqui@example.com"), then "Log out".
+
+The current screen is highlighted with a light blue background and bold blue text. It stays highlighted on any page under that screen's address. Long names and emails are cut short with "…" so they fit.
+
+#### Phones (narrower than 768px): top bar, menu and bottom tabs
+
+There is no sidebar on a phone. Instead:
+
+- **Top bar** (stays at the top while scrolling): the small HireSorted mark and the workspace name, which together go to the Dashboard, and a menu button on the right. The button is labelled "Open menu" and shows three lines. When the menu is open it shows a cross and is labelled "Close menu".
+- **The menu** drops down under the button. It holds the screens that have no bottom tab: All CVs, Emails and Settings. Below them are the user's name and email, then "Log out". The menu closes when you press Escape (the cursor goes back to the menu button), tap anywhere outside it, choose an item, or leave the page.
+- **Bottom tabs** (always visible along the bottom): Home, Jobs, Inbox, Screening, Candidates, each with an icon above the word. The current tab is bold and blue with a thicker icon. The others are grey. The bar leaves room for the phone's home bar on phones that have one.
+
+| Screen | On a laptop or tablet | On a phone |
+|---|---|---|
+| Dashboard | Sidebar "Dashboard" | Bottom tab "Home" |
+| Jobs | Sidebar "Jobs" | Bottom tab "Jobs" |
+| Inbox | Sidebar "Inbox" | Bottom tab "Inbox" |
+| All CVs | Sidebar "All CVs" | Menu "All CVs" |
+| AI screening | Sidebar "AI screening" | Bottom tab "Screening" |
+| Candidates | Sidebar "Candidates" | Bottom tab "Candidates" |
+| Emails | Sidebar "Emails" | Menu "Emails" |
+| Settings | Sidebar, bottom section | Menu "Settings" |
+
+#### "Soon" items
+
+The menu can mark a screen that isn't built yet: it shows in grey with a small "Soon" tag and can't be clicked. All screens are built now, so no "Soon" tags appear.
+
+#### Log out
+
+"Log out" (sidebar or phone menu) takes you to the login page. There is no real login yet, so it doesn't end any session.
+
+#### Skip link
+
+Someone using the keyboard sees a "Skip to content" link in the top-left corner when they first press Tab. It jumps past the menu straight to the page content.
+
+#### Moving between screens
+
+Screens are kept in memory after you leave them. When you come back, filters, searches and chosen tabs are as you left them, until the page is reloaded. Pop-up windows and the phone menu close when you leave a screen, so they are never still open when you come back.
+
+#### Page width
+
+- Phones: the content is 95% of the screen width.
+- 768px and up: 90% of the space next to the sidebar.
+- On very large screens the content is never wider than 1440px, and it is centred.
+- On phones there is extra space at the bottom of each page so the bottom tabs never cover content.
+
+#### Messages, pop-up windows and buttons (used across the Dashboard and Jobs)
+
+- **Messages (toasts):** a short dark message with a tick, at the bottom centre of a phone (just above the tabs) and the bottom right on larger screens. It goes away after 6 seconds, but waits while the pointer is over it or it has keyboard focus. It can carry an "Undo" button or a link. Choosing either closes the message. A cross ("Dismiss") closes it at once. At most three show at a time, and the oldest goes first.
+- **Pop-up windows:** a larger window, such as the job form, fills the whole screen on screens narrower than 640px. From 640px up it is a centred window, at most 90% of the screen height, that scrolls inside. A small question window, such as "Delete…?", is always a small centred window, even on a phone. Every window closes with its cross ("Close"), with Escape, or with a click on the dark area around it. While a window is open, the keyboard stays inside it.
+- **Busy buttons:** while something is happening, a button shows a spinning ring and its busy text, and can't be clicked again.
+
+Files: `src/app/(app)/layout.tsx`, `src/app/(app)/(shell)/layout.tsx`, `src/components/app-shell/sidebar.tsx`, `src/components/app-shell/phone-nav.tsx`, `src/lib/nav.ts`, `src/lib/page-width.ts`
+
+### Dashboard
+
+This is the first screen after login. It gives an overview of CVs for **open** jobs only. Closed jobs and their candidates are left out of every number on it.
+
+#### Filters
+
+Next to the "Dashboard" heading:
+
+- **"Job"** dropdown: "All open jobs" (the default), then each open job as "Title (CODE)", for example "MERN Stack Developer (MERN-01)". Closed jobs are not listed.
+- **"Imported"** dropdown: "Last 7 days", "Last 30 days" (the default) or "All time". This filters by the day each CV was imported. "Last 7 days" means today plus the 6 days before it.
+- **"Clear filters"**: shows only when either dropdown is not on its default. It puts both back.
+
+The filters are not saved in the page address. They stay set when you go to another screen and come back, until the page is reloaded. Every number and list on the page uses the same filters, so they always match each other.
+
+#### Summary
+
+- A sentence that says what is shown, for example "Showing all open jobs, CVs imported in the last 30 days.", "Showing HR Officer, CVs imported in the last 7 days." or "…CVs imported at any time." Screen readers read it out when it changes.
+- Three numbers in a row (always three across, even on a phone):
+  - "CVs imported": every CV for the open jobs in the filter, whatever its status, rejected ones included.
+  - "Not reviewed yet": those with the status New.
+  - "Reviewed, not decided": those with the status Pending.
+
+#### Inbox reminder
+
+A box with an inbox icon: "**19 emails with a CV** haven’t been imported yet." The wording changes for one email: "1 email with a CV hasn’t been imported yet." The box is hidden when the number is 0.
+
+- It counts emails in the inbox that are not imported yet, have at least one attached file, and arrived within the "Imported" time.
+- With a job chosen, it counts emails matched to that job plus vague emails that match no job (a "possible" match). Emails clearly about a job HireSorted doesn't have are left out.
+- It counts any email with a file. An invoice or a file that can't be read still counts, because problems only show up when the CV is read.
+- The count is worked out the same way as "with a CV to import" on the Inbox screen.
+- **"Open inbox"** opens the Inbox with the same time range and job already chosen in its filters.
+
+#### Open jobs
+
+The heading "Open jobs" with a count on the right, such as "4 of 4" (jobs shown out of all open jobs). Each job is one row:
+
+- The job title, a link to AI screening for that job, with the job code in bold and the city under it.
+- "Not reviewed": the number of New CVs. "Pending": the number of Pending CVs. Both use the filters.
+- "Best match": the name and AI score of the best candidate in the filter. Rejected candidates are skipped. The best is chosen by label first (Strong, then Good, Partial, Weak), then by the higher number, then by name. If the job has no CVs in the time range, this shows "No CVs imported in the last 30 days." (or "in the last 7 days" or "at any time").
+- A **"Review"** button that goes to AI screening for that job.
+
+If there are no open jobs, the box is empty and no message is shown.
+
+#### Recently imported CVs
+
+Up to 6 CVs, newest first. CVs imported on the same day are ordered by higher score. On the right of the heading are "Showing 6 of 22" (hidden on screens narrower than 640px) and a "See all CVs" link to All CVs. Both are hidden when there are no CVs.
+
+On 768px and up there are column headings: Candidate, Job, Imported, AI score, Status. Each row shows:
+
+- The candidate's name, with their city under it. The whole row is clickable and opens AI screening for that job with this candidate already open.
+- The job title.
+- The import date: "Today", "Yesterday" or a short date such as "28 Dec".
+- The AI score: the number, four small grey bars (4 filled for Strong, 3 for Good, 2 for Partial, 1 for Weak) and the label. The score is grey on purpose: it is a suggestion, not a decision.
+- The status: a small coloured dot and the word (New, Shortlisted, Pending, Hired, Rejected or Saved). A small arrow shows on larger screens.
+
+On a phone, each row shows the name and city, then a line such as "HR Officer, imported today", then the score and status side by side.
+
+If no CVs match the filters, an empty box says "No CVs imported in the last 30 days." (or the chosen time), then "Import CVs from your inbox, or choose a longer time in the filters." and an "Open inbox" button. That button opens the Inbox without filters.
+
+#### How the AI score is worked out
+
+The app works out the score from what the AI found for each requirement. A must-have counts twice as much as a nice-to-have. A requirement that is only partly met counts half. The labels are Strong (80 and up), Good (60 to 79), Partial (40 to 59) and Weak (under 40). A candidate missing a must-have is never labelled higher than Partial, whatever the number.
+
+#### What the Dashboard starts with
+
+With the default filters (all open jobs, last 30 days):
+
+| Imported | CVs imported | Not reviewed yet | Reviewed, not decided | Inbox reminder |
+|---|---|---|---|---|
+| Last 7 days | 11 | 8 | 3 | 15 emails |
+| Last 30 days (default) | 22 | 12 | 6 | 19 emails |
+| All time | 25 | 13 | 6 | 20 emails |
+
+Open jobs with the default filters ("4 of 4"):
+
+| Job | Not reviewed | Pending | Best match |
+|---|---|---|---|
+| MERN Stack Developer (MERN-01, Lahore) | 5 | 2 | Hira Baig, 91 Strong |
+| HR Officer (HRO-02, Karachi) | 3 | 2 | Kamran Yousaf, 89 Strong |
+| Accounts Assistant (ACC-03, Islamabad) | 1 | 1 | Laiba Imtiaz, 94 Strong |
+| Customer Support Lead (CSL-04, Lahore) | 3 | 1 | Fatima Awan, 94 Strong |
+
+With "Last 7 days", Accounts Assistant shows "No CVs imported in the last 7 days."
+
+Recently imported CVs with the default filters ("Showing 6 of 22"): Fatima Awan (Customer Support Lead, today, 94 Strong), Rabia Saleem (HR Officer, today, 72 Good), Hira Baig (MERN Stack Developer, yesterday, 91 Strong), Bilal Anwar (Customer Support Lead, yesterday, 50 Partial), Usman Qureshi (MERN Stack Developer, 28 Dec, 86 Strong) and Hamza Malik (Customer Support Lead, 28 Dec, 72 Good). All six are New.
+
+#### Phones compared with larger screens
+
+- Under 640px, the two dropdowns sit side by side in two columns, with "Clear filters" below them. From 640px they sit in one row. From 1024px the heading and the filters share one line.
+- The three numbers are smaller on a phone.
+- The inbox reminder stacks its text above the button under 640px, and puts them side by side from 640px.
+- Under 768px each open job is a stacked card, with the two counts side by side. From 768px each job is a single row lined up in columns.
+
+Files: `src/app/(app)/(shell)/dashboard/page.tsx`, `src/app/(app)/(shell)/dashboard/dashboard-view.tsx`
+
+### Jobs
+
+#### Top of the screen
+
+- The heading "Jobs" and the line "Each job has its own requirements, and its own ranked list."
+- An **"Add job"** button with a plus sign. It opens the "Add a job" window (see below).
+
+#### Status tabs and search
+
+- **"Status"**: two buttons, "Open" and "Closed", each with a count. Open is chosen at the start.
+- **"Title or code"** search box (placeholder "Search jobs"). It finds jobs whose title or code contains what you type, ignoring capitals. A cross ("Clear search") empties it. The counts on the Open and Closed buttons change to match the search.
+- A line under them says what is shown, for example "4 open jobs.", "1 closed job." or "2 open jobs matching “dev”." Screen readers read it out when it changes.
+- On screens narrower than 640px the tabs and search are stacked and the search is full width. From 640px they sit side by side.
+
+#### Empty states
+
+- A search with no results: "No open jobs match “xyz”." (or "closed"), then "Check the spelling, or search by job code, such as MERN-01." and a "Clear search" button.
+- No closed jobs: "No closed jobs." and "When you close a job, it moves here. You can reopen it at any time."
+- No open jobs: "No open jobs." and "Add a job, then import the CVs for it from your inbox.", with an "Add job" button.
+
+#### Job cards
+
+Each job is a white card:
+
+- **Title.** For an open job it is a link to AI screening for that job. For a closed job it is plain text.
+- **Details line:** the job code in bold with a copy button next to it ("Copy job code MERN-01"). After copying, the icon turns into a green tick for about 1.6 seconds and is labelled "Copied". If the browser refuses to copy, nothing happens. Then the city, the years ("2 to 4 years", or "3 years" when the fewest and most are the same) and when it was added ("Added today", "Added yesterday" or "Added 6 Dec").
+- **Three numbers:** "candidates" ("candidate" when there is one), "not reviewed" (status New) and "shortlisted". They count every candidate in the job, from any date.
+- **"Must-haves"**: shown as filled, bold tags. **"Nice-to-haves"**: shown as outlined tags. This row is left out when the job has none.
+- **Buttons:** "Review candidates" (open jobs only; it opens AI screening for the job), "Edit" (pencil icon), "Close job" or "Reopen job", and a red "Delete" (bin icon). From 640px, "Close job" or "Reopen job" sits on the right, apart from the others.
+- The job description is not shown on the card. It is only in the Edit window.
+- Under 640px the three numbers go under the title, and each requirements label goes above its tags.
+
+New jobs go to the top of the list.
+
+#### Jobs the screen starts with
+
+| Job | Code | City | Years | Added | Status | Candidates | Not reviewed | Shortlisted |
+|---|---|---|---|---|---|---|---|---|
+| MERN Stack Developer | MERN-01 | Lahore | 2 to 4 | 6 Dec | Open | 9 | 5 | 1 |
+| HR Officer | HRO-02 | Karachi | 1 to 3 | 30 Nov | Open | 6 | 3 | 1 |
+| Accounts Assistant | ACC-03 | Islamabad | 1 to 3 | 15 Nov | Open | 6 | 2 | 1 |
+| Customer Support Lead | CSL-04 | Lahore | 3 to 5 | 21 Dec | Open | 4 | 3 | 0 |
+| Warehouse Supervisor | WHS-05 | Karachi | 3 to 6 | 11 Oct | Closed | 2 | 0 | 0 |
+
+So the tabs start as "Open 4" and "Closed 1". The closed Warehouse Supervisor job has one hired and one rejected candidate.
+
+| Job | Must-haves | Nice-to-haves |
+|---|---|---|
+| MERN Stack Developer | React; Node.js and Express; MongoDB; REST APIs | TypeScript; AWS or other cloud hosting; Git and code reviews |
+| HR Officer | Recruitment and interviews; Employee records and HR files; Labour law basics | HR software; Payroll support; Excel reports |
+| Accounts Assistant | Bookkeeping and ledgers; Bank reconciliations; Sales tax and withholding filing | Accounting software; Audit support; B.Com or ACCA |
+| Customer Support Lead | Leading a support team; Ticketing or helpdesk tools; Writing in English and Urdu | Tracking support KPIs; Training new agents; E-commerce experience |
+| Warehouse Supervisor | Warehouse stock control; Supervising shift staff; Health and safety | Forklift licence; Excel stock reports; Cold chain |
+
+Each job also has a short description, which you only see in the Edit window.
+
+#### Closing and reopening a job
+
+- "Close job" or "Reopen job" works at once, with no question first.
+- A message says "MERN Stack Developer closed." or "… reopened.", with "Undo". Undo puts the job back to how it was.
+- The job moves to the other tab. You stay on the tab you were on, so the card disappears from view.
+- A closed job is left out of the Dashboard and out of the job choices in the Inbox. Its title is no longer a link and it has no "Review candidates" button. Its candidates, scores and requirements are all kept.
+
+#### Deleting a job
+
+"Delete" opens a small question window titled "Delete MERN Stack Developer?" (the job's title). What it says depends on the job:
+
+- If the job has candidates: "The job and its requirements are deleted, with the scores and statuses of its 9 candidates. Their CVs stay in All CVs." ("candidate" when there is one.)
+- If it has none: "The job and its requirements are deleted. It has no candidates yet."
+- If emails were sent about the job: "The 3 emails you sent about this job stay in Emails." ("email" when there is one). This counts every email linked to the job, failed ones included. To start with: MERN Stack Developer 3, HR Officer 1, Accounts Assistant 3 (one of them failed), Customer Support Lead none (so the line is left out), Warehouse Supervisor 2.
+- For an open job only: "Only want to stop new CVs? **Close the job instead**. You can reopen it at any time." The link closes the window and closes the job, with the usual "closed" message and Undo.
+
+The buttons are "Cancel" and a red "Delete job". Escape, the cross or a click outside also cancel.
+
+After "Delete job":
+
+- The job, its requirements and every candidate's score and status for it are removed.
+- Nobody's CV is lost. Anyone who was only in this job, and not already in All CVs, moves to All CVs as a CV that isn't in any job. With the starting data nobody is in two jobs, so all of a deleted job's candidates move there.
+- Emails already sent about the job stay in Emails. Inbox emails are not changed.
+- A message says "MERN Stack Developer deleted." with "Undo". Undo puts the job back in the same place in the list, with its requirements and all its candidates with their scores and statuses, and takes the moved people back out of the "not in any job" CVs.
+
+Files: `src/app/(app)/(shell)/jobs/page.tsx`, `src/app/(app)/(shell)/jobs/jobs-view.tsx`
+
+### The "Add a job" and "Edit job" window
+
+#### Opening and closing
+
+- "Add job" (on the Jobs screen or in its empty state) opens "Add a job", with the line "Candidates for this job are ranked against the requirements you add here."
+- "Edit" on a card opens "Edit job", with the line "Changes to the requirements update every candidate’s score for this job." The form is filled with that job's details.
+- It is a large window: full screen under 640px, a centred window up to 768px wide from 640px.
+- The form starts fresh every time the window opens. Closing it with "Cancel", the cross, Escape or a click outside throws away anything typed, with no warning.
+- The "Cancel" and "Add job" (or "Save changes") buttons stay fixed at the bottom of the window while the form scrolls. On a phone they are stacked with the main button on top. From 640px they sit side by side on the right.
+
+#### Fields, in order
+
+| Field | What it is |
+|---|---|
+| "Job title" | Placeholder "For example, Graphic Designer". |
+| Draft with AI | Shows only once a title is typed (see below). |
+| "City" | Placeholder "For example, Lahore". As you type it suggests Lahore, Karachi, Islamabad, Rawalpindi, Faisalabad, Multan, Peshawar and Remote, but you can type any city. |
+| "Job code" | Hint: "Ask applicants to put it in the email subject. It makes matching more reliable." Always shown in capitals, and letters you type become capitals. |
+| "Years of experience" | Two small boxes, "Fewest years" "to" "Most years" "years". Each takes only digits, at most two (0 to 99). The placeholder is "0". |
+| "Description" | A five-line text box. |
+| "Must-haves" | Hint: "A candidate missing one can’t be labelled higher than Partial." |
+| "Nice-to-haves" | Hint: "These raise the score but are not required." Optional. |
+
+City and Job code sit side by side from 640px.
+
+#### Job codes
+
+- For a new job, the code fills itself in from the title as you type, until you type in the code box yourself.
+  - With two or more words, it uses the first letter of each of the first three words: "Graphic Designer" gives "GD" and "Customer Support Lead" gives "CSL".
+  - With one word, it uses the first three letters: "Driver" gives "DRI".
+  - Only letters are kept. If none are left, it uses "JOB".
+  - Then comes a dash and a two-digit number: the number of jobs plus one. With the five starting jobs, "Graphic Designer" gives "GD-06".
+- Clearing the title also clears a code that filled itself in.
+- When editing, the code never changes on its own.
+- Two jobs can't have the same code (capitals don't matter). An edited job can keep its own code.
+
+#### Must-haves and nice-to-haves
+
+- Each list has a text box ("Add a must-have" or "Add a nice-to-have") and an Add button. On phones the button shows only a plus sign. From 640px it also says "Add".
+- Pressing Enter in the box also adds the item. An empty box does nothing.
+- If the item is already in that list (capitals don't matter), you see "That’s already in the list." The same item can still go in both lists.
+- Each item shows as a tag with a cross ("Remove React", for example) that takes it out.
+- Tags can't be renamed. To change one, remove it and add a new one.
+- There is no limit on how many items you add.
+- Text typed in the box but not added is ignored when you save.
+
+#### Checks when you press "Add job" or "Save changes"
+
+All the checks run at once. Each problem shows in red under its field, and the cursor jumps to the first one, in this order:
+
+| Field | Message |
+|---|---|
+| Job title empty | "Enter a job title." |
+| Job code empty | "Enter a short code for applicants to put in the subject line." |
+| Job code used by another job | "Another job already uses this code. Choose a different one." |
+| City empty | "Enter the city, or Remote." |
+| Either years box empty | "Enter the fewest and the most years of experience." |
+| Years not whole numbers | "Enter the years as whole numbers, such as 2 and 4." (The boxes only accept digits, so this is a safety net.) |
+| Most years less than fewest | "The most years can’t be less than the fewest." |
+| Description empty | "Write a short description, or use Draft with AI." (or just "Write a short description." when there is no AI key) |
+| No must-haves | "Add at least one must-have, so candidates can be ranked." |
+
+A message goes away as soon as you change that field. Spaces at the start and end of the title, city, code and description are trimmed.
+
+#### Saving
+
+- The button shows a spinner and "Saving…" for about half a second (simulated), then the window closes.
+- **New job:** the message "Graphic Designer added." with an "Import CVs" link to the Inbox. The new job goes to the top of the Open tab with "Added today" and 0 candidates. The screen switches to the Open tab and clears the search so you can see it.
+- **Edited job:** the message "Graphic Designer saved." Its status and "Added" date don't change.
+
+#### What editing a job does to candidates
+
+- Requirements you keep keep each candidate's result (met, partly met or missing). Moving one between must-have and nice-to-have keeps the result but changes how much it counts.
+- Removed requirements drop out of every candidate's score.
+- For a new requirement, each existing candidate gets a made-up result, as if the AI had read their CV again. Must-haves come out met about 6 times in 10, partly met 3 in 10 and missing 1 in 10. Nice-to-haves come out met 4 in 10, partly met 3 in 10 and missing 3 in 10.
+- A new requirement also gets invented proof lines from the CV for the AI screening screen, such as "[requirement] in the current role, used every day."
+- So scores and labels can change everywhere as soon as you save.
+
+#### Draft with AI
+
+There is no real AI yet. The draft is built from a fixed pattern after a short pause.
+
+- It only appears once there is a job title.
+- **Without an AI key** in Settings, there is a small note instead: "To draft the job with AI, add a key first. Add an AI key". The link goes to the AI section of Settings. The starting workspace has a key (Anthropic, ending x7Qa), so the button shows to begin with.
+- **With a key**, a "Draft with AI" button (pencil icon) opens a grey panel titled "Draft with AI", with a cross ("Close Draft with AI"). The cursor goes to the Key skills box if the fewest years are already filled in, otherwise to the fewest years box. The panel says: "Tell the AI the years of experience and the key skills, so the draft fits this job. Nothing changes in the form until you choose to use the draft."
+- The panel asks for:
+  - **Years of experience** ("Fewest years" to "Most years"). These are linked to the years boxes in the main form, so what you type here fills those in straight away.
+  - **"Key skills"** (placeholder "For example, Figma, branding, social media"; hint "Separate skills with commas. The first three become must-haves.").
+- **"Write draft"** (or Enter in the skills box). While it works the button shows "Writing the draft…" for about one second. After a draft has been written the button says "Write it again".
+- Checks before writing, both shown at once:
+  - "Enter the fewest and the most years of experience."
+  - "The most years can’t be less than the fewest."
+  - "Add at least one key skill, such as React or bookkeeping."
+  The cursor goes to the years if they are wrong, otherwise to the skills.
+- **The draft** shows in a white box headed "AI draft. Check it before you use it.":
+  - A description: "We are hiring a [title] to join our team in [city]. You will take ownership of day-to-day work in [first skill and second skill], work closely with the rest of the team and help us improve how we do things. We are looking for someone with [2 to 4 years] of relevant experience who explains their work clearly and likes to learn." If the city is empty or "Remote", it says "join our team" with no city. When the fewest and most years are the same, it says, for example, "3 years".
+  - Must-haves: the first three skills, each starting with a capital letter.
+  - Nice-to-haves: any skills after the third, then "Clear written English" and "Experience at a company of a similar size", three at most.
+- **"Use this draft"** replaces the description and both requirement lists in the form (any tags already there are removed) and clears their error messages. The panel closes and a line says "The draft is in the form below. Change anything you like before you save." The "Draft with AI" button comes back so you can draft again. Nothing is saved until you press "Add job" or "Save changes".
+- **"Discard"** throws the draft away and keeps the panel open. The cross closes the panel and throws away any draft. The skills you typed stay until the window closes.
+- The draft is also offered when editing a job. Using it there replaces all the requirements, so every candidate gets new made-up results when you save.
+
+Files: `src/app/(app)/(shell)/jobs/job-dialog.tsx`
+
+## Part 3: Inbox and All CVs
+
+### Inbox
+
+The Inbox lists the emails that arrived in the company inbox, so HR can pick the ones with CVs and import them into a job. Only the sender, subject, date and attached file names are shown. You can't open or read an email here. Nothing comes from a real mailbox yet: the emails are invented and held in memory.
+
+#### Getting there
+
+- "Inbox" in the left menu on a laptop, and the "Inbox" tab in the bottom bar on a phone.
+- On the dashboard, the "Open inbox" button next to the count of CVs waiting in the inbox carries the dashboard's job and date choice in the page address (for example `/inbox?date=30&job=mern-01`). The Inbox then opens with those Job and Date filters already set. Only the date values "Any time", "Today", "Last 7 days" and "Last 30 days" are recognised.
+- Other screens link here with "Import CVs" or "Open inbox" buttons, and the toast after adding a job has an "Import CVs" link.
+
+#### When no inbox is connected
+
+If the workspace chose to upload CVs by hand (or the inbox was disconnected in Settings), the screen shows only the title "Inbox" and a box:
+
+- "No inbox connected yet."
+- "You chose to upload CVs yourself for now. Connect your company inbox and CVs arrive here by themselves."
+- Buttons: "Upload CVs" (opens All CVs with the upload window already open) and "Connect your inbox" (opens Settings at the email section). On a phone the two buttons are stacked. From 640px wide they sit side by side.
+
+#### Top of the screen
+
+- Title "Inbox". Under it: the inbox address in bold, then "A CV is read only when you import it." With the starting data the address is careers@example.com.
+- "Check for new emails" button (with a refresh icon). Pressing it shows a spinner and "Checking…" for about one second, then the toast "No new emails since the last check." This is simulated: no new emails ever arrive.
+
+#### AI key notice
+
+If the workspace has no AI key, a note appears under the title: "No AI key is added, so CVs can’t be read, scored or imported." with an "Add an AI key" link to Settings. While there's no key, all import buttons are greyed out. Deleting emails still works. The starting data has a key, so the note doesn't show at first.
+
+#### Filters
+
+| Filter | Options | Starts at |
+|---|---|---|
+| Job | "Any job", then each open job as "Title (CODE)", for example "MERN Stack Developer (MERN-01)". Closed jobs are not listed. | Any job |
+| Search | Free text, placeholder "Sender, subject or file name". An "x" button clears it. | Empty |
+| Date | "Any time", "Today", "Last 7 days", "Last 30 days" (when the email arrived) | Any time |
+| Imported | "Not imported yet", "Imported", "All emails" | Not imported yet |
+| File type | "Any type", "PDF", "Word", "Image or scan" (an email matches if any of its files is that type) | Any type |
+| Attachment | "With or without", "Has attachment", "No attachment" | With or without |
+
+- Search looks in the sender's name, sender's email address, subject and file names. It ignores capital letters, but it looks for the exact phrase you typed, not each word separately.
+- Under the filters, a count line: "22 emails, 20 with a CV to import." When a job is chosen it reads, for example, "12 emails for MERN Stack Developer, 11 with a CV to import." The "with a CV to import" part only shows when that number differs from the total. "With a CV" means "not imported yet and has at least one attached file". So an invoice still counts, and a CV sent as a link doesn't.
+- "Clear filters" (small text button) appears next to the count whenever any filter has changed or the search box has text. It puts every filter and the search back to the starting values.
+- The emails are always sorted newest first.
+
+#### How emails are matched to a job
+
+Each invented email already carries the job it points to and how sure the match is. No matching is worked out on screen.
+
+- **Strong match**: the subject or file name contains the job title or job code, for example "Application for MERN Stack Developer (MERN-01)" or "Re: MERN-01".
+- **Possible match**: vague emails that name no job, for example "Please find my CV" or "Job application". These count as a possible match for every job.
+- **No match**: an email about a job the company doesn't have ("Application for Graphic Designer"). It only shows when Job is "Any job".
+
+When a job is chosen in the Job filter, the list splits into two groups, each with a heading, a count and a line of help:
+
+- "Strong match (n)": "The subject or file name has the job title or code."
+- "Possible match (n)": "Vague emails, such as “Please find my CV”. Check them before you import."
+
+A group with nothing in it is hidden. When Job is "Any job" there are no groups, just one list. A possible-match email still counts as a possible match for every job after it has been imported into one, so with "Imported" or "All emails" chosen it shows under every job.
+
+#### The email list
+
+Each row shows:
+
+- A checkbox to choose the email. Clicking anywhere on the row's text also ticks or unticks it. A chosen row is tinted blue.
+- The sender's name in bold. From 640px wide the sender's email address shows next to it. On phones it's hidden.
+- The date on the right: the time (for example "09:12") for today's emails, "Yesterday", or a short date such as "27 Dec".
+- The subject.
+- A small chip for each attached file with its name. Images get a picture icon, other files a document icon.
+- Labels, depending on the email:
+
+| Label | When it shows |
+|---|---|
+| "CV is a link" (amber, link icon) plus the line "Open the link in your email, download the CV and upload it." | The applicant sent a link instead of a file |
+| "No attachment" (grey text) | No file and no link |
+| "Scanned. Text recognition is used" | The CV is a scan or photo and hasn't been imported yet |
+| "Already a candidate" (blue) | The sender is already a candidate, not yet imported |
+| "No job in the subject" | A possible-match email, not yet imported |
+| "Imported" | Imported as a new candidate |
+| "Added to the existing candidate" (blue) | Imported, and the sender was already a candidate for that job |
+| "Could not read" (red) | Imported, but the file was password-protected or damaged |
+| "Not a CV. Skipped" | Imported, but the attachment wasn't a CV |
+
+"Could not read" and "Not a CV. Skipped" only appear after an import. Before that, those emails look like any other.
+
+- A bin button at the right end of each row (tooltip "Delete email") deletes that one email. It's greyed out while an import is running.
+
+#### Choosing emails
+
+Above the list is a bar that stays at the top of the screen while you scroll. On a phone it sits just under the top bar and stretches edge to edge.
+
+- A checkbox labelled "Select all" ticks every email the filters show. Once some are chosen, the label changes to "n selected". If only some are chosen, the box shows a dash.
+- Any email can be chosen, so that it can be deleted. Only emails that haven't been imported and have a file can be imported.
+- Only the emails the current filters show count as chosen. If you choose emails and then change a filter so they're hidden, they aren't counted or acted on.
+- Buttons on the right:
+  - "Delete (n)" (red outline): greyed out until at least one email is chosen, and while an import runs.
+  - "Import all filtered (n)": imports every importable email the filters show. Greyed out when there are none, while an import runs, or when there's no AI key.
+  - "Import selected (n)": imports only the importable emails among those chosen. The number counts only those. Same greyed-out rules.
+
+#### Importing
+
+**Choosing the job.** If a job is set in the Job filter, the import starts straight away into that job, with no window. If Job is "Any job", a window opens first:
+
+- Title "Import 3 emails" (or "Import 1 email"). Under it: "Each CV is read and scored against the job you choose."
+- A "Job" dropdown starting at "Choose a job", listing open jobs as "Title (CODE)". If all the chosen emails that point to a job point to the same one, that job is already picked. Otherwise you have to choose.
+- If you press "Import" without a job: "Choose the job these CVs are for."
+- Buttons "Cancel" and "Import". On a phone the window fills the screen and the buttons stack with "Import" on top.
+- Every email in that import goes into the one job chosen, even emails whose subject named a different job.
+
+**Progress (simulated).** A panel appears above the list with a progress bar, a percentage and "Importing 4 of 12 into MERN Stack Developer…", plus "You can keep working. The import carries on in the background." The fake import moves two emails forward about every half second, then finishes. While it runs, the import and delete buttons are greyed out. "Check for new emails" and the filters still work.
+
+**What happens to each email**
+
+| Email | Result |
+|---|---|
+| No file attached (this includes the CV sent as a link) | Can be ticked but is never imported. It's left out of the import counts and buttons. |
+| File that can't be read (password-protected or damaged) | No candidate is made. The email is marked as handled with "Could not read". Not scored. |
+| Attachment that isn't a CV (for example an invoice) | No candidate is made. The email is marked "Not a CV. Skipped". |
+| Sender already a candidate for this same job | No second candidate. The existing candidate keeps one entry with one more CV stored ("2 CVs stored" in All CVs). The email shows "Added to the existing candidate". A sender counts as the same person if the email is marked as a duplicate of that candidate or comes from the same email address. |
+| Anything else | A new candidate in the chosen job, status "New", added today. The email shows "Imported". |
+
+- An email with several files (a CV plus a portfolio or cover letter) still makes one candidate.
+- A new candidate's name and email address come from the sender. Their current role, city and years of experience are what the invented data says the AI "reads" from the CV. If there's nothing, they get "Role not stated in the CV", "City not stated" and no experience.
+- Scores: for strong-match emails imported into their own job, the invented results are used. In every other case (possible matches, or importing into a different job) results are made up, but the same email and job always give the same results. The score is worked out from those results in the same way as for every candidate.
+- Handled emails (imported, merged, could not read, not a CV) are marked as imported, so they drop out of the "Not imported yet" view.
+
+**When it finishes**
+
+- The chosen emails are unticked.
+- A toast: "3 new candidates for MERN Stack Developer." with a "Review" link to AI screening for that job. It shows even when the number is 0.
+- A summary box, "Import finished: MERN Stack Developer" with a green tick, listing only the lines that apply:
+  - "3 new candidates, scored and ranked."
+  - "Usman Qureshi sent another CV. Kept as one candidate with both CVs stored."
+  - "1 file could not be read: password-protected or damaged. Not scored."
+  - "1 attachment was not a CV. Skipped."
+  - "1 CV was a link. Download them from the email, then upload them in All CVs." (In the invented data, the only email with a link has no file, so it's never part of an import and this line doesn't appear.)
+- If any candidate was added or merged, a "Review candidates" button opens AI screening for that job.
+- An "x" button ("Dismiss import summary") closes the box. It also clears when the next import starts.
+
+#### Deleting emails
+
+Deleting always asks first, from a row's bin button or from "Delete (n)". The question is a small window in the middle of the screen, also on phones.
+
+- Title "Delete this email?" (with "From Ali Raza: Application for MERN Stack Developer (MERN-01)" under it) or "Delete 5 emails?".
+- **When moving to Trash is off** (the starting setting): the window says "It’s removed from HireSorted only. It stays in careers@example.com." (or "They’re removed… They stay in…"). The red button is "Remove from HireSorted".
+- **When moving to Trash is on** (Settings, "Let HR move emails to Trash"): a "Delete from" choice appears:
+  - "HireSorted only": "It stays in careers@example.com." This is picked every time the window opens.
+  - "HireSorted and careers@example.com": "It goes to the inbox’s Trash. You can get it back from there for 30 days."
+  - The red button reads "Move to Trash" when the second choice is picked, otherwise "Remove from HireSorted".
+- If some of the emails were imported as candidates (including merged ones), an extra line: "The candidate imported from this email stays in HireSorted.", "The candidates imported from these emails stay in HireSorted.", or "2 of these emails were imported. Those candidates stay in HireSorted." Emails that couldn't be read or weren't CVs don't count here, because they made no candidate.
+- "Cancel", the "x" button, Escape or a click outside closes the window without deleting.
+- After deleting, the emails leave the list and are unticked. A toast with an "Undo" button says either "Email removed from HireSorted. It’s still in careers@example.com." / "3 emails removed from HireSorted. They’re still in careers@example.com." or "Email moved to Trash in careers@example.com." / "3 emails moved to Trash in careers@example.com."
+- "Undo" puts the emails back as they were, including their imported label. The toast goes after about 6 seconds, unless the pointer or keyboard focus is on it.
+- Only the emails are removed. Candidates imported from them stay. Nothing is really removed from or moved in a mailbox: both choices only take the email out of HireSorted's list.
+- You can't start a delete while an import is running.
+
+#### Empty list
+
+- With filters or search in use: "No emails match these filters." and "Try a longer date range, or choose “All emails” under Imported.", with a "Clear filters" button.
+- With the starting filters: "No emails waiting." and "Every CV in the inbox has been imported. New emails show up here."
+
+#### Phones and laptops
+
+- Below 768px: a search box and a "Filters" button sit side by side. The button shows how many filters are in use, for example "Filters (2)" (search isn't counted). Tapping it opens a box with Job (full width), then Date, Imported, File type and Attachment in two columns.
+- From 768px: all filters are always shown in four columns: Job and Search on the first row, then Date, Imported, File type and Attachment.
+- Pop-up windows and the phone filter box close when you leave the page.
+
+#### Starting data
+
+26 invented emails, all to careers@example.com. 4 are already imported (Hira Baig, Rabia Saleem, Junaid Aslam, Fatima Awan), so the screen opens with 22 emails, 20 of them with a file.
+
+- Strong matches not yet imported: 7 for MERN Stack Developer, 4 for HR Officer, 2 for Accounts Assistant, 3 for Customer Support Lead.
+- 5 vague emails (possible match for any job): Imran Shaukat "Please find my CV", Saba Karim "Job application", Saddar Stationers "Documents attached", Usama Bashir "CV for any suitable position", Komal Rasheed "Looking for opportunities".
+- Special cases:
+  - Usman Qureshi "MERN-01 updated CV": already a candidate, so he merges.
+  - Taimoor Shah: CV is a link.
+  - Bushra Naz "Question about the HR Officer job": no attachment.
+  - Zubair Hussain "CV_protected.pdf": can't be read.
+  - Saddar Stationers "Invoice_2291.pdf": not a CV.
+  - Kashif Mehmood "Scan_0012.jpg" and Nadia Hameed "Nadia-Hameed-CV.jpg": scans.
+  - Hina Javed (CV and portfolio) and Owais Qadir (CV and cover letter): two files each.
+  - Areej Malik "Application for Graphic Designer": no matching job.
+  - Naveed Akram: 40 days old, so it only shows under "Any time".
+
+Files: `src/app/(app)/(shell)/inbox/page.tsx`, `src/app/(app)/(shell)/inbox/inbox-view.tsx`; store actions planImport, applyImport, removeEmails, restoreEmails in `src/lib/store.tsx`; emails in `src/lib/fake-data.ts`.
+
+### All CVs
+
+All CVs lists every person whose CV is in HireSorted, whether it came from the inbox or was uploaded, across all jobs, and including people not in any job yet.
+
+#### Getting there
+
+- "All CVs" in the left menu on a laptop. On a phone it's in the menu, not in the bottom tabs.
+- The dashboard's "See all CVs" link opens it too.
+- `/cvs?upload=1` opens the page with the upload window already open (used by "Upload CVs" on the Inbox and the "upload CVs" link in Settings). Closing that window tidies the address back to `/cvs`, so reloading doesn't open it again.
+
+#### Top of the screen
+
+- Title "All CVs" and "Every CV from your inbox or uploaded here, across all jobs."
+- "Upload CVs" button (with an upload icon) opens the upload window.
+- If there are no CVs at all: "No CVs yet." and "Import CVs from your inbox, or upload them here. Every CV you add shows up in this list.", with "Upload CVs" and "Open inbox" buttons. The filters and list are hidden.
+
+#### One row per person
+
+- Someone who applied for several jobs shows once, with a status for each job. People are matched by email address.
+- Their "Added" date is their most recent import or upload. Their CV count is the highest of their entries, and they count as scanned if any CV was a scan.
+- Skills and education come from what the invented data says the AI read from their CV. For someone with no stored details (for example a person imported from the Inbox during the session), education is "Not stated in the CV" and skills are the requirements they fully met in their jobs (up to 6).
+
+#### Filters and search
+
+| Filter | Options |
+|---|---|
+| Search | Placeholder "Name, job title or skill". Looks in name, current role, email address, CV file name and skills. Each word is checked separately and all must be found, in any order. Capital letters are ignored. |
+| Job | "Any job", "Not in a job yet", then "Open jobs" and "Closed jobs" groups, each job shown as "Title (CODE)" |
+| Status | "Any status", "New", "Shortlisted", "Pending", "Hired", "Rejected", "Saved". With a job chosen, it checks the status for that job. Otherwise any of the person's jobs. |
+| Experience | "Any experience", "Less than 1 year", "1 to 2 years", "3 to 5 years", "More than 5 years" |
+| City | "Any city", then every city in the list, A to Z |
+| Education | "Any education", "Matric or intermediate", "Bachelor’s degree", "Master’s degree", "Professional, such as ACCA". People whose education level wasn't read only show under "Any education". |
+| Added | "Any time", "Today", "Last 7 days", "Last 30 days" |
+
+- Changing any filter goes back to the first 20 rows.
+- Count line: "29 CVs" when nothing is filtered out, otherwise "Showing 6 of 29 CVs".
+- "Clear filters" appears next to the count when any filter or search is in use. It resets filters and search, but not the sort.
+- "Sort by" dropdown: "Newest first" (the default, by Added date then name), "Name, A to Z", "Most experience" (most years first, then name).
+- No results: "No CVs match “react lahore”." if there's search text, otherwise "No CVs match these filters.", then "Try fewer words, such as one skill, or a longer time under Added." and a "Clear filters" button.
+
+#### The list
+
+Each row shows:
+
+- A checkbox ("Select Sana Ahmed").
+- The name in bold, the current role and the city. Clicking anywhere on the row opens the person's window. The name is the actual button and underlines on hover.
+- Experience as "4 years", "1 year" or "No relevant experience", and the education text (up to two lines).
+- Up to 4 skills as chips, then "and 2 more". When searching, skills that match the search move to the front and show in bold with a dark border. If there are none: "No skills read yet".
+- Jobs: each job code in bold with a coloured status dot and the status word, for example "MERN-01" followed by a dot and "Shortlisted". If none: "Not in a job yet". Closed jobs are listed too.
+- The Added date: "Today", "Yesterday" or a date such as "18 Dec".
+- A bin button (tooltip "Delete candidate").
+
+The list shows 20 people at a time. A "Show 9 more" button (never more than 20) adds the next lot.
+
+#### Choosing and deleting
+
+- A bar that stays at the top while scrolling has a checkbox "Select all 29" (the number is everyone the filters show, not just the 20 on screen). Once some are chosen it changes to "n selected", with a dash in the box if only some are chosen.
+- "Delete (n)" (red outline) is greyed out until someone is chosen.
+- Deleting always asks first, in a small window in the middle of the screen:
+  - One person: title "Delete Sana Ahmed?", button "Delete candidate", text "Their CVs, the details read from them, their scores and statuses for every job, and the list of emails sent to them are deleted."
+  - Several: title "Delete 5 candidates?", button "Delete 5 candidates", the names in bold ("Sana Ahmed, Yasir Iqbal and Hira Baig", or "Sana Ahmed, Yasir Iqbal and 3 more" when there are more than three), then the same text with "lists of emails".
+  - Both end with "The original emails stay in your inbox."
+- After deleting: a toast "Sana Ahmed deleted." or "5 candidates deleted." with "Undo".
+- What's deleted: every job entry for that person (with scores and statuses), their place in All CVs, the details read from their CV, and the record of emails HireSorted sent them (shown on the Emails screen).
+- What's kept: their emails in the Inbox, which stay marked "Imported".
+- "Undo" brings all of it back.
+
+#### Phones, tablets and laptops
+
+- This screen hides its filters below 1024px, not 768px like the Inbox. Below 1024px, a search box sits next to a "Filters" button (with a count such as "Filters (2)", search not counted). The button opens a box with Job (full width), then Status, Experience, City, Education and Added in two columns.
+- When that box is closed and filters are in use, each filter shows as a chip under the search, for example "Job: MERN-01", "Not in a job", "Status: Shortlisted", "1 to 2 years", "City: Lahore", "Bachelor’s degree", "Added: Last 7 days". Tapping a chip's "×" removes that filter.
+- From 1024px the filters are always shown in four columns: Search across two, then Job and Status, then Experience, City, Education and Added.
+- From 1280px the list becomes a table with column headings "Candidate", "Experience and education", "Skills", "Jobs", "Added". Below that each row is stacked: the Added date sits next to the name, and experience is labelled "Experience:".
+
+#### Starting data
+
+29 people: 27 from the seeded candidates (each in one job) plus 2 not in a job yet.
+
+- People per job: MERN Stack Developer 9, HR Officer 6, Accounts Assistant 6, Customer Support Lead 4, Warehouse Supervisor (closed) 2.
+- Not in a job yet: Sana Ahmed (Sales coordinator at Gulberg Traders, Lahore, added 18 Dec, Word CV) and Yasir Iqbal (Logistics coordinator at Port Qasim Movers, Karachi, added 4 Dec).
+- 8 cities: Faisalabad, Gujranwala, Hyderabad, Islamabad, Karachi, Lahore, Multan, Rawalpindi.
+- Four CVs were uploaded: Omer Farooq Malik, Arsalan Khan, Sana Ahmed, Yasir Iqbal. The rest came from email. One is a scan: Danish Mirza.
+- Added today: Fatima Awan and Rabia Saleem. The screen opens with 20 rows and "Show 9 more".
+
+Files: `src/app/(app)/(shell)/cvs/page.tsx`, `src/app/(app)/(shell)/cvs/cvs-view.tsx`, `src/lib/people.ts`; store actions deletePerson and restorePerson in `src/lib/store.tsx`; people and CV details in `src/lib/fake-data.ts`.
+
+### All CVs: person window
+
+Clicking a row in All CVs opens a large window about that person. On a phone it fills the screen. The title is the name, with "Current role, City" under it, and an "x" button. Escape or a click outside also closes it. A "Show" switch at the top flips between "Details" and "CV". It starts on "Details".
+
+#### Details
+
+- Facts, in two columns from 640px:
+  - "Email": the address, with a copy button. After copying, a tick shows briefly.
+  - "City".
+  - "Experience".
+  - "Education".
+  - "Added": "Uploaded today" or "Imported from email 18 Dec", depending on how the CV came in.
+  - "CV files": a chip with the CV file name, plus a blue "2 CVs stored" label when the person sent more than one CV.
+- For people imported during the session, the file name is made from their name (for example "Maryam_Tariq_CV.pdf"), not the actual attachment name.
+- "Skills": the skills as chips, or "No skills read yet. They are read when the CV is scored for a job." Under them: "Read by the AI from the CV. Check the CV if something looks wrong." If the CV was a scan: "The CV was a scan, read with text recognition."
+- "Jobs": one line per job with the job title and code, "Closed" if the job is closed, the score (a number, four bars and a label such as "Strong" or "Partial") and the status. Each has an "Open in AI screening" button that opens that person in AI screening. With no jobs: "Not in any job yet. Add them to a job to score this CV against its requirements."
+- "Add to a job" (in a grey box): a dropdown starting at "Choose a job", listing only open jobs the person isn't already in, and an "Add to job" button.
+  - Pressing it with no job chosen: "Choose the job to add them to."
+  - After adding: toast "Sana Ahmed added to HR Officer. Their CV is scored against it." with a "Review" link to that person in AI screening. They join the job as "New", with made-up results that are the same every time. Their Added date becomes today, and they move out of "Not in a job yet".
+  - If there are no open jobs: "There are no open jobs. Add a job to score this CV." with a link to Jobs. If they're already in every open job: "They are already in every open job."
+- "Delete candidate": "Removes their CVs, the details read from them, and their scores and statuses for every job. The original emails stay in your inbox." and a red "Delete candidate" button. It asks first:
+  - Title "Delete Sana Ahmed?" and "This removes everything HireSorted holds about Sana:"
+  - The list: "The CV and the details read from it" (or "2 CVs and the details read from them"), "Scores and statuses for 1 job" (or "Their place in All CVs" if they're in no job), and "The list of emails sent to them".
+  - Then "The original emails stay in your own inbox." Buttons "Cancel" and "Delete candidate".
+  - After deleting, the window closes and the toast "Sana Ahmed deleted." offers "Undo". It works the same as deleting from the list.
+
+#### CV
+
+- A page-like view in a serif font showing the person's name, "Current role, City", email address, "Experience" ("Current role. 4 years"), "Education" and "Skills".
+- Under Experience it shows up to 7 bullet lines. They are the CV quotes the AI found for each requirement the person met or partly met, across their jobs. People in no job get no bullet lines. This text is put together from the invented data, not from a real file.
+- Under the page: "Text read from" with the file chip, and "CV files are stored privately. The original file opens through a link that expires after a few minutes." There is no button to open the original file yet.
+
+Files: `src/app/(app)/(shell)/cvs/person-dialog.tsx`; store actions addToJob, deletePerson and restorePerson in `src/lib/store.tsx`.
+
+### All CVs: upload window
+
+For CVs that didn't come through the inbox. It opens from "Upload CVs" on All CVs, or from any link to `/cvs?upload=1`. On a phone it fills the screen.
+
+#### Choosing files
+
+- Title "Upload CVs" and "Add CVs that didn’t come through your inbox, such as ones handed in on paper and scanned."
+- If there's no AI key: "No AI key is added, so uploaded CVs can’t be read." with "Add an AI key". The upload button is then greyed out.
+- A dashed drop area: "Drag CV files here" (hidden on phones). While files are dragged over it, it turns blue and says "Drop the files to add them".
+- A "Choose files" button opens the file picker. It becomes "Choose more files" once some are chosen, and is full width on phones. The picker offers PDF, Word (.doc, .docx) and images (.jpg, .jpeg, .png), several at once. On a phone it opens the phone's files or camera roll.
+- "PDF, Word or image files, up to 10 MB each. You can choose several at once."
+- Chosen files appear in a list with a line such as "3 ready to upload." or "3 ready to upload. 1 can’t be uploaded."
+  - Each file shows its name and size ("2.4 MB", "830 KB"), or a red reason: "Not a PDF, Word or image file", "12.3 MB. The limit is 10 MB" or "The file is empty".
+  - Each has an "x" button to remove it. Choosing the same file again (same name and size) is ignored.
+- Up to 50 files at a time. Beyond that: "Choose up to 50 files at a time. The first 50 are kept."
+- "Add to a job" dropdown: "Don’t add to a job yet" (the default) or any open job. The help line under it:
+  - With no job: "The CVs stay in All CVs. You can add them to a job later."
+  - With a job: "The AI reads each CV and scores it against this job."
+  - Always followed by "Someone who is already in All CVs stays one person, with both CVs stored."
+- Errors when pressing upload: "Choose at least one CV to upload." with no files, or "None of these files can be uploaded. Choose PDF, Word or image files up to 10 MB." when every file has a problem. Files with a problem are skipped.
+- At the bottom (it stays in view while scrolling): "Cancel" and "Upload 3 CVs" (or "Upload 1 CV", or "Upload CVs" with nothing chosen). On a phone they stack with the upload button on top.
+
+#### Uploading (simulated)
+
+- A progress bar with a percentage and "Checking and reading 2 of 3 CVs…", plus "Each file is checked for viruses before the AI reads it."
+- The fake upload moves one file about every 0.4 seconds. No virus check or AI reading really happens.
+- The window can't be closed during this step.
+
+#### Finished
+
+- Title "Upload finished" and "3 CVs uploaded" with a green tick (this counts every file that was uploaded, merged ones included). Then only the lines that apply:
+  - Without a job: "2 new CVs added to All CVs. Add them to a job when you are ready."
+  - With a job: "2 new candidates added to HR Officer, scored and ranked."
+  - "Sana Ahmed was already in All CVs. Kept as one person, with both CVs stored."
+  - "1 file was skipped: not a PDF, Word or image file, or larger than 10 MB." Empty files are counted here too.
+- Buttons:
+  - "Upload more": back to choosing, with an empty list. The job choice stays.
+  - "Review candidates": only when a job was chosen. Opens AI screening for that job.
+  - "Done".
+
+#### How an uploaded CV is "read" (simulated)
+
+- **Name**: taken from the file name. The extension is dropped, and words such as CV, resume, final, updated, new, latest, scan, copy, version numbers like "v2" and plain numbers are ignored. The first three words remain, with capital letters: "Sana_Ahmed_CV_final.pdf" becomes "Sana Ahmed".
+- **No name in the file name** (for example "scan-0042.jpg"): a name is taken from a fixed list of invented names (Nida Farooq, Usman Tariq, Mahnoor Aslam, Faisal Qureshi, Saba Javed, Danish Rafiq, Amna Yousaf, Haris Mehmood), choosing one nobody in the workspace already has.
+- **Already in All CVs** (same name, ignoring capitals): kept as one person and listed in the "already in All CVs" line. Their CV count goes up by one. If a job was chosen and they weren't in it yet, they're also added to that job as "New".
+- **The same name twice in one upload**: kept as one new person and also listed in the "already in All CVs" line, but their CV count stays at 1.
+- **A new person** gets an invented email address made from their name (for example sana.ahmed@example.com). Their current role (for example "Executive at Ravi Textiles"), city (Lahore, Karachi, Islamabad, Rawalpindi, Faisalabad or Multan) and 0 to 6 years of experience are picked from the file name, so the same file always gives the same person. Education is "Not stated in the CV". Image files count as scans. Added shows as "Uploaded today".
+  - With a job: they join that job as "New", with made-up results. Their skills are the requirements they met (up to 5).
+  - Without a job: they appear in All CVs as "Not in a job yet", with no skills.
+
+Files: `src/app/(app)/(shell)/cvs/upload-dialog.tsx`; store actions planUpload and applyUpload in `src/lib/store.tsx`; name, email and file-size helpers in `src/lib/people.ts`.
+
+## Part 4: AI screening, Candidates and Emails
+
+### AI screening (/screening)
+
+Ranks the CVs for one job, best match first, and shows the proof from each CV. Browser tab title: "AI screening". Heading "AI screening", with the line "Best match first. The AI suggests; you decide." No real AI runs yet: what each CV "says" about each requirement is invented in the fake data, and the app works out the score from that.
+
+While the page is starting up, it briefly shows the heading with two grey, gently pulsing boxes in place of the content.
+
+#### How you get here
+
+- "AI screening" in the side menu (on phones, the "Screening" tab at the bottom).
+- Links from other screens that open a job, and sometimes one candidate. For example, clicking a name on the Candidates screen opens that candidate here. The chosen job and candidate are stored in the page address, so a link can open exactly that view.
+- If the address names no job, or a job that no longer exists, the first open job is shown (MERN Stack Developer with the starting data).
+
+#### Choosing a job
+
+- A "Job" dropdown (beside the heading on screens 1024 pixels and up, under it on smaller ones) lists every job as "Title (CODE)", in two groups: "Open jobs" and "Closed jobs" (the closed group only appears when there are closed jobs). Closed jobs can still be screened.
+- Choosing another job clears all filters and closes the open candidate. It does not add a step to the browser's Back history.
+
+#### The ranked list
+
+- Above the list, a count: "9 candidates" (or "1 candidate"), or "Showing 3 of 9 candidates" when filters hide some.
+- Each row shows:
+  - the position in the list as it is currently filtered (1, 2, 3…), so the numbers change when you filter
+  - the candidate's name
+  - the AI score (number, four grey bars and the label)
+  - their current role
+  - their status badge (dot and word) and their city
+  - a purple "Saved earlier" badge, if it applies (see below)
+  - on phones, an arrow on the right showing the row opens a new screen
+- On a laptop, the open candidate's row has a blue border and a light blue background. Rows get a light grey background on hover, and the name turns blue.
+
+#### Filters
+
+- A "Filters" button sits beside the count. When filters are on it shows how many, for example "Filters (2)". Clicking it opens or closes a filter panel with six dropdowns in two columns:
+
+| Filter | Options | What it does |
+|---|---|---|
+| Score | "Any score", "80 and up", "60 and up", "40 and up", "Below 40" | Uses the score number, not the label. Someone scoring 73 but labelled Partial still appears under "60 and up". |
+| Experience | "Any", "Below", "Exact", "Above" | Uses the experience label (see the rules below). |
+| Must-haves | "Any", "All met or partly met", "Missing one or more" | Whether any must-have requirement is missing. |
+| Skill met | "Any skill", then every requirement of this job (must-haves and nice-to-haves) | Keeps only people who fully meet that requirement. Partly met does not count. |
+| City | "Any city", then every city that this job's candidates live in, A to Z | |
+| Status | "Any status", "New", "Shortlisted", "Pending", "Hired", "Rejected", "Saved" | |
+
+- When at least one filter is on, a "Clear filters" button appears at the bottom of the panel.
+- When the panel is closed but filters are on, each filter shows as a small removable tag above the list, for example "Score: 80 and up ×", "Experience: Below ×", "No must-have missing ×" or "Missing a must-have ×", "Skill: React ×", "City: Lahore ×", "Status: Pending ×". Clicking a tag removes just that filter.
+- Filters are forgotten when you change job. The panel closes when you leave the page.
+- If the filters hide everyone: "No candidates match these filters." with "9 candidates are hidden by the filters." (or "1 candidate is hidden…") and a "Clear filters" button.
+
+#### Phones and laptops
+
+- **Laptop and tablet (768 pixels wide and up):** the list is on the left (a little wider from 1024 pixels) and the open candidate is on the right. If no candidate has been chosen, the first one in the filtered list is open. Clicking another row swaps the candidate on the right without adding Back history. The candidate panel has a frame, stays in view as the page scrolls, and scrolls on its own if it is taller than the screen.
+- **Phone (under 768 pixels):** only the list shows. Tapping a candidate opens them as a screen of their own, scrolled to the top, with the heading, job dropdown, filters and list hidden. At the top: a "Back to list" button and the job title. "Back to list", and the phone's own Back button, return to the list.
+
+#### The candidate's details
+
+**Top part**
+
+- Name, current role, then city and email address.
+- A "Status" box showing the current status badge. It is always visible, on phones as well.
+- Badges, when they apply:
+  - "Saved earlier" (purple)
+  - "Scanned CV, read with text recognition" (grey), for CVs that were a scan or photo
+  - "Sent 2 CVs. Both are stored" (blue), when the person sent more than one CV file
+- If the open candidate is hidden by the current filters: "This candidate is hidden by the filters on the list."
+- Previous and next arrows with "3 of 9" between them, to step through the filtered list. The left arrow is greyed out on the first candidate and the right arrow on the last. If the open candidate is hidden by the filters, it says "Not in list" and both arrows are greyed out. On screens 640 pixels wide and up the arrows sit at the top right; on narrower phones they sit under the badges.
+
+**Decision buttons**
+
+- Four buttons: "Shortlist", "Pending", "Save", "Reject". The current status is filled blue with a tick (the tick is hidden on very narrow phones). On hover, "Reject" turns red and the others turn blue.
+- Hovering shows a short explanation: Shortlist "Selected for interview", Pending "Reviewed, not decided", Save "Good for a future role", Reject "Not going ahead".
+- On a laptop, a line under the buttons says "Not reviewed yet. Choose what happens next." for a New candidate, otherwise "Now: " plus the explanation, for example "Now: selected for interview." This line is hidden on phones.
+- On a laptop the buttons sit under the name and stay at the top of the panel while you scroll. On a phone they sit in a bar fixed to the bottom of the screen, just above the bottom tabs, four in a row. Space is left at the end of the page so the bar never covers content.
+- "Hired" and "New" have no button here. They can only be set from the Candidates screen.
+
+**AI score and experience** (a grey box, two columns on screens 640 pixels and up)
+
+- "AI score": the score, bars and label. Under it, either "A must-have is missing, so the label can’t go above Partial." (with a warning icon) or "A suggestion from the CV, not a decision."
+- "Experience": the label in bold ("Below", "Exact" or "Above"), then for example "4 years. The job asks for 2 to 4 years." Zero years reads "No relevant experience. The job asks for 1 to 3 years."; one year reads "1 year". If the job's minimum and maximum are the same: "The job asks for 3 years." For "Above" it adds: "More experience is information, not a reason to reject."
+
+**Must-haves and Nice-to-haves**
+
+- Two lists, each with a count of fully met requirements on the right, for example "3 of 4 met". The Nice-to-haves list is left out if the job has none.
+- Each requirement shows its name and the result, marked by a shape rather than a colour (all in pencil grey):
+
+| Result | Mark |
+|---|---|
+| "Met" | a filled circle |
+| "Partly met" | a half-filled circle |
+| "Missing" | an empty dashed circle |
+
+- Under each requirement, the proof from the CV: one line, in the serif font and in curly quotes, with the key words marked in yellow highlighter. For example, a React line might read "Built and maintained a React dashboard used by 40 branch managers." with "Built and maintained a React dashboard" highlighted.
+- A met requirement uses one of the job's "met" lines, a partly met one uses a "partly" line. The same candidate always gets the same line. A missing requirement says "Not found in the CV."
+- For a requirement HR types in when adding or editing a job, the proof lines are general ones built from its name. For a requirement called "Excel": met reads "Excel in the current role, used every day." or "Two years of Excel at a previous company.", and partly met reads "Some Excel in a short course." The highlighted words are "Excel", "Two years of Excel" and "Some Excel".
+
+**Check in interview**
+
+- A dashed box for each thing a CV can't prove. There is one, the same for every job: "Spoken English", with "A CV can’t prove this. Ask about it in the interview."
+
+**Fairness note** at the bottom: "Name, photo, age, gender, religion and marital status are not used for the score. The AI never changes a status: only you can."
+
+#### Making a decision
+
+- Clicking a decision button changes the status straight away. Clicking the button that is already chosen does nothing.
+- A message appears at the bottom of the screen with an "Undo" button: "Hira Baig shortlisted.", "… kept pending.", "… saved for a future role." or "… rejected." Undo puts back the status the person had before.
+- The candidate stays open. If a Status filter is on and the new status doesn't match, they drop out of the list. If you had clicked on them, they stay open and the panel shows "Not in list". On a laptop, if they were only open because they were first in the list, the new first candidate opens instead.
+- A status belongs to one candidate in one job. The change shows straight away on the Candidates screen and elsewhere in the app. Changing a status sends no email and does not change the score.
+- Messages like this sit at the bottom centre on phones (above the bottom tabs) and the bottom right on laptops. They go away after 6 seconds, but stay while the pointer or keyboard focus is on them. At most three show at once, and each has a close button.
+
+#### Scores, labels and ranking (the rules)
+
+- **Score:** out of 100, worked out by the app the same way for everyone. Each requirement is worth 1 point if met, half a point if partly met and nothing if missing. Must-haves count double. The total is turned into a percentage and rounded to a whole number. Example: the MERN job has 4 must-haves and 3 nice-to-haves (11 points in all). Hira Baig meets everything except cloud hosting, so she earns 10 of 11 points, which is 91.
+- **Label:**
+
+| Score | Label | Bars |
+|---|---|---|
+| 80 to 100 | Strong | 4 |
+| 60 to 79 | Good | 3 |
+| 40 to 59 | Partial | 2 |
+| 0 to 39 | Weak | 1 |
+
+- **Must-have rule:** if any must-have is missing (not even partly met), a Strong or Good label drops to Partial. The number stays the same. For example, Zainab Rafiq scores 73 but is labelled Partial because React is missing.
+- **Experience label:** "Below" if the CV's years are under the job's minimum, "Above" if over the maximum, otherwise "Exact" (the minimum and maximum both count as Exact).
+- **Ranking ("best match first"):** by label first (Strong, Good, Partial, Weak), then by score from high to low, then by name A to Z. So a Good 64 ranks above a Partial 73.
+- **"Saved earlier":** a mark stored with a candidate meaning they were saved for a future role from an earlier job. In the starting data only Faraz Haider has it. It has no effect on the score or the ranking. Choosing "Save" does not add it.
+- **CVs imported later** (from the inbox or All CVs) get invented results too, which stay the same each time for the same CV. If HR adds a requirement to a job, every candidate in that job gets an invented result for it.
+
+#### Empty states
+
+- No job to show: "No jobs yet." with "Add a job first. Candidates are ranked against its requirements." and an "Add a job" button that goes to Jobs. This shows when there are no jobs, but also when every job is closed and the address names none, because the page only falls back to an open job.
+- A job with no candidates: "No CVs imported for [job title] yet." with "Import the CVs for this job from your inbox. They are ranked here as soon as they are read." and an "Open inbox" button. Every starting job has candidates, so this only shows for a job you add.
+
+#### Starting data
+
+27 invented candidates across 5 jobs, in the order they rank:
+
+| Job (requirements, experience asked) | # | Candidate | Score | Label | Experience | Status | Notes |
+|---|---|---|---|---|---|---|---|
+| MERN Stack Developer, MERN-01 (4 must, 3 nice; 2 to 4 years) | 1 | Hira Baig | 91 | Strong | Exact (4) | New | |
+| | 2 | Usman Qureshi | 86 | Strong | Above (7) | New | |
+| | 3 | Areeba Khalid | 77 | Good | Exact (3) | Shortlisted | |
+| | 4 | Mahnoor Akhtar | 73 | Good | Exact (2) | Pending | |
+| | 5 | Talha Rehman | 73 | Good | Above (5) | Pending | |
+| | 6 | Faraz Haider | 64 | Good | Below (1) | New | Saved earlier |
+| | 7 | Zainab Rafiq | 73 | Partial | Exact (3) | New | Missing a must-have (React) |
+| | 8 | Iqra Naveed | 32 | Weak | Below (0) | Rejected | Missing a must-have |
+| | 9 | Danish Mirza | 23 | Weak | Below (0) | New | Missing must-haves; scanned CV |
+| HR Officer, HRO-02 (3 must, 3 nice; 1 to 3 years) | 1 | Kamran Yousaf | 89 | Strong | Above (4) | New | |
+| | 2 | Waleed Chaudhry | 78 | Good | Exact (3) | Shortlisted | |
+| | 3 | Rabia Saleem | 72 | Good | Exact (2) | New | Imported today |
+| | 4 | Sobia Nadeem | 72 | Good | Exact (2) | Pending | |
+| | 5 | Asad Butt | 44 | Partial | Below (0) | Pending | |
+| | 6 | Nimra Shafiq | 17 | Weak | Below (0) | New | Missing must-haves |
+| Accounts Assistant, ACC-03 (3 must, 3 nice; 1 to 3 years) | 1 | Laiba Imtiaz | 94 | Strong | Exact (3) | Shortlisted | |
+| | 2 | Junaid Aslam | 78 | Good | Exact (2) | Pending | |
+| | 3 | Omer Farooq Malik | 78 | Good | Above (4) | Saved | |
+| | 4 | Saad Hashmi | 67 | Good | Exact (1) | New | |
+| | 5 | Mehwish Anjum | 61 | Good | Above (5) | New | |
+| | 6 | Noor ul Ain Sheikh | 28 | Weak | Below (0) | Rejected | Missing a must-have |
+| Customer Support Lead, CSL-04 (3 must, 3 nice; 3 to 5 years) | 1 | Fatima Awan | 94 | Strong | Exact (4) | New | Imported today |
+| | 2 | Hamza Malik | 72 | Good | Exact (3) | New | |
+| | 3 | Sara Imran | 61 | Good | Below (2) | Pending | |
+| | 4 | Bilal Anwar | 50 | Partial | Below (2) | New | Missing a must-have |
+| Warehouse Supervisor, WHS-05, closed (3 must, 3 nice; 3 to 6 years) | 1 | Arsalan Khan | 94 | Strong | Exact (6) | Hired | |
+| | 2 | Shahid Latif | 56 | Partial | Below (2) | Rejected | |
+
+- Cities include Lahore, Karachi, Islamabad, Rawalpindi, Multan, Faisalabad, Hyderabad and Gujranwala. Every email address ends in @example.com.
+- No starting candidate has sent two CVs. Usman Qureshi gets "Sent 2 CVs. Both are stored" once his updated CV is imported from the inbox into the MERN job.
+
+Files: src/app/(app)/(shell)/screening/page.tsx, screening-view.tsx, candidate-detail.tsx; src/lib/candidates.ts; store action setStatus in src/lib/store.tsx
+
+### Candidates (/candidates)
+
+Everyone, grouped by status, across all jobs. Browser tab title: "Candidates". Heading "Candidates", with "Work through each status. A status belongs to a candidate and a job together." Someone who applied for two jobs appears twice, once for each job, and can have a different status in each.
+
+#### Filters
+
+| Filter | Options |
+|---|---|
+| Job | "All jobs", then each job as "Title (CODE)", with ", closed" after closed ones, for example "Warehouse Supervisor (WHS-05), closed" |
+| Score | "Any score", "80 and up", "60 and up", "40 and up", "Below 40" (by the number, as in AI screening) |
+| Imported | "Any time", "Last 7 days" (imported today or in the 6 days before), "Last 30 days" |
+
+- A "Clear filters" button appears when any filter is on.
+- The filters apply before the tabs, so the counts on the tabs always match them.
+- On phones the Job dropdown takes the full width, with Score and Imported side by side under it. From 640 pixels wide they sit in one row.
+
+#### Status tabs
+
+- Six tabs with counts: "New", "Shortlisted", "Pending", "Hired", "Rejected", "Saved". "New" is chosen when the page opens. The chosen tab is dark with white text.
+- On phones narrower than 640 pixels the tab row runs edge to edge and scrolls sideways.
+- Starting counts (no filters): New 13, Shortlisted 3, Pending 6, Hired 1, Rejected 3, Saved 1.
+
+#### Summary line and "Email these candidates"
+
+- Under the tabs, for example "13 new candidates for all jobs. Not reviewed yet." or "3 shortlisted candidates for MERN Stack Developer. Selected for interview." The second sentence (the status explanation) is hidden on phones narrower than 640 pixels.
+- On every tab except "New", when the list isn't empty, a button reads "Email these 3 candidates" (or "Email this candidate"). It is full width on narrow phones. It goes to the Emails screen with the "Write email" window already open, the status and job (if one is filtered) already chosen, and exactly the candidates in the list already ticked (see "Write email window"). New candidates get no button, because nothing has been decided about them yet.
+
+#### The list
+
+- Sorted best match first (label, then score, then name), with all jobs mixed together. On the New tab this starts with Fatima Awan (94), Hira Baig (91), Kamran Yousaf (89) and Usman Qureshi (86).
+- **Laptop (768 pixels and up):** a table with the column headings "Candidate", "Job", "AI score", "Imported", "Status".
+- **Phone:** each person is a card: name, role and badge; then the job, for example "MERN Stack Developer, MERN-01"; then the score with "Imported Yesterday" on the same line; then the status dropdown.
+- Each person shows:
+  - the name as a link, which opens AI screening for that job with this person open
+  - their current role
+  - a "Saved earlier" badge if it applies
+  - the job title and code, with ", closed" for a closed job
+  - the AI score (number, bars and label)
+  - when the CV was imported: "Today", "Yesterday" or a date such as "24 Dec"
+  - a status dropdown with the status dot, offering all six statuses
+- Rows get a light grey background on hover.
+
+#### Changing a status
+
+- Choosing a new status in a row's dropdown moves the person straight away. They leave the current tab and the counts update.
+- A message appears: "Hira Baig moved to Shortlisted." with "Undo", which puts back the previous status.
+- This is the only screen where you can set "Hired", or put someone back to "New".
+
+#### Empty states
+
+- New tab, no filters: "No new candidates." with "Everyone has been reviewed. New CVs show up here after you import them." and an "Import CVs" button that goes to the Inbox.
+- Any tab with filters on: for example "No shortlisted candidates with these filters." with a "Clear filters" button. The line under it is the New-tab text above on the New tab, or the text below on the others.
+- Other tabs, no filters: for example "No hired candidates." with "When you mark someone as hired in AI screening, they show up here." and no button.
+
+Files: src/app/(app)/(shell)/candidates/page.tsx, candidates-view.tsx; src/lib/candidates.ts; store action setStatus in src/lib/store.tsx
+
+### Emails (/emails)
+
+Sent emails and reusable templates. Browser tab title: "Emails". Nothing is really sent yet: sending is acted out in the browser.
+
+#### Top of the page
+
+- Heading "Emails". The line under it depends on whether the company inbox is connected (it is in the starting data):
+  - connected: "Emails go from careers@example.com. Replies come to that inbox."
+  - not connected: "Write to candidates and keep the words you use often."
+- A blue "Write email" button with a send icon, top right (full width on phones narrower than 640 pixels). It is greyed out and can't be clicked when the inbox isn't connected.
+- When connected: "Today: 0 of 200 emails sent. The limit keeps your company email from being marked as spam." The count includes today's emails that are still sending, but not ones that failed.
+- When not connected: a note box instead, "Emails go from your company inbox, so replies reach you. Connect it to write to candidates.", with a "Connect your inbox" link to the email part of Settings.
+- Two tabs with counts: "Sent" (9 at the start) and "Templates" (4). The Sent tab keeps its filters when you switch to Templates and back.
+
+#### Sent tab
+
+**Filters**
+
+| Filter | Options |
+|---|---|
+| Job | "Any job", then "Open jobs" and "Closed jobs" groups, each job as "Title (CODE)" |
+| Written with | "Anything", a "Templates" group listing every current template by name, "AI draft", "Written by you" |
+| Sent | "Any time", "Today", "Last 7 days", "Last 30 days" |
+
+- A count: "9 emails. 1 not delivered". The "not delivered" part counts every failed email, whatever the filters.
+- A "Clear filters" link appears when any filter is on.
+
+**The list**, newest first (by day, then time):
+
+- On screens 1024 pixels wide and up, a table with the headings "To", "Email", "Written with", "Sent". On narrower screens each email is a stacked row.
+- Each email shows:
+  - the recipient's name
+  - the job code, or "Job deleted" if the job has been deleted since
+  - the subject, and the start of the message on one line
+  - how it was written: the template's name, "Written by you", "Template, since deleted", or "AI draft" in grey with a pencil icon
+  - the date and time, for example "23 Dec, 10:14" or "Today, 14:02"
+  - the delivery status: "Sending" with a spinning ring, "Sent" with a green tick, or "Not delivered" in bold red with a warning icon
+- Clicking anywhere on a row opens the email.
+- **"Cancel"** link, while an email is still "Sending": removes it from the list. Message: "Email to Hira Baig cancelled. It was not sent." (no Undo).
+- **"Try again"** link, on a "Not delivered" email (only when the inbox is connected). Message: "Sending again to Noor ul Ain Sheikh…". The email shows "Sending" and turns to "Sent" after about 2.5 seconds. A retry always succeeds.
+
+**Empty states**
+
+- Nothing sent at all: "No emails sent yet" with "Emails you send to candidates show here, with whether they were delivered." and a "Write your first email" button (only when the inbox is connected).
+- Filters hide everything: "No emails match these filters" with a "Clear filters" button.
+
+#### Opening a sent email
+
+- A wide window titled "Email to [name]". Under the title: "[Job title]. Sent [today / yesterday / 23 Dec] at [time]." For a deleted job it says "Job since deleted." instead of the title.
+- The delivery status, then how it was written ("Written from an AI draft" with a pencil icon, or the template name, or "Written by you").
+- The email as the candidate sees it: "From" (the company inbox), "To" as "Name <email>", "Subject", and the message in the serif font.
+- If it was not delivered, a pink box:
+  - connected: "The email server turned this one away. Check the address, then try again." with a "Try again" button (the same message as above; the window stays open and the status updates)
+  - not connected: "The email server turned this one away. Connect your inbox to try again." with a link
+- There is no Cancel button in this window.
+
+#### Templates tab
+
+- Intro: "Words you send often. Details in blue, such as First name, are filled in for each candidate." A "New template" button with a plus icon sits beside it (full width on narrow phones).
+- Templates are cards, two per row on screens 1024 pixels and up. Each card shows:
+  - the name, plus a grey "Comes with HireSorted" badge on the three built-in templates
+  - a line such as "For shortlisted candidates. Used 3 times. Changed 10 Dec." ("Not used yet" if never used, "Changed today" after an edit). The use count includes every email sent with it, failed ones too.
+  - a grey box with the subject in bold and the message (cut off after four lines). Placeholders show as small blue tags with their plain name, for example "First name" instead of {first_name}.
+  - buttons: "Use" (blue; opens Write email with this template; greyed out when the inbox isn't connected), "Edit", and "Delete" (red, only on templates you added; built-in templates can't be deleted)
+- **Deleting:** a small window asks "Delete “Documents before joining”?" with "Emails already sent with it stay in Sent." and the buttons "Cancel" and "Delete template" (red). After deleting, the message "Template “Documents before joining” deleted." has "Undo", which puts it back in the same place. Sent emails that used a deleted template show "Template, since deleted".
+
+#### New template and Edit template window
+
+- Title "New template" or "Edit “Invite to interview”". Under it: "Words in curly brackets, such as {first_name}, are filled in for each candidate when you send."
+- Fields:
+  - "Template name"
+  - "Used for": "For shortlisted candidates", "For candidates you reject", "For candidates you save", "Other". New templates start on "Other". On built-in templates this dropdown is greyed out, with the note "This template comes with HireSorted, so what it is used for can’t change. You can change the words."
+- A "Write" / "Preview" switch.
+- **Write:**
+  - "Add a detail that changes for each candidate:" with six buttons: "First name", "Full name", "Job title", "Job code", "Company", "Your name". A button puts the matching placeholder, such as {first_name}, where the cursor is in Subject or Message, whichever you were last in (Message if you haven't clicked either). The cursor then sits just after it.
+  - "Subject"
+  - "Message", in the serif font. A new template's message starts as "Dear {first_name}," followed by blank lines, then "Kind regards," / {your_name} / {company}.
+- **Preview:** "How it reads for Hira Baig, who applied for MERN Stack Developer." followed by the email filled in for that example person, with From and To lines. The example is the first candidate in the list of everyone (Hira Baig with the starting data, or the most recently imported person after an import). An empty subject shows "No subject yet" and an empty message "No message yet".
+- Buttons at the bottom: "Cancel" and "Add template" (new) or "Save template" (edit).
+- **Checks when saving**:
+  - no name: "Give the template a name, such as “Invite to second interview”."
+  - no subject: "Write a subject line."
+  - no message: "Write the message."
+  - an unknown word in braces: "{frist_name} isn’t a placeholder. Use the buttons above to add one, or remove the braces." (with several: "… aren’t placeholders. …")
+  - If anything is wrong, the window switches back to Write and puts the cursor in the first field with a problem.
+- **After saving:** "“Invite to interview” saved." (edit) or "Template “Second interview” added." (new). The template's changed date becomes today. New templates go at the end of the list.
+- **Closing** with the X, Escape, a click on the dark area outside, or "Cancel": after any change, a small window asks "Discard your changes?" with "The template stays as it was." and the buttons "Cancel" and "Discard changes" (red). With no changes it just closes.
+
+#### Placeholders
+
+| Placeholder | Button | Filled in with |
+|---|---|---|
+| {first_name} | First name | The first word of the candidate's name |
+| {full_name} | Full name | The candidate's full name |
+| {job_title} | Job title | The job they applied for ("the role" if the job is missing) |
+| {job_code} | Job code | The job's code (blank if the job is missing) |
+| {company} | Company | The workspace name, Chenab Logistics ("our company" if the name is blank) |
+| {your_name} | Your name | The signed-in user's name, Ayesha Siddiqui |
+
+#### Windows on phones
+
+- On phones narrower than 640 pixels, the large windows (an opened email, a template, Write email) fill the whole screen. The bottom buttons stack, with the main button on top. Confirmation questions are always a small window in the middle.
+- Every window closes with its X, with Escape, or with a click on the dark area outside, and keeps keyboard focus inside while open.
+
+#### Starting data
+
+Workspace "Chenab Logistics". The connected inbox is careers@example.com. The signed-in user is Ayesha Siddiqui. Today is 30 Dec 2026, and nothing has been sent today.
+
+**Templates**
+
+| Template | Used for | Subject | Built in | Used | Changed |
+|---|---|---|---|---|---|
+| Invite to interview | For shortlisted candidates | "Interview for {job_title} at {company}" | Yes | 3 times | 10 Dec |
+| Not going ahead | For candidates you reject | "Your application for {job_title}" | Yes | 3 times | 10 Dec |
+| Saved for a future role | For candidates you save | "Keeping your CV on file at {company}" | Yes | 1 time | 10 Dec |
+| Documents before joining | Other | "Documents needed before you join {company}" | No | 1 time | 30 Oct |
+
+- "Invite to interview" asks the candidate to reply with two or three times next week. "Not going ahead" politely declines. "Saved for a future role" offers to keep the CV on file and says the candidate can reply to have their details deleted. "Documents before joining" asks for a CNIC copy, the last degree or certificate, and two passport-size photos.
+
+**Sent emails** (9, with the placeholders already filled in)
+
+| To | Job | Written with | Sent | Status |
+|---|---|---|---|---|
+| Areeba Khalid | MERN-01 | Invite to interview | 23 Dec, 10:14 | Sent |
+| Waleed Chaudhry | HRO-02 | Invite to interview | 20 Dec, 15:40 | Sent |
+| Laiba Imtiaz | ACC-03 | Invite to interview | 13 Dec, 09:05 | Sent |
+| Talha Rehman | MERN-01 | AI draft ("MERN Stack Developer: a question about your Node.js work", asking for a Node.js project link and notice period) | 11 Dec, 12:30 | Sent |
+| Iqra Naveed | MERN-01 | Not going ahead | 9 Dec, 17:02 | Sent |
+| Noor ul Ain Sheikh | ACC-03 | Not going ahead | 26 Nov, 11:48 | Not delivered |
+| Omer Farooq Malik | ACC-03 | Saved for a future role | 16 Nov, 14:15 | Sent |
+| Shahid Latif | WHS-05 | Not going ahead | 3 Nov, 10:00 | Sent |
+| Arsalan Khan | WHS-05 | Documents before joining | 1 Nov, 16:20 | Sent |
+
+Files: src/app/(app)/(shell)/emails/page.tsx, emails-view.tsx, template-dialog.tsx, email-parts.tsx; src/lib/emails.ts; store actions saveTemplate, deleteTemplate, restoreTemplate, cancelEmails, retryEmail in src/lib/store.tsx
+
+### Write email window (on the Emails screen)
+
+A wide window titled "Write email" that takes you through three steps. At the top: "Step 1 of 3" and three bars labelled "Candidates", "Message", "Preview and send". Finished and current steps have blue bars, and the current step's name is in bold. When you change step, keyboard focus moves to the new step's heading. Going back keeps what you entered.
+
+#### Ways to open it, and what is already filled in
+
+| Opened from | Job | Status | Ticked | Template |
+|---|---|---|---|---|
+| "Write email" or "Write your first email" | All jobs | Any status | Nobody | None |
+| "Use" on a template | All jobs | The template's status (for example Shortlisted for "Invite to interview"); Any status for "Other" templates | Nobody | That template |
+| "Email these candidates" on Candidates | The filtered job, or All jobs | The tab's status | Exactly the people listed there | The template for that status: "Invite to interview" (Shortlisted), "Not going ahead" (Rejected), "Saved for a future role" (Saved); none for Pending or Hired |
+
+- The "Email these candidates" link only opens the window when the inbox is connected. When the window closes, the page address is tidied back to plain /emails.
+- If several templates share a "Used for" status, the first one in the template list is picked.
+- The page address can also name a template, but no screen links that way.
+
+#### Step 1: "Who is this email for?"
+
+- "Job" dropdown ("All jobs", then the "Open jobs" and "Closed jobs" groups) and "Status" dropdown ("Any status", "New", "Shortlisted", "Pending", "Hired", "Rejected", "Saved").
+- A list of matching candidates, A to Z by name, with a checkbox on each. Each row shows the name, job code, email address, status badge, and "Emailed today" or "Emailed 23 Dec" if they have been sent an email before (failed ones don't count). Ticked rows are tinted blue. The list scrolls once it is long.
+- "Select all" ticks or unticks everyone in the list. When only some are ticked it shows a dash. On the right: "3 of 9 chosen".
+- Only ticked people who are in the list as currently filtered are counted and emailed. Someone ticked and then hidden by changing Job or Status stays ticked but is left out.
+- No matches: "No candidates with this job and status. Choose another status, or All jobs."
+- Buttons: "Cancel" and "Next: write the message". With nobody ticked: "Choose at least one candidate."
+- **Who an email can go to:** any candidate in any job (open or closed) with any status, New and Hired included. It always goes to the email address stored for that candidate. You can't type in an address. A person in two jobs is listed once for each job, and gets one email for each row ticked.
+
+#### Step 2: "Write the message for 3 candidates"
+
+- "Start from a template": "No template" or any template. Choosing a template replaces the subject and message with its words. Choosing "No template" keeps the words already there.
+- "Draft with AI" button with a pencil icon. It is only shown when the workspace has an AI key (it does in the starting data) and the AI panel is closed. Without a key, a small note says "To draft emails with AI, add a key first." with an "Add an AI key" link to the AI part of Settings.
+- The same six placeholder buttons as in the template window, then "Subject" and "Message" (in the serif font).
+- A line under the message says where the words came from:
+  - "From the template “Invite to interview”. Changes here don’t change the template."
+  - "From an AI draft. Check every line before you send."
+  - "Written by you."
+  - Editing a template's words here still records the email as sent with that template.
+- Buttons: "Back" and "Next: preview". Checks:
+  - no subject: "Write a subject line, or choose a template."
+  - no message: "Write the message, or choose a template."
+  - an unknown word in braces: the same message as in the template window
+  - The cursor moves to the field with the problem.
+
+**Draft with AI** (simulated)
+
+- A grey panel titled "Draft with AI", with a close button.
+- Field "What should the email say?", with the example text "For example, ask for their salary expectations and notice period". Hint: "The draft uses each candidate’s name and job. Nothing changes below until you use it."
+- "Write draft" button (pressing Enter in the field does the same). For about a second it shows a spinner and "Writing the draft…". If the field is empty: "Tell the AI what the email should say."
+- The draft appears in a white box headed "AI draft. Check it before you use it.", filled in for the first ticked candidate. The button now reads "Write it again".
+- "Use this draft" puts the draft's subject and message into the fields (with placeholders, so each candidate gets their own name and job), sets the template to "No template", and closes the panel. "Discard" throws the draft away.
+- No AI is called. Every draft follows one fixed pattern built from your request:
+  - Subject: "{job_title} at {company}: a quick question"
+  - Message: "Dear {first_name}, Thank you for applying for the {job_title} role at {company}. Before we decide on next steps, could you please tell us about [your request]? A short reply to this email is all we need. Kind regards, {your_name} {company}"
+  - Your request is tidied first: a leading "please", "ask", "ask them", "ask for", "ask about", "request" or "find out" is dropped, along with full stops or exclamation marks at the end; "their" becomes "your" and "they" becomes "you"; and the first letter is made small. "Ask for their salary expectations and notice period" becomes "could you please tell us about your salary expectations and notice period?"
+
+#### Step 3: "Check the email before it goes"
+
+- "Preview for [name]", with previous and next arrows and "1 of 3" to check each ticked candidate's copy (only when more than one is ticked; each arrow is greyed out at its end).
+- The email exactly as that candidate will get it: From, To ("Name <email>"), Subject and message, with every placeholder filled in.
+- A grey summary box:
+  - "3 emails will go out from careers@example.com, one every few seconds. Replies come to that inbox."
+  - "You can send 200 more emails today."
+  - If a template is used and some ticked people have already been sent that same template (failed sends don't count): "Areeba Khalid, Waleed Chaudhry already got “Invite to interview”. They will get it again."
+- Buttons: "Back" and "Send 3 emails" (or "Send 1 email"), with a send icon.
+- **Daily limit:** 200 emails a day. Emails sent or still sending today count; failed ones don't. If more people are ticked than are left today, sending is blocked: "You can send 12 more emails today. Choose fewer candidates, or send the rest tomorrow." The limit is checked only when you press Send.
+
+#### What sending does (simulated)
+
+- The window closes, the page switches to the Sent tab, and one email per ticked candidate appears at the top of the list with "Sending". The date is today, and the time is your computer's clock time.
+- A message says "Sending 3 emails…" with "Undo". Undo removes those emails that are still "Sending".
+- After 7 seconds the first email turns to "Sent", and each next one follows 1.2 seconds later. Nothing actually leaves the browser, and new emails never fail.
+- Each email records: the recipient's name and address, the job, the template (if any), how it was written ("template", "AI draft" or "written by you"), the subject and message already filled in for that person, the date, the time, and the delivery status. The "Today: … of 200" count and the template's "Used … times" go up.
+
+#### Closing without sending
+
+- With the X, Escape, a click on the dark area outside, or "Cancel" on step 1. If anything has been changed (a tick, a template choice, typing, or using an AI draft), a small window asks "Discard this email?" with "Nothing has been sent. The candidates you chose and the message are cleared." and the buttons "Cancel" and "Discard email" (red). If nothing has been changed, for example when it was opened from Candidates and closed straight away, it just closes.
+
+Files: src/app/(app)/(shell)/emails/compose-dialog.tsx, email-parts.tsx; src/lib/emails.ts; src/components/ai-key-notice.tsx; store actions sendEmails, cancelEmails in src/lib/store.tsx
+
+## Part 5: Settings
+
+### Settings page
+
+The Settings page holds everything about the person, the company, the inbox, the AI key and privacy. It is reached from "Settings" in the app's main menu, and from links on other screens (listed below). The browser tab reads "Settings | HireSorted".
+
+#### Sections and their links
+
+At the top is the heading "Settings" with the company name under it (for example "Chenab Logistics"). Below that is a menu of five sections. The chosen section shows its name as a heading and one line explaining it.
+
+| Menu item | Page address | Line under the heading |
+|---|---|---|
+| Your profile | /settings | "How you log in, and the name candidates see." |
+| Company | /settings?section=workspace | "Your company details, and who can sign in." |
+| Email inbox | /settings?section=email | "Where CVs arrive, and where emails to candidates go from." |
+| AI provider | /settings?section=ai | "The AI that reads and scores CVs, using your company’s own key." |
+| Privacy and data | /settings?section=privacy | "How long CVs are kept, and deleting the workspace." |
+
+- A missing or unknown section in the address opens "Your profile".
+- Clicking a menu item changes the address without reloading the page. It does not add a step to the browser history, so the Back button leaves Settings instead of going to the previous section.
+- All five sections stay loaded in the background. Unsaved changes in one section are still there when you switch to another section and come back.
+
+Links from other screens that open a section directly:
+
+| Where | Link text | Opens |
+|---|---|---|
+| Inbox page, when no inbox is connected | "Connect your inbox" (button) | Email inbox |
+| Emails page, when no inbox is connected | "Connect your inbox" (link in the note) | Email inbox |
+| A failed sent email on the Emails page, when no inbox is connected | "The email server turned this one away. Connect your inbox to try again." | Email inbox |
+| Every "Add an AI key" notice (see the last section of this part) | "Add an AI key" | AI provider |
+
+#### Phones and laptops
+
+- Below 1024px wide the menu is one row that scrolls sideways. Below 640px it stretches to the edges of the screen with a line above and below; from 640px it sits in a rounded box only as wide as it needs. When a link opens a section that is off to the side (such as "Privacy and data"), the row scrolls by itself to show it.
+- From 1024px the menu becomes a list down the left side, with a small icon by each item (a person, a building, an envelope, a pencil, a shield). The list stays in place while the page scrolls.
+- The chosen menu item is shown in white bold text on a dark background.
+- Buttons beside a value (such as "Change email") sit on the right from 640px, and on phones drop under the value and stretch to the full width.
+- Pop-up windows: below 640px a normal window fills the whole screen; from 640px it is a window in the middle. Confirmation questions (such as "Turn off two-step sign-in?") are always a small window in the middle, even on a phone. Every window has a "Close" (X) button, and closes with the Escape key or a click on the dark area around it. On phones the buttons at the bottom of a window are stacked with the main action on top.
+- Confirmation messages (toasts) appear at the bottom of the screen: in the middle above the bottom tabs on phones, in the bottom right from 768px. They go away after 6 seconds.
+
+#### Invented starting values
+
+| Setting | Starting value |
+|---|---|
+| Your name | Ayesha Siddiqui |
+| Login email | ayesha.siddiqui@example.com |
+| Password | Shows the fixed text "Last changed 3 months ago" |
+| Two-step sign-in | Off |
+| Company name | Chenab Logistics |
+| Industry | Logistics and transport |
+| People at the company | 51–200 |
+| Country | Pakistan |
+| Company inbox | Connected: careers@example.com |
+| Let HR move emails to Trash | Off |
+| Sent today | 0 of 200 |
+| AI key | Claude, by Anthropic, shown as "sk-ant-••••x7Qa", "Added 26 Nov" (34 days before the fake today of 30 Dec 2026) |
+| Keep CVs for | 12 months (suggested) |
+
+Everything here is held in the browser's memory only. Reloading the page puts all values back to these.
+
+Files: `src/app/(app)/(shell)/settings/page.tsx`, `settings-view.tsx`, `settings-panel.tsx`
+
+### Your profile
+
+Two white panels: "Your name" and "Sign-in".
+
+#### Your name
+
+- Panel text: "Shown in the menu, and at the end of emails you send."
+- Field "Full name", filled with the current name. From 640px the field is limited to a medium width.
+- At the bottom is a save bar:
+  - Status text: "All changes saved." or, once the name differs from the saved one, "You have changes that aren’t saved." Spaces added at the start or end don't count as a change.
+  - "Save name" button. It is dimmed and can't be pressed until something has changed.
+  - "Discard" appears only when there is a change. It puts the saved name back.
+- Saving an empty name shows "Enter your name. Candidates see it at the end of emails." and puts the cursor in the field. The error goes as soon as you type.
+- Saving works at once (no waiting), trims spaces from the ends and shows the toast "Name saved." The new name shows in the menu and in the Company section's Team panel.
+
+#### Sign-in
+
+The panel has three rows, divided by thin lines:
+
+| Row | Shows | Action |
+|---|---|---|
+| Email | The login email (ayesha.siddiqui@example.com) | "Change email" button, opens the "Change your email" window |
+| Password | "Last changed 3 months ago" (fixed text; it does not change after a new password is set) | "Change password" button, opens the "Change your password" window |
+| Two-step sign-in | A switch, off at the start | Turns on at once; turning off asks first |
+
+Two-step sign-in switch text: "When you log in on a new device, we also email you a 6-digit code. Someone who learns your password still can’t get in."
+
+- Turning it on: no question, no code. It switches on and shows the toast "Two-step sign-in is on."
+- Turning it off opens the window "Turn off two-step sign-in?" with the text "Your password alone will be enough to log in. Candidates’ CVs are better protected with it on." Buttons: "Cancel" and the red "Turn it off". Confirming shows the toast "Two-step sign-in is off." Cancel (or closing the window) leaves it on.
+- The switch is only remembered. No code is ever sent and logging in does not change.
+
+#### Change your email window
+
+Title: "Change your email". It has two steps.
+
+Step 1, details:
+- Text: "You log in with this email, and HireSorted writes to you there. Your current email is ayesha.siddiqui@example.com."
+- Field "New email".
+- Field "Current password", with an eye button to show or hide what you typed ("Show password" / "Hide password"). Hint: "So nobody else can change it if you leave your computer unlocked."
+- Buttons: "Cancel" and "Send code".
+- Checks, all shown at once, with the cursor put in the first wrong field:
+  - New email empty: "Enter your email address."
+  - New email not shaped like an address: "Enter an email address like name@company.com."
+  - New email the same as the current one (capitals ignored): "This is already your email."
+  - Password empty: "Enter your current password."
+- Any password is accepted; it is not really checked.
+- "Send code" shows a spinner and "Sending the code…" for under a second, then moves to step 2. No email is really sent.
+
+Step 2, code:
+- Text: "We sent a 6-digit code to [new address]. Your email changes once you enter it."
+- Field "6-digit code": accepts numbers only (anything else is dropped as you type), at most 6, shown large and centred. On phones the number keypad opens.
+- Buttons: "Use a different email" (back to step 1, with what you typed still there) and "Confirm new email".
+- Fewer than 6 numbers: "Enter the 6 numbers from the email."
+- Any 6 numbers are accepted. The button shows "Checking…" for under a second, the window closes, the email changes everywhere it is shown, and the toast says "Your email is now [new address]."
+- Step 2 has no Cancel button; the X, Escape or a click outside closes it. Closing the window at any step throws away what was typed, and it starts again at step 1 next time.
+
+#### Change your password window
+
+Title: "Change your password".
+
+- Fields, each with the show/hide eye button:
+  - "Current password"
+  - "New password", with two rules listed under it that tick themselves green as you type (an empty circle until met):
+    - "At least 10 characters"
+    - "At least one letter and one number"
+  - "Type the new password again"
+- Buttons: "Cancel" and "Change password".
+- Checks, all shown at once, with the cursor put in the first wrong field:
+  - Current password empty: "Enter your current password."
+  - New password breaks a rule: "Choose a password that meets both rules below."
+  - New password the same as the current one: "Choose a password you haven’t used here before."
+  - The two new passwords differ: "The two new passwords are different. Type it again."
+- Any current password is accepted. The button shows "Changing…" for under a second, the window closes and the toast says "Password changed. You were logged out on your other devices." Nothing is really changed or stored, and no one is logged out.
+
+Files: `src/app/(app)/(shell)/settings/profile-settings.tsx`, `src/lib/validation.ts`
+
+### Company
+
+Two panels: "Company details" and "Team".
+
+#### Company details
+
+- Panel text: "The company name goes into emails to candidates."
+- Fields:
+
+| Field | Kind | Choices |
+|---|---|---|
+| Company name | Text | (typed) |
+| Industry | Dropdown | Logistics and transport, Software and IT, Retail and e-commerce, Manufacturing, Textiles, Healthcare, Education, Banking and finance, Food and hospitality, Other |
+| People at the company | Dropdown | 1–10, 11–50, 51–200, 201–500, More than 500 |
+| Country | Dropdown | Pakistan, United Arab Emirates, Saudi Arabia, Qatar, United Kingdom, Other |
+
+- From 640px the three dropdowns sit in two columns; on phones they are one under another.
+- Save bar, the same as for the name: "All changes saved." / "You have changes that aren’t saved.", a "Discard" button that appears only when something changed, and "Save changes", dimmed until something changed.
+- Saving with an empty company name shows "Enter your company name. Candidates see it in emails." and puts the cursor in the field.
+- "Save changes" shows a spinner and "Saving…" for half a second, then the toast "Company details saved." The new name shows under the "Settings" heading and in the "Delete workspace" texts.
+
+#### Team
+
+- Panel text: "Only you can sign in to this workspace for now. Inviting colleagues comes in a later version."
+- One grey row: a circle with your initials (AS), your name, your email and an "Owner" label. There are no buttons; inviting people is not built.
+
+Files: `src/app/(app)/(shell)/settings/company-settings.tsx`, `src/lib/workspace-options.ts`
+
+### Email inbox
+
+This section looks different depending on whether a company inbox is connected. At the start one is connected (careers@example.com).
+
+#### When an inbox is connected
+
+Three panels: "Company inbox", "Sending emails" and "Deleting emails".
+
+Company inbox panel:
+- Row "Connected inbox": the address in bold and a green tick with "Working" (always shown).
+- Fixed text: "Checked for new CVs every 5 minutes. Last checked 3 minutes ago."
+- Three buttons, side by side from 640px, stacked full-width on phones:
+  - "Test connection": shows a spinner and "Testing…" for about a second, then the toast "The connection works. HireSorted can read and send from this inbox." It always succeeds.
+  - "Update app password": opens the window below.
+  - "Disconnect" (red): asks first.
+
+Update the app password window:
+- Title "Update the app password".
+- Text: "Do this if you changed the password for careers@example.com, or if CVs stopped arriving."
+- Field "New app password" (show/hide eye button). Hint: "For Gmail, create an app password in your Google account settings. Your normal Gmail password won’t work here."
+- Empty field: "Enter the new app password."
+- Buttons "Cancel" and "Test and save". Saving shows "Testing and saving…" for a second, closes the window and shows the toast "App password updated. The connection works." It always succeeds and nothing is stored. Cancel closes with no message.
+
+Disconnect window:
+- Title "Disconnect careers@example.com?"
+- Text: "CVs you already imported stay. New CVs won’t arrive, and you can’t email candidates until you connect again."
+- Buttons "Cancel" and the red "Disconnect inbox". Confirming shows the toast "Inbox disconnected. The app password was deleted." and the section switches to the not-connected view.
+
+Sending emails panel:
+- Text: "Emails to candidates go from this inbox, so replies come back to it."
+- "Sent today" with a count such as "0 of 200" and a blue bar that fills as the count grows. It counts emails sent today from HireSorted, including ones still going out, but not failed ones. It starts at 0 and rises when emails are sent in this session.
+- Text: "Up to 200 emails a day, one every few seconds, so your company email isn’t marked as spam. The count starts again at midnight."
+
+Deleting emails panel:
+- Panel text: "HR can always remove an email from HireSorted. The email stays in your inbox."
+- Switch "Let HR move emails to Trash", off at the start. Its text: "When on, deleting an email offers a second choice: remove it from careers@example.com too. It goes to the inbox’s Trash, where you can get it back for 30 days. Candidates already imported from an email always stay."
+- It changes at once, with no question:
+  - On: toast "Moving emails to Trash is on. HR chooses each time, and “HireSorted only” is picked first."
+  - Off: toast "Moving emails to Trash is off. Deleting removes emails from HireSorted only."
+- What it changes on the Inbox page: deleting an email always asks first. With the switch off, the question says the email is removed from HireSorted only and stays in the inbox, and the button reads "Remove from HireSorted". With it on, the question offers "Delete from": "HireSorted only" (picked first every time) or "HireSorted and careers@example.com", and the button reads "Move to Trash" when the second is chosen. No email is really moved to any Trash.
+- The switch is hidden while no inbox is connected, and the Trash choice is not offered in the Inbox then, but the setting is remembered for when an inbox is connected again.
+
+#### When no inbox is connected
+
+- A note at the top: "No inbox is connected, so CVs don’t arrive by themselves and you can’t email candidates. You can still upload CVs." The words "upload CVs" are a link that opens the All CVs page with the upload window open.
+- Panel "Connect your inbox", with the text "Use the inbox that receives job applications, such as careers@yourcompany.com. HireSorted reads only emails that have CVs attached."
+
+Connect form:
+
+| Field | Starts as | Error if wrong |
+|---|---|---|
+| Inbox email address | Empty, grey example "careers@yourcompany.com" | Empty: "Enter your email address." Not an address: "Enter an email address like name@company.com." |
+| App password (show/hide eye button) | Empty. Hint: "For Gmail, create an app password in your Google account settings. Your normal Gmail password won’t work here." | Empty: "Enter the app password for this inbox." |
+| Server | "imap.gmail.com" | Empty: "Enter the inbox server, such as imap.gmail.com." |
+| Port | "993" (number keypad on phones) | Not only numbers: "Enter the port as a number, such as 993." |
+
+- Server and Port sit side by side on every screen size, with Port narrow.
+- Under them, with a lock icon: "The password is stored encrypted and is never shown again. Disconnecting the inbox deletes it."
+- Button "Test and connect" (full width on phones, its own width from 640px). All errors show at once and the cursor goes to the first wrong field.
+- When everything is filled in, the button shows "Testing…" for about a second and always succeeds (no real inbox is contacted). The toast says "[address] is connected. New CVs will show in Inbox." and the section switches to the connected view with that address. Only the address is kept; the password, server and port are not stored anywhere.
+
+#### What connecting and disconnecting change elsewhere
+
+- Disconnected: the Inbox page shows "No inbox connected yet." with "Upload CVs" and "Connect your inbox" buttons; the Emails page's "Write email" button is dimmed and a note says "Emails go from your company inbox, so replies reach you. Connect it to write to candidates." with a "Connect your inbox" link.
+- Connected: the Inbox page lists the invented emails for the connected address, and the Emails page says emails go from that address.
+
+Files: `src/app/(app)/(shell)/settings/inbox-settings.tsx`
+
+### AI provider
+
+HireSorted uses the company's own key from an AI company. This section shows the saved key, or a form to add one. At the start a Claude key is saved.
+
+#### AI companies offered
+
+| Choice shown | Short name in messages | Company | Keys start with | Where to get a key (hint text) | Link |
+|---|---|---|---|---|---|
+| OpenAI | OpenAI | OpenAI | sk- | "Sign in to the OpenAI platform, open API keys and create a new secret key." | "Open platform.openai.com" (platform.openai.com/api-keys) |
+| Claude, by Anthropic | Claude | Anthropic | sk-ant- | "Sign in to the Claude Console, open API keys and create a key." | "Open platform.claude.com" |
+| Gemini, by Google | Gemini | Google | AIza | "Sign in to Google AI Studio and choose Get API key." | "Open aistudio.google.com" (aistudio.google.com/apikey) |
+
+The links open in a new tab.
+
+#### When a key is saved (starting state)
+
+Panel "Your AI key", text "Reads and scores CVs, and drafts emails and job descriptions."
+- Row "Company": the company's name in bold (for example "Claude, by Anthropic") and a green tick with "Working" (always shown).
+- Row "API key": the start of the key, four dots and its last 4 characters, for example "sk-ant-••••x7Qa", and under it "Added 26 Nov" (or "Added today" for a key saved in this session).
+- Three buttons, side by side from 640px, stacked full-width on phones:
+  - "Test key": shows "Testing…" for about a second, then the toast "The key works. Anthropic accepted it." (the company name changes with the key). It always succeeds.
+  - "Change company or key": opens the "Change the AI key" window.
+  - "Remove key" (red): asks first.
+- Below is the "How your key is used" panel.
+
+Change the AI key window:
+- Title "Change the AI key", with the line "The new key replaces the old one as soon as it works."
+- The key form (below), with the current company already chosen, and "Cancel" and "Test and save" buttons.
+- On success the window closes and the toast says either "[Short name] key saved. New CVs are read with [Short name]." (for example "Gemini key saved. New CVs are read with Gemini.") when the company changed, or "New key saved." when it is the same company.
+- If the key is turned down, the window stays open with the error under the key.
+- Closing the window throws away what was typed.
+
+Remove key window:
+- Title "Remove the Claude key?" (the short name changes with the key).
+- Text: "HireSorted won’t be able to read, score or import new CVs, or draft with AI, until you add a key again. Scores you already have stay." and "The key is deleted from HireSorted. It still works at Anthropic until you delete it there too."
+- Buttons "Cancel" and the red "Remove key". Confirming shows the toast "AI key removed.", the section switches to the no-key view, and the "Add an AI key" notices appear across the app.
+
+#### When no key is added
+
+- A note at the top: "No AI key is added, so HireSorted can’t read or score CVs, or draft emails and job descriptions. Add a key from one of the companies below."
+- Panel "Add an AI key", text "HireSorted uses your company’s own key, so you choose the AI and pay that company directly." It holds the key form with only a "Test and save" button (full width on phones, on the left from 640px).
+- On success the toast says "[Short name] key saved. HireSorted can read and score CVs." (for example "Claude key saved. HireSorted can read and score CVs.") and the section switches to the saved-key view.
+- Below is the "How your key is used" panel.
+
+#### The key form
+
+- "Company": three choice cards, one per company, each showing its name and "Keys start with sk-" (or "sk-ant-", "AIza"). The chosen card turns blue. They sit three across when the panel is wide enough (about 576px); otherwise one under another, so they are stacked on phones and inside the "Change the AI key" window.
+- "API key": a hidden-text field with the show/hide eye button.
+  - Grey example text: the chosen company's start, such as "sk-ant-…". None before a company is chosen.
+  - Hint before a company is chosen: "Choose the company above to see where to find your key, or paste the key and we’ll work it out."
+  - Hint after: the "where to get a key" sentence and link from the table above.
+- Pasting a key before choosing a company picks the company for you from how the key starts ("sk-ant-" gives Claude, other "sk-" keys give OpenAI, "AIza" gives Gemini). This happens only while no company is chosen; once one is chosen it is not changed again by typing.
+- Choosing a different company clears any key error.
+- Under the field, with a lock icon: "The key is stored encrypted and is never shown again: HireSorted shows only its last 4 characters. Removing it deletes it."
+- No company chosen when pressing "Test and save": "Choose the company your key is from." The cards get red borders and the cursor goes to the first card.
+
+#### Key checks
+
+These run instantly when "Test and save" is pressed, in this order. The first one that fails is shown under the key field and the cursor goes back to it. Spaces at the start and end of the key are ignored.
+
+| Problem | Message |
+|---|---|
+| Key empty | "Paste your [company] API key." (for example "Paste your Anthropic API key.") |
+| A space or line break inside the key | "The key has a space or a line break in it. Copy it again in one piece." |
+| Claude chosen and the key starts with "sk-ant-admin" | "This is an Admin key. Create a normal API key in the Claude Console instead." |
+| The key starts like another company's key | "This looks like a key from [other company]. Choose [other choice] above, or paste your [chosen company] key." (for example "This looks like a key from Anthropic. Choose Claude, by Anthropic above, or paste your OpenAI key.") |
+| The key matches no company's start | "[Company] keys start with “[start]”. Check that you copied the whole key." (for example "Google keys start with “AIza”. Check that you copied the whole key.") |
+| Shorter than 30 characters | "This key is too short. Check that you copied the whole key." |
+
+The start of the key must match exactly, including capitals ("AIza").
+
+#### The pretend test
+
+- When the checks pass, the button shows a spinner and "Testing the key…" for about a second. Pressing it again meanwhile does nothing. No AI company is contacted.
+- Special test value: any key ending in "0000" is treated as turned down, with the message "[Company] didn’t accept this key. It may have been deleted, or the account may have no credit left. Create a new key and try again." (for example "Anthropic didn’t accept this key. …").
+- Any other key is accepted.
+
+#### What is stored
+
+- Only the company, the last 4 characters of the key and the day it was added are kept. The full key is cleared from the field straight away and is never kept.
+- The key is shown as the company's start, four dots and the last 4 characters.
+- Leaving the Settings page closes the "Change the AI key" and "Remove the Claude key?" windows and clears a half-typed key in the form.
+
+#### How your key is used
+
+A panel shown whether or not a key is saved, with three points:
+- "You pay the AI company directly." "They charge your account for each CV read and each draft. You can set a monthly spending limit in their settings."
+- "CVs are sent to that company to be read." "Check their terms for how they handle and keep data."
+- "Changing company keeps your scores." "Only CVs imported after the change are read by the new one, so scores can differ a little between them."
+
+Files: `src/app/(app)/(shell)/settings/ai-settings.tsx`, `src/lib/ai-providers.ts`
+
+### "Add an AI key" notices across the app
+
+When no AI key is saved, these screens show a notice ending in the link "Add an AI key", which opens Settings at the AI provider section. There are two looks: a full notice (a white box with a border and a pencil icon) and a small notice (one line of small grey text with a pencil icon). They disappear as soon as a key is saved.
+
+| Screen | Look | When it shows | Text | What else is blocked |
+|---|---|---|---|---|
+| Inbox page, under the heading | Full | No key, and an inbox is connected | "No AI key is added, so CVs can’t be read, scored or imported. Add an AI key" | "Import all filtered" and "Import selected" buttons are dimmed |
+| "Upload CVs" window (All CVs page) | Full | No key | "No AI key is added, so uploaded CVs can’t be read. Add an AI key" | The upload button at the bottom ("Upload CVs" or "Upload [number] CVs") is dimmed |
+| "Write email" window (Emails page) | Small | No key | "To draft emails with AI, add a key first. Add an AI key" | The "Draft with AI" button is hidden |
+| "Add a job" and "Edit job" windows (Jobs page), under "Job title" | Small | No key, and a job title has been typed | "To draft the job with AI, add a key first. Add an AI key" | The "Draft with AI" button is hidden; saving with an empty description shows "Write a short description." instead of "Write a short description, or use Draft with AI." |
+
+Files: `src/components/ai-key-notice.tsx` (used in `inbox/inbox-view.tsx`, `cvs/upload-dialog.tsx`, `emails/compose-dialog.tsx`, `jobs/job-dialog.tsx`)
+
+### Privacy and data
+
+Two panels: "How long to keep CVs" and "Delete workspace".
+
+#### How long to keep CVs
+
+- Panel text: "Candidates you didn’t hire are deleted this long after their last update. Keeping CVs only as long as you need them is required by data protection laws in many countries."
+- Dropdown "Keep CVs for" (limited width from 640px), with the choices "6 months", "12 months (suggested)", "18 months" and "24 months". It starts at 12 months.
+- A change takes effect at once, with no save button, and shows the toast "CVs are now kept for [number] months." (for example "CVs are now kept for 18 months.").
+- A grey box under it:
+  - "When a candidate is deleted, HireSorted removes:"
+    - "their CV files and the text read from them"
+    - "their scores, statuses and notes for every job"
+    - "the emails you sent them from HireSorted"
+  - "Hired candidates are kept. The original emails stay in your company inbox. You can delete anyone sooner from All CVs." ("All CVs" is plain text, not a link.)
+- The choice is only remembered. Nothing is deleted automatically in this version.
+
+#### Delete workspace
+
+- A panel with a red border and red title. Text: "Deletes Chenab Logistics for good: every job, CV, score, email and template. This can’t be undone."
+- Red "Delete workspace" button with a bin icon (full width on phones, its own width from 640px).
+- It opens the window "Delete Chenab Logistics?":
+  - Text: "Every job, CV, score, email and template is deleted. Your login stays, so you can start a new workspace."
+  - Field "Type Chenab Logistics to confirm".
+  - Buttons "Cancel" and the red "Delete workspace". The delete button stays dimmed until the typed text matches the company name. Capitals and spaces at the start or end don't matter. Pressing Enter in the field also deletes once it matches.
+  - Cancel (or closing the window) clears what was typed.
+- Deleting shows a spinner in the button for about a second. Then:
+  - Everything is emptied: no jobs, candidates, CVs (including CVs kept in All CVs without a job), inbox emails or sent emails. Only the built-in email templates remain; templates you made are gone.
+  - Settings go back to a new workspace's values: no AI key, no inbox connected, company name, industry and size empty, country Pakistan, Keep CVs for 12 months, two-step sign-in off, and moving emails to Trash off.
+  - Your name and login email are kept.
+  - You are taken to the Create workspace screen, and the toast says "Chenab Logistics was deleted, with every CV in it."
+- Like everything else, this is only in memory: reloading the page brings back all the invented data.
+
+Files: `src/app/(app)/(shell)/settings/privacy-settings.tsx`
+
+## Part 6: Look and feel, building blocks, test data and technology
+
+### Look and feel
+
+The colour scheme is built around a "pen, pencil and highlighter" idea. The code comments explain it like this:
+
+- **Highlighter yellow**: the AI's evidence, meaning a line quoted from a CV. Any words taken from a CV get a yellow highlighter mark.
+- **Pencil grey**: the AI's score. It is grey on purpose, because a score is only a suggestion, not a decision.
+- **Pen blue**: everything HR does, such as buttons, links and the status they choose.
+
+**Main colours**
+
+| Name | Colour | What it is used for |
+|---|---|---|
+| Ink | `#1c2433` (near-black navy) | Main text colour across the app. Also the dark background of toast messages and of the chosen option in a row of tabs |
+| Ink soft | `#3a4456` | Slightly softer text, such as the words in a grey badge and the question in a confirm window |
+| Muted | `#4a5466` | Second-level text: hints under fields, small labels above filters, icons inside fields |
+| Pencil | `#5e6878` | The AI score bars, the placeholder text in empty fields, the border of a field when the mouse is over it, and the two lower bars of the logo |
+| Desk | `#eef1f5` (pale blue-grey) | The page background behind the white cards. Also the hover colour of small icon buttons and the colour the browser uses for its own top bar on phones |
+| Paper | `#ffffff` | Cards, pop-up windows, form fields and secondary buttons |
+| Mist | `#f7f8fa` | Grey badges, and the hover colour of secondary buttons |
+| Line | `#d5dae2` | Ordinary borders, and the empty bars in a score |
+| Line soft | `#e3e7ed` | Thin dividers inside pop-up windows |
+| Line strong | `#c7ceda` | Borders of form fields and buttons, the dashed border of "nothing here" boxes, and a switch that is off |
+| Pen | `#2446d8` (strong blue) | Main buttons, links, the keyboard focus ring, ticked checkboxes, a switch that is on, progress bars, and the top bar of the logo |
+| Pen dark | `#1a34a8` | Pen blue when the mouse is over it, and the text of blue badges |
+| Pen tint | `#e6ebfc` | Pale blue background of blue badges and of quiet buttons on hover |
+| Highlighter | `#ffe55c` (yellow) | Words from a CV, text you select with the mouse, the tick and the Undo button in toast messages, yellow badges, and the moving highlight on the home page |
+| Danger | `#b3412e` (brick red) | Error messages, the border of a field with an error, and delete buttons |
+| Danger tint | `#fbeeeb` | Pale red background of red badges and of delete buttons on hover |
+
+**Candidate status colours** (each status is shown as a small dot with the word always written next to it)
+
+| Status | Colour |
+|---|---|
+| New | `#5e6878` grey, drawn as an empty ring instead of a filled dot |
+| Shortlisted | `#2446d8` pen blue |
+| Pending | `#c77c0e` amber |
+| Hired | `#1f7a4d` green (also used for the green tick after copying something) |
+| Rejected | `#b3412e` red |
+| Saved | `#7b4fb5` purple |
+
+**One-off colours**: the orange "warning" badge (background `#fdf3e2`, text `#7a4a05`), the purple "saved" badge (background `#f1ecf9`, text `#5b3a8c`), and the dark see-through layer behind pop-up windows (the ink colour at 45% strength).
+
+**Fonts**
+
+- **Atkinson Hyperlegible Next** is used for the app's own words. Next.js has no size data for this font, so while it loads the app shows the computer's own font (system font, Segoe UI, or any plain font).
+- **Source Serif 4**, in normal and italic, is used for words written by someone else: CV quotes, emails and AI drafts. If it can't load, Georgia is used.
+- Both fonts load only the Latin letters. Text is smoothed (antialiased).
+
+**Text sizes and shapes used by the shared parts**
+
+- 13px for badges and counts, 14px for hints and error messages, 15px for most labels and control text, 16px for text typed into fields, 19px for the logo name, 21px for pop-up titles, 22px for a score number (18px in the small version).
+- Buttons are at least 36px, 44px or 48px tall (small, medium, large). Text fields are 48px tall. Dropdowns are 44px tall (48px when they have a bold label). Search boxes are 44px tall. Checkboxes and the close button in pop-ups have a 44px area you can tap.
+- Buttons and fields have 10px rounded corners. Pop-up windows and "nothing here" boxes have 16px corners. Badges have 6px corners.
+
+**Keyboard focus, pointer and selection**
+
+- When you move around with the keyboard, the item you are on gets a 3px pen-blue outline with a 2px gap around it. Form fields put the outline right on their edge.
+- Buttons, dropdowns, labels that belong to a field, and expandable sections show the hand pointer. Disabled buttons show the "not allowed" pointer.
+- Ticked checkboxes are pen blue.
+
+**Motion**
+
+| Animation | What it does | Where |
+|---|---|---|
+| Rise in | Fades in while moving up 8px, in 0.18 seconds | Toast messages and the inside of pop-up windows |
+| Spin | One full turn every 0.8 seconds | The spinner in busy buttons |
+| Sweep | A yellow highlight sweeps across a line from left to right in 0.7 seconds | Home page: "the highlighter marks the proof, one line after another" |
+| Note in | Fades in while sliding 6px from the left, in 0.45 seconds | Home page notes |
+
+- Smooth scrolling is turned on only for people who have not asked their computer to reduce motion.
+- For people who have asked for reduced motion: rise-in and note-in are switched off, the sweep shows the line already fully highlighted, and the spinner turns three times slower (2.4 seconds a turn).
+
+**Page details**
+
+- The browser tab title is "HireSorted" on its own, or "Page name | HireSorted" on each screen.
+- The page description (shown by search engines) is: "Import CVs from your inbox and get a ranked shortlist with reasons. You make every decision."
+- The browser's own colour on phones is set to the desk colour `#eef1f5`. The page language is set to English.
+- Page width: the content takes 95% of the screen on a phone, 90% from tablet size up, and never more than 1440px on a large screen. On a phone, some bars (such as a scrolling row of tabs) stretch to the screen edges while their content still lines up with the page.
+
+Files: `src/app/globals.css`, `src/app/layout.tsx`, `src/lib/page-width.ts`
+
+### Shared building blocks
+
+These are the parts every screen is built from.
+
+**Buttons**
+
+| Kind | Looks like | Typical use |
+|---|---|---|
+| Primary | Filled pen blue, white bold text, slight shadow; darker blue on hover | The main action on a screen or in a window |
+| Secondary | White with a grey border; border turns pencil grey on hover | Other actions, such as Cancel |
+| Quiet | No box, bold pen-blue text; pale blue background on hover | Small actions inside a card |
+| Danger | White with a grey border and bold red text; red border and pale red background on hover | Deleting |
+
+- Three sizes: small, medium (the default) and large. A button can also stretch to the full width.
+- When pressed, a button moves down by 1px. A disabled button is faded to 55%.
+- A **busy** button shows a small spinning ring, can swap its words for a "working" label, and can't be clicked again until the work is done. Screen readers are told it is busy.
+- The same button styles can be used on a link (for example a "Go to Jobs" link that looks like a button).
+- Plain text links are bold pen blue, and get a thick underline and turn darker on hover.
+
+**Form fields**
+
+- **Text field** and **text area** (a bigger box for longer text, at least 128px tall). Each has a bold label above. A field can show "(optional)" after its label, a hint below it (for example the password rules), and something on the right of the label (for example "Forgot password?").
+- **Errors** show under the field in red with a warning icon, and the field border turns red. Screen readers are told the field has a problem and read the hint and error with it.
+- **Password field**: the same as a text field, with an eye button on the right to show or hide the password ("Show password" / "Hide password").
+- **Dropdown**: a small grey label above (for filter bars), or optionally a bold label (for forms). It has a down-arrow on the right and can show an error.
+- **Search box**: a magnifying-glass icon on the left and, once something is typed, a "Clear search" button (an X) on the right. The browser's own clear button is hidden so there is only one.
+- **Checkbox**: a 18px box with its label. The label can be hidden on screen but still read out by screen readers. The tap area is at least 44px.
+- **Switch**: an on/off switch for settings that take effect straight away. It has a bold label and an optional explanation. It is pen blue when on and grey when off, the white knob slides across, and its tap area reaches a little beyond the switch itself. It can be disabled.
+- Every field gets its own unique ID. The comment explains why: Next.js keeps pages alive after you leave them, so two copies of the same form could otherwise clash.
+
+**Pop-up windows**
+
+- Built on the browser's own pop-up window, which keeps the keyboard inside it and closes with the Escape key. Clicking the dark area around the window also closes it, and so does the X button ("Close") in the top right.
+- Layout: a title (21px bold) and an optional short explanation at the top, the content in the middle (it scrolls if it is long), and an optional row of buttons at the bottom.
+- On a phone the window fills the whole screen, and the bottom buttons stack with the last one (usually the main action) on top. On bigger screens it is a centred card up to 512px wide (or 768px for a "wide" window), never taller than 90% of the screen, with buttons in a row on the right.
+- A **compact** version is a small centred window, up to 448px wide, even on a phone. It is meant for short questions such as "Delete?".
+- If you leave the page while a window is open, the window closes itself. The content rises in gently when the window opens.
+
+**Confirm windows**
+
+- A compact pop-up used before something that is hard to undo, such as deleting. The code comment says: the question says exactly what will happen, and the button repeats the action.
+- It has a Cancel button (secondary) and a confirm button with its own words (for example "Delete job"). The confirm button can be red (danger) or blue, can show a spinner while working, and can be disabled until something is done.
+
+**Toast messages (with Undo)**
+
+- Short messages that confirm what just happened. They appear as a dark ink bar with a yellow tick, near the bottom of the screen: centred and raised 96px on a phone (so they sit above the phone's bottom tabs), or in the bottom right corner on bigger screens.
+- A message can have one button (for example **Undo**) and/or one link (for example "See candidates"), both in yellow. Clicking the button does the action and closes the message.
+- Every message has a Dismiss (X) button.
+- A message goes away by itself after 6 seconds. The timer pauses while the mouse is over it or the keyboard is inside it.
+- At most three messages show at once. A fourth pushes out the oldest.
+- Screen readers read new messages out politely (without interrupting).
+
+**Small parts**
+
+- **Badge**: a small label such as "Saved earlier" or "Could not read". Six colour styles: neutral (grey with a border), info (blue), warning (orange), danger (red), saved (purple) and highlight (yellow).
+- **Segmented tabs**: a row of buttons where one is chosen, such as the candidate status tabs. The chosen one is filled dark ink with white bold text. Each option can show a count in a small pill. On a phone the row can scroll sideways and reach the screen edges.
+- **Copy button**: copies a piece of text and shows a green tick and "Copied" for 1.6 seconds. If the browser refuses to copy, nothing happens.
+- **Progress bar**: a thin pen-blue bar with a label and the percentage, used for imports.
+- **"Nothing here" box**: a white box with a dashed border, a bold title, a short explanation and an optional button for what to do next.
+- **Logo**: the HireSorted mark plus the word "HireSorted" in bold. The mark is three rounded bars getting shorter from top to bottom, like a sorted list: the top bar is pen blue, the other two are pencil grey.
+- **Score**: the AI score in pencil grey. It shows the number, four bars of rising height and the label. Strong fills 4 bars, Good 3, Partial 2, Weak 1. Screen readers hear the label followed by "match" (for example "Strong match"). There is a normal and a small size.
+- **Status badge**: a candidate's status, chosen by HR, shown as a coloured dot with the word always written beside it. A bare dot (without the word) is also available for screens to use.
+
+**Icons**
+
+- 41 simple line icons, all drawn the same way: 20px by default, thin rounded lines in the colour of the text around them. They are hidden from screen readers (the words next to them carry the meaning).
+- Navigation: Home, Briefcase (Jobs), Inbox, Files (All CVs), Sort (AI screening), Users (Candidates), Mail (Emails), Settings, Menu, Log out.
+- Actions: Close (X), Plus, Search, Edit ("editing something HR owns"), Pencil ("the AI's drafts and suggestions"), Copy, Refresh, Upload, Send, Trash, More (three dots).
+- Arrows: Chevron down, Chevron left, Chevron right, Arrow left, Arrow right.
+- Files and links: File, Image file, Paperclip, Link.
+- Status and meaning: Check (tick), Circle, Alert, Eye, Eye off, Lock, Shield, Scale, Highlighter, User, Building.
+- Plus the logo mark described above.
+
+Files: `src/components/ui/button.tsx`, `src/components/ui/fields.tsx`, `src/components/ui/dialog.tsx`, `src/components/ui/toast.tsx`, `src/components/ui/bits.tsx`, `src/components/ui/brand.tsx`, `src/components/icons.tsx`
+
+### Brand pieces used on many pages
+
+These small pieces appear on the public pages and throughout the app.
+
+#### Logo
+
+- A small mark of three rounded bars stacked on top of each other, getting shorter from top to bottom (the top bar blue, the other two grey), like a list sorted best first, followed by the word "HireSorted" in bold.
+
+#### AI score
+
+- Shows the score number in bold, then four small grey bars of rising height, then the label in muted text.
+- How many bars are filled depends on the label:
+
+| Label | Bars filled |
+|---|---|
+| Strong | 4 of 4 |
+| Good | 3 of 4 |
+| Partial | 2 of 4 |
+| Weak | 1 of 4 |
+
+- Always grey, never coloured, because a score is a suggestion and not a decision.
+- Comes in a small and a normal size.
+- Screen readers hear the number and then, for example, "Strong match". The bars are not read out.
+
+#### Status badge
+
+- A candidate's status, chosen by HR: a small dot followed by the word, which is always shown (the colour is never the only clue).
+
+| Status | Dot |
+|---|---|
+| New | grey ring (outline only) |
+| Shortlisted | blue |
+| Pending | amber |
+| Hired | green |
+| Rejected | red |
+| Saved | purple |
+
+- A dot on its own (without the word) is also available for other screens.
+
+Files: src/components/ui/brand.tsx
+
+### Invented test data
+
+The code comment says: every person, company and email is invented, and every email address uses `example.com`, which can never reach a real person. This file will go away once the screens read from a database.
+
+**Fixed "today"**: the fake data always uses 30 December 2026 as today, so dates look the same every time. All dates are stored as "so many days ago".
+
+**Company, user and inbox**
+
+| Item | Value |
+|---|---|
+| Company (workspace) | Chenab Logistics |
+| Industry | Logistics and transport |
+| Size | 51–200 people |
+| Country | Pakistan |
+| Inbox | Connected, address `careers@example.com` |
+| Logged-in user | Ayesha Siddiqui (initials AS), `ayesha.siddiqui@example.com` |
+
+**Jobs** (5 in total: 4 open, 1 closed)
+
+| Code | Title | City | Status | Created | Experience asked | Must-haves | Nice to have |
+|---|---|---|---|---|---|---|---|
+| MERN-01 | MERN Stack Developer | Lahore | Open | 24 days ago | 2 to 4 years | React; Node.js and Express; MongoDB; REST APIs | TypeScript; AWS or other cloud hosting; Git and code reviews |
+| HRO-02 | HR Officer | Karachi | Open | 30 days ago | 1 to 3 years | Recruitment and interviews; Employee records and HR files; Labour law basics | HR software; Payroll support; Excel reports |
+| ACC-03 | Accounts Assistant | Islamabad | Open | 45 days ago | 1 to 3 years | Bookkeeping and ledgers; Bank reconciliations; Sales tax and withholding filing | Accounting software; Audit support; B.Com or ACCA |
+| CSL-04 | Customer Support Lead | Lahore | Open | 9 days ago | 3 to 5 years | Leading a support team; Ticketing or helpdesk tools; Writing in English and Urdu | Tracking support KPIs; Training new agents; E-commerce experience |
+| WHS-05 | Warehouse Supervisor | Karachi | Closed | 80 days ago | 3 to 6 years | Warehouse stock control; Supervising shift staff; Health and safety | Forklift licence; Excel stock reports; Cold chain |
+
+- Each job has a short description (for example, MERN-01: building and looking after delivery tracking tools with a small team in Lahore; WHS-05: supervising the night shift at the Korangi warehouse).
+- Each requirement comes with sample CV lines for "met" and "partly met", with the part to highlight marked in double square brackets. For example, React met: "**Built and maintained a React dashboard** used by 40 branch managers"; React partly met: "**Completed an online React course** and built a to-do app".
+- One thing a CV can't prove is listed separately, to show as "Check in interview": Spoken English.
+
+**People who applied for jobs**: 27 applications, one per person, spread across the jobs.
+
+| Job | Applications |
+|---|---|
+| MERN Stack Developer | 9 |
+| HR Officer | 6 |
+| Accounts Assistant | 6 |
+| Customer Support Lead | 4 |
+| Warehouse Supervisor (closed) | 2 |
+
+| Status | How many |
+|---|---|
+| New | 13 |
+| Pending | 6 |
+| Shortlisted | 3 (Areeba Khalid, Waleed Chaudhry, Laiba Imtiaz) |
+| Rejected | 3 |
+| Saved | 1 (Omer Farooq Malik) |
+| Hired | 1 (Arsalan Khan, for the closed warehouse job) |
+
+- Each application holds: name, email (made from the name, such as `hira.baig@example.com`), current role (for example "Frontend developer at Kohsar Tech"), city, years of relevant experience (0 to 7), one result per job requirement (met, partly met or missing), status, and when the CV was imported (today up to 60 days ago).
+- Cities used: Lahore, Karachi, Islamabad, Rawalpindi, Multan, Faisalabad, Hyderabad, Gujranwala.
+- Special cases: Faraz Haider is marked "saved earlier for a future role"; Danish Mirza's CV was a scan read with text recognition. Everyone sent one CV file.
+
+**All CVs**
+
+- 2 more people are in All CVs without being in any job: Sana Ahmed (sales coordinator, Lahore, 3 years) and Yasir Iqbal (logistics coordinator, Karachi, 5 years). That makes 29 people in total.
+- All 29 people have a CV profile: education (for example "BS Computer Science, University of the Punjab, 2021"), education level, a list of skills, and the CV file (name, type and whether it came by email or was uploaded). 4 files were uploaded by hand; the rest came by email. Most are PDFs, some Word files, one is a scanned image.
+- Education levels: "Matric or intermediate", "Bachelor’s degree", "Master’s degree", "Professional, such as ACCA".
+
+**Inbox emails**: 26 emails in the connected inbox. Only the sender, subject, date, time and attachment file names are kept, plus what the pretend AI "reads" from the CV when it is imported.
+
+| Group | Emails |
+|---|---|
+| For MERN Stack Developer | 8 |
+| For HR Officer | 5 |
+| For Accounts Assistant | 3 |
+| For Customer Support Lead | 4 |
+| Vague (could be for any job) | 5 |
+| For a job the company doesn't have | 1 |
+
+- 4 are already imported (Hira Baig, Rabia Saleem, Junaid Aslam, Fatima Awan). 8 arrived "today".
+- Each email is marked as a strong match (the job title or code was found in the subject or file name), a possible match (a vague email), or no match.
+
+Tricky emails included on purpose:
+
+| Case | Example |
+|---|---|
+| Same person sending a second CV | Usman Qureshi, "MERN-01 updated CV" (he already applied) |
+| Link to a CV instead of a file | Taimoor Shah, no attachment |
+| No attachment at all, just a question | Bushra Naz, "Question about the HR Officer job" |
+| CV that can't be opened | Zubair Hussain, `CV_protected.pdf` |
+| Not a CV | Saddar Stationers, an invoice (`Invoice_2291.pdf`) |
+| Scanned image instead of a document | Kashif Mehmood (`Scan_0012.jpg`), Nadia Hameed |
+| Two files in one email | Hina Javed (CV and portfolio), Owais Qadir (CV and cover letter) |
+| Word files | Maryam Tariq, Farhan Siddiqi, Saba Karim, and a cover letter |
+| Vague subject | "Please find my CV", "Job application", "CV for any suitable position", "Looking for opportunities" |
+| Job the company doesn't have | Areej Malik, "Application for Graphic Designer" |
+| Older emails | from 12, 19, 27 and 40 days ago |
+
+**Email templates**: 4.
+
+| Name | For | Built in | Subject |
+|---|---|---|---|
+| Invite to interview | Shortlisted candidates | Yes | Interview for {job_title} at {company} |
+| Not going ahead | Rejected candidates | Yes | Your application for {job_title} |
+| Saved for a future role | Saved candidates | Yes | Keeping your CV on file at {company} |
+| Documents before joining | Other | No (made by the company) | Documents needed before you join {company} |
+
+- The comment says the three built-in templates come with every workspace and can be edited but not deleted.
+- The "Saved for a future role" email tells the person they can reply to have their details deleted. The "Documents before joining" email asks for a copy of the CNIC, the last degree or certificate, and two passport-size photos.
+
+**Sent emails**: 9 emails sent before today, from 7 to 59 days ago.
+
+- 3 interview invites, 3 "not going ahead", 1 "saved for a future role", 1 "documents before joining" (to Arsalan Khan, who was hired), and 1 written by the AI (to Talha Rehman, asking for a link to a Node.js project and his notice period).
+- 8 show as sent and 1 as failed (the rejection to Noor ul Ain Sheikh).
+- The placeholders in these emails are filled in with each person's details, the company name and Ayesha Siddiqui as sender.
+
+**Other set values**
+
+- Bulk emails go out slowly, with a limit of 200 a day.
+- Default settings: unused candidates are deleted after 12 months; two-step sign-in is off; moving emails to the company inbox's Trash is off; an AI key is saved for Claude (Anthropic), ending in "x7Qa", added 34 days ago. Only the last 4 characters of the key are kept.
+
+Files: `src/lib/fake-data.ts`
+
+### How the app remembers things
+
+- Everything is kept in the browser's memory only. Nothing is saved to a database or to the computer.
+- The memory is shared by all the screens after login (Dashboard, Jobs, Inbox, All CVs, AI screening, Candidates, Emails, Settings), so a decision made on one screen shows on the others. The login and sign-up pages are outside it.
+- It **starts fresh when the page is reloaded**: every change is lost and the invented data comes back. The code comment says the database will replace this in a later step.
+
+**What it keeps**
+
+| Item | What it is |
+|---|---|
+| User | The logged-in person's name and email |
+| Settings | Deletion period, two-step sign-in, moving emails to Trash, the AI key |
+| Workspace | Company name, industry, size, country, inbox mode and address |
+| Jobs | All jobs and their requirements |
+| Applications | Each person's place in each job, with results and status |
+| Emails | Inbox emails, with whether and how each was imported |
+| Library | CVs in All CVs that are not in any job yet |
+| Profiles | What was read from each person's CV, by email address |
+| Templates | Email templates |
+| Sent | Emails sent to candidates and their state (sending, sent, failed) |
+
+At the start, the already-imported inbox emails are marked "imported", and the sent emails have their placeholders filled in.
+
+**Everything it can do**
+
+| Action | What happens |
+|---|---|
+| Change status | Sets a new status for one or more candidates at once |
+| Save job | A new job is added at the top of the list. When a job is edited, each candidate's results stay lined up with the requirements: kept requirements keep their result, removed ones are dropped, and a new requirement gets a made-up result "as if the AI had read the CV again" |
+| Open or close a job | Changes the job's status |
+| Delete job | Removes the job and everyone's scores for it. People who are in no other job and not already in All CVs are moved to All CVs, so nobody's CV is lost. Sent emails for that job are left alone. It hands back what was deleted, so the screen can offer Undo |
+| Restore job | Puts the job back in its old place in the list, brings back its candidates, and takes back out of All CVs the people who were moved there |
+| Plan an import | Works out what importing chosen emails into a job would do, before anything changes (rules below) |
+| Import | Adds the new candidates at the top, adds one to the CV count of people who sent another CV, and marks each handled email as imported with its outcome |
+| Remove emails | Removes emails from HireSorted's list only. Candidates imported from them stay. It hands back the removed emails, for Undo |
+| Restore emails | Puts removed emails back (skipping any that are already there) |
+| Change workspace, user or settings | Replaces the company details, the user's name and email, or the settings |
+| Add to job | Adds someone from All CVs (or from another job) to a job, with made-up results, status New, imported today. They leave the "not in any job" list. Nothing happens if they are already in that job |
+| Plan an upload / Upload | Works out, then applies, what uploading CV files would do (rules below) |
+| Delete person | Removes everything about one person: their place in every job, their All CVs entry, their CV profile and the emails sent to them. It hands all of it back, for Undo |
+| Restore person | Puts all of that back |
+| Save template | Updates an existing template, or adds a new one at the end |
+| Delete template / Restore template | Removes a template and remembers its position; Undo puts it back in the same place |
+| Send emails | Puts the emails in a queue as "sending", dated today with the computer's current time. Nothing real is sent. The first changes to "sent" after 7 seconds and each next one 1.2 seconds later, so there is time to undo |
+| Cancel emails | Removes emails that are still "sending". Emails already sent can't be cancelled |
+| Retry email | Sets a failed email back to "sending" and marks it sent 2.5 seconds later. A retry always succeeds |
+| Reset workspace | Empties everything (no jobs, people, emails, CVs or sent emails), keeps only the 3 built-in templates, keeps the user, clears the company details (country goes back to Pakistan, inbox to manual), puts the settings back to their defaults and removes the AI key |
+
+**Import rules** (for each chosen email)
+
+1. Skipped if it is already imported.
+2. A link to a CV instead of a file is counted and skipped. It stays not imported.
+3. An email with no attachment is counted and skipped. It stays not imported.
+4. A CV that can't be opened is counted and marked "unreadable".
+5. A file that isn't a CV is counted and marked "not a CV".
+6. If the same person is already in this job (a known duplicate, or the same sender address), they stay one candidate: their CV count goes up by one and the email is marked "merged".
+7. Otherwise a new candidate is added with status New, imported today. Their role, city and years come from what the pretend AI read, or "Role not stated in the CV", "City not stated" and 0 years. Their results come from the invented data if the email was meant for this job, otherwise they are made up.
+
+**Upload rules** (for each file)
+
+1. The person's name is taken from the file name (for example "Sana_Ahmed_CV_final.pdf" gives "Sana Ahmed"). If the file name has no name in it (such as "scan-0042.jpg"), one of 8 invented names is used that nobody in the workspace already has, so it never merges by mistake.
+2. If someone with that name (matched by name, ignoring capitals) is already in the app, or the same name came up earlier in the same upload, they stay one person and both CVs are stored. If a job was chosen and they are not in it yet, they are also added to that job.
+3. Otherwise a new person is made: a role from 6 invented roles, a city from 6 cities, 0 to 6 years, and "scanned" if the file is an image. The same file name always gives the same person. Their CV profile says "Not stated in the CV" for education, and their skills are the requirements they "met" (up to 5) if a job was chosen, otherwise none.
+4. With a job chosen, new people go into that job with status New. Without one, they go into All CVs.
+
+Files: `src/lib/store.tsx`, `src/app/(app)/layout.tsx`
+
+### Rules and calculations
+
+**AI score** (the app works it out itself from what the AI found, so every candidate is scored the same way)
+
+- Each requirement is worth 2 points if it is a must-have and 1 if it is nice to have.
+- Met earns the full points, partly met earns half, missing earns nothing.
+- The score is the points earned out of the points possible, as a whole percentage.
+
+**Score label** (the ranges are starting values from `PLAN.md`)
+
+| Score | Label |
+|---|---|
+| 80 or more | Strong |
+| 60 to 79 | Good |
+| 40 to 59 | Partial |
+| Below 40 | Weak |
+
+Someone missing a must-have can never be labelled higher than Partial.
+
+Examples from the invented data (MERN Stack Developer: 4 must-haves and 3 nice-to-haves, 11 points possible):
+
+| Person | Results | Score | Label |
+|---|---|---|---|
+| Hira Baig | All met except cloud hosting | 91 | Strong |
+| Zainab Rafiq | React (a must-have) missing, cloud missing, rest met | 73 | Partial (would be Good, but capped) |
+| Iqra Naveed | Mostly partly met or missing | 32 | Weak |
+
+**Other candidate rules**
+
+- Experience is "Below", "Exact" or "Above" the years the job asks for. It is written as, for example, "3 years. The job asks for 2 to 4 years." Zero years shows as "No relevant experience".
+- Best match first: sorted by label (Strong, Good, Partial, Weak), then by score from high to low, then by name A to Z.
+- Status names and their short explanations: New "Not reviewed yet", Shortlisted "Selected for interview", Pending "Reviewed, not decided", Hired "Hired", Rejected "Not going ahead", Saved "Good for a future role".
+- Evidence: for each met or partly met requirement, one of the sample CV lines is shown, with the part in double brackets highlighted. The same person always gets the same line for the same requirement. Missing requirements have no evidence.
+- Made-up results (used when the pretend AI "reads" a new CV): the same every time for the same person. For a must-have, about 6 in 10 come out met, 3 in 10 partly met and 1 in 10 missing. For a nice-to-have, about 4 in 10 met, 3 in 10 partly met and 3 in 10 missing.
+- When HR adds a new requirement to a job, its evidence lines are general ones, such as "**[requirement]** in the current role, used every day" or "**Some [requirement]** in a short course".
+- Dates show as "Today", "Yesterday", or a short date such as "24 Dec". Inside a sentence they are written in small letters ("today", "yesterday").
+
+**People in All CVs**
+
+- One person can apply for several jobs but shows once, with a status for each job. People are matched by email address.
+- For each person: the most recent import date, the highest CV count, and "scanned" if any of their CVs was scanned. Their jobs are listed newest first.
+- If there is no CV profile for someone yet, one is made up: education "Not stated in the CV", skills taken from the requirements they met (up to 6), and a file name like `Name_CV.pdf`.
+- Initials: first letter of the first and last name ("Ayesha Siddiqui" becomes "AS"), or "?" if there is no name.
+- Name from a file name: words such as CV, resume, curriculum, vitae, final, updated, new, latest, scan, copy, version numbers and plain numbers are dropped, and up to 3 words are kept, each starting with a capital.
+- Email from a name: first.last@example.com (or candidate@example.com if there is no usable name).
+- File sizes are written as "2.4 MB" or "830 KB" (never less than 1 KB).
+
+**Emails**
+
+| Placeholder | Becomes |
+|---|---|
+| {first_name} | The first word of the person's name |
+| {full_name} | The full name |
+| {job_title} | The job title, or "the role" if there is no job |
+| {job_code} | The job code, or nothing |
+| {company} | The company name, or "our company" if it is blank |
+| {your_name} | The sender's name |
+
+- Any other word in braces is left as it is. If one is found (for example a typo), the error says: "{word} isn’t a placeholder. Use the buttons above to add one, or remove the braces."
+- Template groups: "For shortlisted candidates", "For candidates you reject", "For candidates you save", "Other". When emailing people of one status, the template made for that status is suggested (for Shortlisted, Rejected or Saved only).
+- Where a sent email came from is shown as "AI draft", "Written by you", the template's name, or "Template, since deleted".
+- Pretend AI draft: turns a short request into a polite email that still uses placeholders. For example, "Ask for their notice period" becomes the subject "{job_title} at {company}: a quick question" and a body that says "…could you please tell us about your notice period?", signed with {your_name} and {company}.
+
+**Sign-up and login checks**
+
+- Email: empty gives "Enter your email address."; a badly formed address gives "Enter an email address like name@company.com."
+- Password rules: at least 10 characters, and at least one letter and one number.
+
+**AI key checks**
+
+- Three AI companies can be chosen: OpenAI (keys start "sk-"), Claude by Anthropic (keys start "sk-ant-") and Gemini by Google (keys start "AIza"). Each has a sentence on how to create a key and a link to the right page.
+- A pasted key is checked, in this order: not empty; no spaces or line breaks; not an Anthropic admin key; not obviously from a different company than the one chosen; starts the right way; at least 30 characters. Each problem has its own plain message.
+- A saved key is only ever shown as its start, four dots and its last 4 characters (for example `sk-ant-••••x7Qa`).
+
+**Company detail choices** (used in workspace set-up and Settings)
+
+- Industries: Logistics and transport, Software and IT, Retail and e-commerce, Manufacturing, Textiles, Healthcare, Education, Banking and finance, Food and hospitality, Other.
+- Sizes: 1–10, 11–50, 51–200, 201–500, More than 500.
+- Countries: Pakistan, United Arab Emirates, Saudi Arabia, Qatar, United Kingdom, Other.
+
+Files: `src/lib/candidates.ts`, `src/lib/people.ts`, `src/lib/emails.ts`, `src/lib/validation.ts`, `src/lib/ai-providers.ts`, `src/lib/workspace-options.ts`
+
+### Technology
+
+**Packages**
+
+| Package | Version | Role |
+|---|---|---|
+| next | 16.5.3 | The web framework |
+| react, react-dom | 19.3.1 | The screen library |
+| tailwindcss | 4.3.3 | Styling (development tool) |
+| @tailwindcss/turbopack | 4.3.3 | Lets Next.js's bundler process the Tailwind styles |
+| typescript | ^5 | Type checking |
+| eslint | ^10 | Code checking |
+| eslint-config-next | 16.5.3 | Next.js's code-checking rules |
+| @types/node, @types/react, @types/react-dom | ^20, ^19, ^19 | Type information |
+
+- The project is called `hire-sorted`, version 0.1.0, marked private.
+- The only packages used by the running app are next, react and react-dom. No database, login, email or AI packages are installed yet, and there is no test tool.
+
+**Scripts**
+
+| Script | What it runs |
+|---|---|
+| `npm run dev` | `next dev`, the development server |
+| `npm run build` | `next build`, a production build |
+| `npm run start` | `next start`, runs the production build |
+| `npm run lint` | `eslint`, checks the code |
+
+**Next.js settings** (`next.config.ts`)
+
+| Option | Value | What it does |
+|---|---|---|
+| `experimental.agentFeedback` | true | Lets `next dev` write instructions so AI coding agents can prepare Next.js issue reports for the owner to review (needs Next.js telemetry on) |
+| `devIndicators` | false | Hides the Next.js button in the corner while developing. The comment says on a phone it covers the Home tab. Errors still show |
+| `cacheComponents` | true | Turns on Next.js's component caching: a fixed page shell is shown at once while changing parts load in |
+| `partialPrefetching` | true | Next.js fetches only the fixed parts of linked pages ahead of time. Next.js requires it to be set alongside `cacheComponents` |
+| `turbopack.rules` for `*.css` | loader `@tailwindcss/turbopack`, `as: "*.css"` | Every CSS file is passed through the Tailwind loader, so Tailwind works without a separate PostCSS set-up (there is no PostCSS config file) |
+
+- The colours and fonts in `globals.css` are declared as Tailwind theme values, so names like `bg-pen` or `text-pencil` can be used in the screens.
+
+**Code checking** (`eslint.config.mjs`): uses Next.js's "core web vitals" and TypeScript rule sets, and skips the `.next`, `out` and `build` folders and `next-env.d.ts`.
+
+**TypeScript** (`tsconfig.json`, at a glance): strict checking is on; it only checks and does not produce files (Next.js builds the app); modern module settings for a bundler; the Next.js plugin is on; `@/…` is a short way of writing `src/…`.
+
+**`AGENTS.md`**: written and re-added automatically by `next dev`. It has three parts:
+
+1. "This is not the Next.js you know": this version has breaking changes, so read the guides in `node_modules/next/dist/docs/` before writing code, and heed deprecation notices.
+2. Upgrade reminders: reminders printed by Next.js during `next dev` or `next build` should be followed, while respecting the owner if they decline upgrades.
+3. Next.js feedback: because `agentFeedback` is on, an AI agent should note real Next.js problems (crashes, wrong behaviour, unclear docs and so on) without any code, logs, paths, secrets or personal details, and do one reporting pass before its final answer.
+
+**`CLAUDE.md` working rules**
+
+- The requirements are in `PLAN.md`; notes on this Next.js version are in `AGENTS.md`.
+- Work on one step at a time and wait for the owner's go-ahead before starting each step.
+- Follow this order (not the "Build phases" in `PLAN.md`): 1 Design, 2 Supabase setup, 3 Database and login, 4 Jobs, 5 Inbox and import, 6 AI screening, 7 Candidates, 8 Emails, 9 Testing, 10 Launch.
+- After each step: test it, commit it, and explain how to check it.
+- Keep keys in `.env.local`, never in Git or in chat. (The `.gitignore` file keeps all `.env` files out of Git.)
+- Use invented people for test data.
+
+**Leftovers from the starter project**: `README.md` is still the default text from create-next-app (it mentions the Geist font, which the app doesn't use). The `public` folder still holds the five starter pictures (`file.svg`, `globe.svg`, `next.svg`, `vercel.svg`, `window.svg`), which no screen uses, and the browser tab icon is the starter one.
+
+Files: `package.json`, `next.config.ts`, `eslint.config.mjs`, `tsconfig.json`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `README.md`
+
+## Known gaps found while writing this
+
+Reading every screen for this file turned up the small problems below. Each one was checked against the code. None of them has been fixed yet. They are listed here so they can be fixed later, or in the step they belong to.
+
+### Words that don't match what the app does
+
+1. **Home page, Privacy:** it still says "Nothing in it is deleted, moved or marked." That no longer fits, now that an admin can turn on moving emails to Trash. Step 1 on the same page and the setup page already mention Trash.
+2. **Jobs, Draft with AI:** the panel says "Nothing changes in the form until you choose to use the draft", but the years typed in the panel go straight into the job form.
+3. **Candidates, empty New and Hired tabs:** the text says "When you mark someone as new (or hired) in AI screening, they show up here." But AI screening only has Shortlist, Pending, Save and Reject buttons.
+4. **AI screening, candidate details:** someone who sent three or more CVs gets the badge "Sent 3 CVs. Both are stored". "Both" only fits two.
+5. **AI screening with every job closed:** the screen says "No jobs yet." even though closed jobs exist.
+6. **Jobs:** a job whose fewest and most years are both 1 reads "1 years".
+7. **Settings, Email inbox, connect form:** an empty address gives "Enter your email address.", although the field is for the company inbox.
+8. **Settings, Your profile:** the password row always says "Last changed 3 months ago", even right after changing it.
+9. **All CVs, person window:** for a CV uploaded without a job, it says skills "are read when the CV is scored for a job". But skills never appear, even after "Add to job".
+
+### Behaviour to look at
+
+10. **Typing an AI key by hand:** if no company is chosen and a Claude key is typed letter by letter instead of pasted, OpenAI gets picked as soon as "sk-" is typed. Saving then fails with "This looks like a key from Anthropic…". Pasting works correctly.
+11. **Deleting a candidate:** their email in the Inbox stays marked "Imported", so it can't be imported again.
+12. **Uploading two files for the same new person in one go:** the app keeps one person, as it should, but the CV count stays at 1.
+13. **Import summary:** the line "1 CV was a link…" can never appear with the current invented data, because the only email with a link has no file to import.
+14. **Sign-up and setup:** the name typed at sign-up is not used; setup always greets "Ayesha". Finishing setup keeps all the invented jobs and candidates, although the message says "Add a job to get started". The plan says the dashboard stays locked until setup is done, but nothing makes anyone finish setup first. This is expected until real accounts arrive in step 3.
+15. **Deleting the workspace** also turns two-step sign-in off, although the login itself is kept.
+
+### Leftovers from the starter project
+
+16. `README.md` is still the starter text from Create Next App. It mentions the Geist font, which the app doesn't use.
+17. The five starter pictures in `public/` (file, globe, next, vercel and window) are not used anywhere.
+
+## Testing done
+
+Every change was checked in a real browser (Chrome, run automatically) against the app running on this computer. The test scripts click through the screens like a person would, read what appears and fail if anything is wrong. They are kept outside the project, in the session's scratch folder, so they are not in Git.
+
+| Test set | Checks | What it covers |
+| --- | --- | --- |
+| First set | 28 | Log in, sign up, verify email, forgot password, and the dashboard filters |
+| Second set | 98 | Home page, login and signup, the 6 code boxes, create workspace, dashboard counts, Inbox, importing with no job chosen, AI screening, Candidates, Jobs, phone layout |
+| Third set | 93 | All CVs list, filters, the person window and adding to a job, deleting with Undo, uploading (files and links), Emails (sent list, writing and sending with Undo, templates), "Email these candidates", Settings, links between screens, phone layout |
+| Fourth set | 89 | The sticky home header, AI provider settings, what happens with no AI key, adding a key, deleting emails with Trash off and on, deleting CVs one at a time and several at once, deleting jobs with Undo, phone layout |
+| Screen sizes | 22 pages at 14 widths | Every page at 320, 360, 390, 430, 600, 768, 820, 1024, 1280, 1366, 1440, 1536, 1920 and 2560 pixels wide: nothing spills sideways, and the content stops at 1440 pixels on very wide screens |
+
+Latest results: every check passes, every page fits at every width, there were no errors in the browser, and the production build (`next build`) works. Screenshots of the newest windows were also looked at on desktop and phone.
+
+## Not built yet
+
+The design step is done. These steps from CLAUDE.md are still to come, in this order, each only after your OK:
+
+| Step | What it adds |
+| --- | --- |
+| 2. Supabase setup | The online database, login service and private file storage |
+| 3. Database and login | Real accounts, real verification codes by email, real workspaces, and rules so one company can never see another's data |
+| 4. Jobs | Jobs saved in the database instead of in memory |
+| 5. Inbox and import | A real inbox connection (IMAP), real emails, real CV files and uploads |
+| 6. AI screening | Real CV reading and scoring with the company's own AI key (OpenAI, Claude or Gemini), with the key stored encrypted |
+| 7. Candidates | Statuses, notes and saved candidates kept in the database |
+| 8. Emails | Real sending (SMTP), slowly and with a daily limit |
+| 9. Testing | The 25 sample emails in PLAN.md, a test Gmail account, and the security checks |
+| 10. Launch | Putting it online (Vercel), installing it as an app on phones (PWA), the activity log and backups |
+
+Also still to do from PLAN.md: an email sending service for the signup codes, deleting unused candidates automatically after the chosen months, and the version 2 items (team invites and roles, Google and Microsoft sign-in for inboxes, interview scheduling, Google Drive import, billing).
+
+## Project history
+
+- 124 commits so far, all on 30 Dec 2026, one file per commit, all by sumayya, with no co-authors.
+- The work went in this order:
+  1. The plan and working rules, then colours and fonts.
+  2. The invented data, score labels and form checks.
+  3. Shared building blocks: menu items, logo and icons, buttons, fields and badges.
+  4. Login, sign up, verify email and forgot password.
+  5. The laptop side menu, phone top bar and bottom tabs, the Dashboard and the page-not-found screen.
+  6. Job requirements and CV evidence in the data, score calculation and the shared store. Then more building blocks: windows, Undo messages, tabs and progress bars.
+  7. Six code boxes, workspace setup, Jobs, Inbox, AI screening and Candidates.
+  8. The public home page, then one page width for every screen (95% on a phone, 90% from a tablet, at most 1440 pixels).
+  9. All CVs, uploading, Emails and templates, and Settings.
+  10. The latest additions: AI keys, deleting emails, CVs and jobs, the sticky home header, and asking before deleting an email.
+- GitHub (`Sumayyafazalhussain/Hire-Sorted`, branch `main`) has every commit up to "Ask before deleting an inbox email, even when Trash is off".
+- The approved design boards (colours, fonts and layouts) are on the design canvas: https://claude.ai/artifact/VntoTx2hAwzHfQBbFmETBi
