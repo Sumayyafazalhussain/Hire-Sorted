@@ -1,16 +1,19 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useLayoutEffect, useMemo, useState } from "react";
-import { ChevronDownIcon, UploadIcon } from "@/components/icons";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ChevronDownIcon, TrashIcon, UploadIcon } from "@/components/icons";
 import { EmptyState } from "@/components/ui/bits";
 import { StatusDot } from "@/components/ui/brand";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/dialog";
 import { SearchField, SelectField } from "@/components/ui/fields";
+import { useToast } from "@/components/ui/toast";
 import { formatDaysAgo, statusLabels, yearsText } from "@/lib/candidates";
 import { TODAY, educationLabels, type CandidateStatus, type EducationLevel, type Job } from "@/lib/fake-data";
+import { phoneBleed } from "@/lib/page-width";
 import { peopleFrom, type Person } from "@/lib/people";
-import { useStore } from "@/lib/store";
+import { useStore, type DeletedPerson } from "@/lib/store";
 import { PersonDialog } from "./person-dialog";
 import { UploadDialog } from "./upload-dialog";
 
@@ -59,6 +62,7 @@ const defaults: Filters = {
 };
 
 const PAGE = 20;
+const columns = "xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.25fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_5.5rem]";
 const statuses = Object.keys(statusLabels) as CandidateStatus[];
 
 /** Opens the upload window straight away when the address asks for it. */
@@ -69,13 +73,17 @@ export function CvsRoute() {
 }
 
 export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean }) {
-  const { jobs, applications, library, profiles } = useStore();
+  const { jobs, applications, library, profiles, deletePerson, restorePerson } = useStore();
+  const toast = useToast();
   const [filters, setFilters] = useState<Filters>(defaults);
   const [sort, setSort] = useState<Sort>("newest");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [limit, setLimit] = useState(PAGE);
   const [openEmail, setOpenEmail] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+  // Chosen people, by email address, and the ones waiting for "Delete?".
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [toDelete, setToDelete] = useState<Person[] | null>(null);
   // Opened by a link: open until closed. Leaving the page and coming back
   // through the menu starts the page again without it.
   const [linkDismissed, setLinkDismissed] = useState(false);
@@ -87,6 +95,7 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
       setOpenEmail(null);
       setUploadOpen(false);
       setFiltersOpen(false);
+      setToDelete(null);
     },
     [],
   );
@@ -128,6 +137,43 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
   const activeKeys = (Object.keys(defaults) as (keyof Filters)[]).filter((k) => k !== "query" && filters[k] !== defaults[k]);
   const anyFilter = activeKeys.length > 0 || words.length > 0;
   const openPerson = people.find((p) => p.email === openEmail);
+
+  // Select all chooses everyone the filters show, not only the first page.
+  const selectedShown = shown.filter((p) => selected.has(p.email));
+  const allSelected = shown.length > 0 && selectedShown.length === shown.length;
+  const selectAllRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (selectAllRef.current) selectAllRef.current.indeterminate = selectedShown.length > 0 && !allSelected;
+  }, [selectedShown.length, allSelected]);
+
+  function toggle(email: string) {
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(email)) next.delete(email);
+      else next.add(email);
+      return next;
+    });
+  }
+
+  function remove(list: Person[]) {
+    const deleted: { email: string; snapshot: DeletedPerson }[] = list.map((p) => ({
+      email: p.email,
+      snapshot: deletePerson(p.email),
+    }));
+    setToDelete(null);
+    setSelected((s) => {
+      const next = new Set(s);
+      for (const p of list) next.delete(p.email);
+      return next;
+    });
+    toast({
+      message: list.length === 1 ? `${list[0].name} deleted.` : `${list.length} candidates deleted.`,
+      action: {
+        label: "Undo",
+        onClick: () => deleted.forEach((d) => restorePerson(d.email, d.snapshot)),
+      },
+    });
+  }
 
   function set<K extends keyof Filters>(key: K, value: Filters[K]) {
     setFilters((f) => ({ ...f, [key]: value }));
@@ -337,20 +383,58 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
             </EmptyState>
           ) : (
             <div className="flex flex-col gap-3">
+              {/* Choose CVs, then delete them. Sticks to the top while scrolling. */}
+              <div
+                className={`sticky top-[61px] z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-line bg-desk/95 ${phoneBleed} py-2.5 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:bg-paper/95 sm:px-4 md:top-0`}
+              >
+                <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px]">
+                  <input
+                    ref={selectAllRef}
+                    type="checkbox"
+                    className="size-[18px]"
+                    checked={allSelected}
+                    onChange={() => setSelected(allSelected ? new Set() : new Set(shown.map((p) => p.email)))}
+                  />
+                  {selectedShown.length ? `${selectedShown.length} selected` : `Select all ${shown.length}`}
+                </label>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  className="ml-auto"
+                  disabled={selectedShown.length === 0}
+                  onClick={() => setToDelete(selectedShown)}
+                >
+                  <TrashIcon width={16} height={16} />
+                  Delete{selectedShown.length ? ` (${selectedShown.length})` : ""}
+                </Button>
+              </div>
               <div className="rounded-2xl border border-line bg-paper">
                 <div
                   aria-hidden="true"
-                  className="hidden border-b border-line-soft px-5 py-3 text-sm text-muted xl:grid xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.25fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_5.5rem] xl:gap-4"
+                  className="hidden items-center gap-3 border-b border-line-soft py-3 pl-3 pr-3 text-sm text-muted xl:flex"
                 >
-                  <span>Candidate</span>
-                  <span>Experience and education</span>
-                  <span>Skills</span>
-                  <span>Jobs</span>
-                  <span>Added</span>
+                  <span className="w-11 shrink-0" />
+                  <span className={`grid flex-1 gap-4 ${columns}`}>
+                    <span>Candidate</span>
+                    <span>Experience and education</span>
+                    <span>Skills</span>
+                    <span>Jobs</span>
+                    <span>Added</span>
+                  </span>
+                  <span className="w-10 shrink-0" />
                 </div>
                 <ul className="divide-y divide-line-soft">
                   {visible.map((p) => (
-                    <PersonRow key={p.email} person={p} jobById={jobById} words={words} onOpen={() => setOpenEmail(p.email)} />
+                    <PersonRow
+                      key={p.email}
+                      person={p}
+                      jobById={jobById}
+                      words={words}
+                      selected={selected.has(p.email)}
+                      onToggle={() => toggle(p.email)}
+                      onOpen={() => setOpenEmail(p.email)}
+                      onDelete={() => setToDelete([p])}
+                    />
                   ))}
                 </ul>
               </div>
@@ -365,6 +449,24 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
       )}
 
       <PersonDialog person={openPerson} onClose={() => setOpenEmail(null)} />
+      <ConfirmDialog
+        open={toDelete !== null}
+        title={
+          toDelete?.length === 1 ? `Delete ${toDelete[0].name}?` : `Delete ${toDelete?.length ?? 0} candidates?`
+        }
+        confirmLabel={toDelete?.length === 1 ? "Delete candidate" : `Delete ${toDelete?.length ?? 0} candidates`}
+        danger
+        onConfirm={() => toDelete && remove(toDelete)}
+        onCancel={() => setToDelete(null)}
+      >
+        {toDelete && toDelete.length > 1 ? <p className="font-bold text-ink">{namesList(toDelete)}</p> : null}
+        <p>
+          {toDelete?.length === 1
+            ? "Their CVs, the details read from them, their scores and statuses for every job, and the list of emails sent to them are deleted."
+            : "Their CVs, the details read from them, their scores and statuses for every job, and the lists of emails sent to them are deleted."}
+        </p>
+        <p>The original emails stay in your inbox.</p>
+      </ConfirmDialog>
       <UploadDialog open={showUpload} onClose={closeUpload} />
     </div>
   );
@@ -395,16 +497,29 @@ export function JobOptions({ jobs }: { jobs: Job[] }) {
   );
 }
 
+/** "Sana Ahmed, Yasir Iqbal and 3 more" */
+function namesList(people: Person[]) {
+  const names = people.map((p) => p.name);
+  if (names.length <= 3) return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+}
+
 function PersonRow({
   person: p,
   jobById,
   words,
+  selected,
+  onToggle,
   onOpen,
+  onDelete,
 }: {
   person: Person;
   jobById: Map<string, Job>;
   words: string[];
+  selected: boolean;
+  onToggle: () => void;
   onOpen: () => void;
+  onDelete: () => void;
 }) {
   // Skills that match the search come first, so you can see why it matched.
   const matches = (skill: string) => words.some((w) => skill.toLowerCase().includes(w));
@@ -413,67 +528,92 @@ function PersonRow({
   const added = formatDaysAgo(p.importedDaysAgo, TODAY);
 
   return (
-    <li className="relative flex flex-col gap-2.5 p-4 transition-colors hover:bg-mist xl:grid xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.25fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_5.5rem] xl:items-start xl:gap-4 xl:px-5">
-      <div className="min-w-0">
-        <div className="flex items-baseline justify-between gap-3">
-          {/* The whole row opens the CV; the name is the button for keyboards and screen readers. */}
-          <button
-            type="button"
-            onClick={onOpen}
-            className="min-w-0 truncate text-left font-bold decoration-2 underline-offset-[3px] after:absolute after:inset-0 hover:text-pen hover:underline"
-          >
-            {p.name}
-          </button>
-          <span className="shrink-0 text-sm text-muted xl:hidden">{added}</span>
-        </div>
-        <p className="truncate text-sm text-ink-soft">{p.currentRole}</p>
-        <p className="text-sm text-muted">{p.city}</p>
-      </div>
-
-      <div className="flex min-w-0 flex-col text-sm">
-        <span>
-          <span className="text-muted xl:hidden">Experience: </span>
-          {yearsText(p.years)}
-        </span>
-        <span className="line-clamp-2 text-muted">{p.profile.education}</span>
-      </div>
-
-      {skills.length ? (
-        <ul className="flex flex-wrap gap-1.5" aria-label="Skills">
-          {skills.slice(0, 4).map((skill) => (
-            <li
-              key={skill}
-              className={`rounded-md border px-2 py-0.5 text-[13px] ${
-                matches(skill) ? "border-ink font-bold text-ink" : "border-line text-ink-soft"
-              }`}
+    <li
+      className={`relative isolate flex items-start gap-1 py-4 pl-1.5 pr-1.5 transition-colors sm:gap-3 sm:pl-3 sm:pr-3 ${
+        selected ? "bg-pen-tint/50" : "hover:bg-mist"
+      }`}
+    >
+      {/* The checkbox and the delete button sit above the row-wide button. */}
+      <label className="relative z-10 -my-2.5 flex size-11 shrink-0 cursor-pointer items-center justify-center">
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={onToggle}
+          aria-label={`Select ${p.name}`}
+          className="size-[18px] cursor-pointer"
+        />
+      </label>
+      <div className={`flex min-w-0 flex-1 flex-col gap-2.5 xl:grid xl:items-start xl:gap-4 ${columns}`}>
+        <div className="min-w-0">
+          <div className="flex items-baseline justify-between gap-3">
+            {/* The whole row opens the CV; the name is the button for keyboards and screen readers. */}
+            <button
+              type="button"
+              onClick={onOpen}
+              className="min-w-0 truncate text-left font-bold decoration-2 underline-offset-[3px] after:absolute after:inset-0 hover:text-pen hover:underline"
             >
-              {skill}
-            </li>
-          ))}
-          {extra > 0 ? <li className="px-1 py-0.5 text-[13px] text-muted">and {extra} more</li> : null}
-        </ul>
-      ) : (
-        <span className="text-sm text-muted">No skills read yet</span>
-      )}
+              {p.name}
+            </button>
+            <span className="shrink-0 text-sm text-muted xl:hidden">{added}</span>
+          </div>
+          <p className="truncate text-sm text-ink-soft">{p.currentRole}</p>
+          <p className="text-sm text-muted">{p.city}</p>
+        </div>
 
-      {p.applications.length ? (
-        <ul className="flex flex-col gap-1" aria-label="Jobs">
-          {p.applications.map((a) => {
-            const job = jobById.get(a.jobId);
-            return (
-              <li key={a.id} className="flex flex-wrap items-center gap-x-1.5 text-sm">
-                <span className="font-bold">{job?.code}</span>
-                <StatusDot status={a.status} />
-                <span className="text-ink-soft">{statusLabels[a.status]}</span>
+        <div className="flex min-w-0 flex-col text-sm">
+          <span>
+            <span className="text-muted xl:hidden">Experience: </span>
+            {yearsText(p.years)}
+          </span>
+          <span className="line-clamp-2 text-muted">{p.profile.education}</span>
+        </div>
+
+        {skills.length ? (
+          <ul className="flex flex-wrap gap-1.5" aria-label="Skills">
+            {skills.slice(0, 4).map((skill) => (
+              <li
+                key={skill}
+                className={`rounded-md border px-2 py-0.5 text-[13px] ${
+                  matches(skill) ? "border-ink font-bold text-ink" : "border-line text-ink-soft"
+                }`}
+              >
+                {skill}
               </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <span className="text-sm text-muted">Not in a job yet</span>
-      )}
+            ))}
+            {extra > 0 ? <li className="px-1 py-0.5 text-[13px] text-muted">and {extra} more</li> : null}
+          </ul>
+        ) : (
+          <span className="text-sm text-muted">No skills read yet</span>
+        )}
 
-      <span className="hidden text-sm text-muted xl:block">{added}</span>
+        {p.applications.length ? (
+          <ul className="flex flex-col gap-1" aria-label="Jobs">
+            {p.applications.map((a) => {
+              const job = jobById.get(a.jobId);
+              return (
+                <li key={a.id} className="flex flex-wrap items-center gap-x-1.5 text-sm">
+                  <span className="font-bold">{job?.code}</span>
+                  <StatusDot status={a.status} />
+                  <span className="text-ink-soft">{statusLabels[a.status]}</span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <span className="text-sm text-muted">Not in a job yet</span>
+        )}
+
+        <span className="hidden text-sm text-muted xl:block">{added}</span>
+      </div>
+      <button
+        type="button"
+        onClick={onDelete}
+        aria-label={`Delete ${p.name}`}
+        title="Delete candidate"
+        className="relative z-10 -my-2 flex size-10 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-danger-tint hover:text-danger"
+      >
+        <TrashIcon width={18} height={18} />
+      </button>
     </li>
   );
 }
