@@ -1,45 +1,56 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { PasswordField, TextField } from "@/components/ui/fields";
+import { FieldError, PasswordField, TextField } from "@/components/ui/fields";
 import { checkEmail } from "@/lib/validation";
+import { logIn } from "../actions";
 
 type Errors = { email?: string; password?: string };
 
 export function LoginForm() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Errors>({});
-  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string>();
+  const [busy, startTransition] = useTransition();
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
 
-  // Next.js keeps this page alive after you leave it. Clear the password and
-  // the busy state then, so they are not there when you come back.
+  // Next.js keeps this page alive after you leave it. Clear the password
+  // then, so it is not there when you come back.
   useLayoutEffect(() => {
     return () => {
       setPassword("");
-      setBusy(false);
+      setFormError(undefined);
     };
   }, []);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const next: Errors = {
       email: checkEmail(email),
       password: password ? undefined : "Enter your password.",
     };
     setErrors(next);
+    setFormError(undefined);
     if (next.email) return emailRef.current?.focus();
     if (next.password) return passwordRef.current?.focus();
 
-    // No database yet: any email and password goes to the dashboard.
-    setBusy(true);
-    router.push("/dashboard");
+    // The server logs in and opens the dashboard, or workspace setup if
+    // there's no workspace yet. A wrong email or password gets one message
+    // for both, so the page never says which emails have accounts.
+    startTransition(async () => {
+      const result = await logIn({ email, password });
+      if (result.fieldErrors) setErrors(result.fieldErrors);
+      if (result.error) {
+        setFormError(result.error);
+        setPassword("");
+        passwordRef.current?.focus();
+      }
+    });
   }
 
   return (
@@ -51,7 +62,10 @@ export function LoginForm() {
         name="email"
         autoComplete="email"
         value={email}
-        onChange={(e) => setEmail(e.target.value)}
+        onChange={(e) => {
+          setEmail(e.target.value);
+          setFormError(undefined);
+        }}
         error={errors.email}
       />
       <PasswordField
@@ -60,7 +74,10 @@ export function LoginForm() {
         name="password"
         autoComplete="current-password"
         value={password}
-        onChange={(e) => setPassword(e.target.value)}
+        onChange={(e) => {
+          setPassword(e.target.value);
+          setFormError(undefined);
+        }}
         error={errors.password}
         labelAside={
           <Link href="/forgot-password" className="text-sm font-bold text-pen hover:text-pen-dark">
@@ -68,6 +85,9 @@ export function LoginForm() {
           </Link>
         }
       />
+      <div role="alert" className="empty:hidden">
+        {formError ? <FieldError>{formError}</FieldError> : null}
+      </div>
       <Button type="submit" size="lg" full disabled={busy} className="mt-2">
         {busy ? "Logging in…" : "Log in"}
       </Button>
