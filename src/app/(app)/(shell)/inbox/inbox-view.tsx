@@ -203,9 +203,19 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
     return (
       <div className="flex flex-col gap-6">
         <h1 className="text-[30px] font-bold leading-tight">Inbox</h1>
-        <EmptyState title="No inbox connected yet.">
-          You chose to upload CVs yourself for now. Uploading CVs comes with the All CVs screen. You
-          can connect an inbox later in Settings.
+        <EmptyState
+          title="No inbox connected yet."
+          action={
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <ButtonLink href="/cvs?upload=1">Upload CVs</ButtonLink>
+              <ButtonLink href="/settings?section=email" variant="secondary">
+                Connect your inbox
+              </ButtonLink>
+            </div>
+          }
+        >
+          You chose to upload CVs yourself for now. Connect your company inbox and CVs arrive here by
+          themselves.
         </EmptyState>
       </div>
     );
@@ -530,7 +540,7 @@ function ImportResult({ result, onClose }: { result: ResultSummary; onClose: () 
       ? `${plan.unreadable} ${plan.unreadable === 1 ? "file" : "files"} could not be read: password-protected or damaged. Not scored.`
       : null,
     plan.notCv ? `${plan.notCv} ${plan.notCv === 1 ? "attachment was" : "attachments were"} not a CV. Skipped.` : null,
-    plan.links ? `${plan.links} CV ${plan.links === 1 ? "was a link" : "were links"}. Upload them from the email.` : null,
+    plan.links ? `${plan.links} CV ${plan.links === 1 ? "was a link" : "were links"}. Download them from the email, then upload them in All CVs.` : null,
   ].filter(Boolean);
 
   return (
