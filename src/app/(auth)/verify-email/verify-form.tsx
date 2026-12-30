@@ -1,48 +1,50 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
 import {
   useEffect,
   useId,
   useLayoutEffect,
   useRef,
   useState,
+  useTransition,
   type ClipboardEvent,
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import { Button, linkClass } from "@/components/ui/button";
+import { Button, ButtonLink, linkClass } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/fields";
+import { resendCode, verifyCode } from "../actions";
 
 const LENGTH = 6;
-const RESEND_WAIT = 30;
+// Supabase emails the same address at most once a minute.
+const RESEND_WAIT = 60;
 const empty = () => Array<string>(LENGTH).fill("");
 
-export function VerifyFormWithEmail() {
-  const email = useSearchParams().get("email");
-  return <VerifyForm email={email} />;
-}
-
-export function VerifyForm({ email }: { email: string | null }) {
-  const router = useRouter();
+/**
+ * `email` is null while the page is loading (`loading`), or when the sign-up
+ * is too old to finish here (no `loading`).
+ */
+export function VerifyForm({ email, loading = false }: { email: string | null; loading?: boolean }) {
   const id = useId();
   const [digits, setDigits] = useState(empty);
   const [error, setError] = useState<string>();
-  const [resent, setResent] = useState(false);
-  const [wait, setWait] = useState(0);
-  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  // A code was sent a moment ago, so wait before offering another.
+  const [wait, setWait] = useState(RESEND_WAIT);
+  const [busy, startTransition] = useTransition();
+  const [sending, startSending] = useTransition();
+  const [expired, setExpired] = useState(false);
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
 
   // Next.js keeps this page alive after you leave it. Start fresh next time.
   useLayoutEffect(() => {
+    // The wait before another code keeps running: Supabase still counts it.
     return () => {
       setDigits(empty());
       setError(undefined);
-      setResent(false);
-      setWait(0);
-      setBusy(false);
+      setStatus("");
     };
   }, []);
 
@@ -128,9 +130,50 @@ export function VerifyForm({ email }: { email: string | null }) {
       return focusBox(digits.findIndex((d) => d === ""));
     }
     setError(undefined);
-    // No database yet: any 6 digits work. Next, set up the workspace.
-    setBusy(true);
-    setTimeout(() => router.push("/create-workspace"), 500);
+    // Supabase checks the code. If it's right, the server signs the person in
+    // and opens workspace setup.
+    startTransition(async () => {
+      const result = await verifyCode({ code: digits.join("") });
+      if (result.expired) return setExpired(true);
+      if (result.error) {
+        setError(result.error);
+        setDigits(empty());
+        requestAnimationFrame(() => focusBox(0));
+      }
+    });
+  }
+
+  function sendNewCode() {
+    setStatus("");
+    startSending(async () => {
+      const result = await resendCode();
+      if (result.expired) return setExpired(true);
+      if (result.error) return setStatus(result.error);
+      setStatus("We sent a new code. It may take a minute to arrive.");
+      setWait(RESEND_WAIT);
+      setDigits(empty());
+      setError(undefined);
+      focusBox(0);
+    });
+  }
+
+  if (expired || (!email && !loading)) {
+    return (
+      <>
+        <p className="mt-2 text-muted">
+          This page has expired. Sign up again to get a new code. If you already finished signing
+          up, log in instead.
+        </p>
+        <div className="mt-8 flex flex-col gap-3">
+          <ButtonLink href="/signup" size="lg" full>
+            Sign up again
+          </ButtonLink>
+          <ButtonLink href="/login" variant="secondary" size="lg" full>
+            Log in
+          </ButtonLink>
+        </div>
+      </>
+    );
   }
 
   return (
@@ -216,21 +259,17 @@ export function VerifyForm({ email }: { email: string | null }) {
           ) : (
             <button
               type="button"
-              onClick={() => {
-                setResent(true);
-                setWait(RESEND_WAIT);
-                setDigits(empty());
-                focusBox(0);
-              }}
-              className={linkClass}
+              onClick={sendNewCode}
+              disabled={sending || loading}
+              className={`${linkClass} disabled:opacity-60`}
             >
-              send a new code
+              {sending ? "sending a new code…" : "send a new code"}
             </button>
           )}
           .
         </p>
         <p role="status" className="text-ink empty:hidden">
-          {resent ? "We sent a new code. It may take a minute to arrive." : ""}
+          {status}
         </p>
         <Link href="/signup" className={`self-start ${linkClass}`}>
           Use a different email
