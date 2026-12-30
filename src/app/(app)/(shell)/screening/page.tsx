@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { requireWorkspace } from "@/lib/auth";
 import { ScreeningView } from "./screening-view";
 
 export const metadata: Metadata = { title: "AI screening" };
 
-export default function ScreeningPage() {
+// Each visit waits for the server to check who is signed in.
+export const instant = false;
+
+export default async function ScreeningPage() {
+  // Checked on the server for every page, not only in the layout.
+  await requireWorkspace();
   return (
     // The chosen job and candidate are in the page address, which is only
     // known in the browser. Show a quiet placeholder until then.
