@@ -6,24 +6,9 @@ import { CheckIcon, InboxIcon, LockIcon, UploadIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { FieldError, PasswordField, SelectField, TextField } from "@/components/ui/fields";
 import { useToast } from "@/components/ui/toast";
-import { currentUser } from "@/lib/fake-data";
 import { useStore } from "@/lib/store";
 import { checkEmail } from "@/lib/validation";
-
-const industries = [
-  "Logistics and transport",
-  "Software and IT",
-  "Retail and e-commerce",
-  "Manufacturing",
-  "Textiles",
-  "Healthcare",
-  "Education",
-  "Banking and finance",
-  "Food and hospitality",
-  "Other",
-];
-const sizes = ["1–10", "11–50", "51–200", "201–500", "More than 500"];
-const countries = ["Pakistan", "United Arab Emirates", "Saudi Arabia", "Qatar", "United Kingdom", "Other"];
+import { countries, industries, sizes } from "@/lib/workspace-options";
 
 type Company = { name: string; industry: string; size: string; country: string };
 type CompanyErrors = Partial<Record<keyof Company, string>>;
@@ -35,7 +20,7 @@ type ConnectionErrors = Partial<Record<keyof Connection, string>>;
 export function WorkspaceSetup() {
   const router = useRouter();
   const toast = useToast();
-  const { setWorkspace } = useStore();
+  const { setWorkspace, user } = useStore();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const inboxGroup = useId();
 
@@ -160,7 +145,7 @@ export function WorkspaceSetup() {
               Set up your workspace
             </h1>
             <p className="mt-2 text-muted">
-              Welcome, {currentUser.name.split(" ")[0]}. Tell us about the company you hire for. You
+              Welcome, {user.name.split(" ")[0]}. Tell us about the company you hire for. You
               can change this later in Settings.
             </p>
           </div>
