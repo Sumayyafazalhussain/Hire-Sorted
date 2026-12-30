@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useLayoutEffect, useMemo, useState } from "react";
-import { EditIcon, PlusIcon } from "@/components/icons";
+import { EditIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { CopyButton, EmptyState, Segmented } from "@/components/ui/bits";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink, linkClass } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/dialog";
 import { SearchField } from "@/components/ui/fields";
 import { useToast } from "@/components/ui/toast";
 import { formatDaysAgoInSentence } from "@/lib/candidates";
@@ -13,15 +14,22 @@ import { useStore } from "@/lib/store";
 import { JobDialog } from "./job-dialog";
 
 export function JobsView() {
-  const { jobs, applications, saveJob, setJobStatus } = useStore();
+  const { jobs, applications, sent, saveJob, setJobStatus, deleteJob, restoreJob } = useStore();
   const toast = useToast();
   const [status, setStatus] = useState<JobStatus>("open");
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Job | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [toDelete, setToDelete] = useState<Job | null>(null);
 
-  // Next.js keeps this page alive after you leave it. Close the dialog then.
-  useLayoutEffect(() => () => setDialogOpen(false), []);
+  // Next.js keeps this page alive after you leave it. Close the dialogs then.
+  useLayoutEffect(
+    () => () => {
+      setDialogOpen(false);
+      setToDelete(null);
+    },
+    [],
+  );
 
   // The title search applies first, so the counts on the tabs match it.
   const q = query.trim().toLowerCase();
@@ -58,6 +66,19 @@ export function JobsView() {
       action: { label: "Undo", onClick: () => setJobStatus(job.id, job.status) },
     });
   }
+
+  function remove(job: Job) {
+    setToDelete(null);
+    const deleted = deleteJob(job.id);
+    if (!deleted) return;
+    toast({
+      message: `${job.title} deleted.`,
+      action: { label: "Undo", onClick: () => restoreJob(deleted) },
+    });
+  }
+
+  const deleteStats = toDelete ? statsByJob.get(toDelete.id) : undefined;
+  const deleteSent = toDelete ? sent.filter((s) => s.jobId === toDelete.id).length : 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -132,6 +153,7 @@ export function JobsView() {
               stats={statsByJob.get(job.id) ?? { total: 0, fresh: 0, shortlisted: 0 }}
               onEdit={() => openDialog(job)}
               onToggle={() => changeStatus(job, job.status === "open" ? "closed" : "open")}
+              onDelete={() => setToDelete(job)}
             />
           ))}
         </ul>
@@ -158,6 +180,45 @@ export function JobsView() {
           );
         }}
       />
+
+      <ConfirmDialog
+        open={toDelete !== null}
+        title={`Delete ${toDelete?.title ?? "this job"}?`}
+        confirmLabel="Delete job"
+        danger
+        onConfirm={() => toDelete && remove(toDelete)}
+        onCancel={() => setToDelete(null)}
+      >
+        <p>
+          {deleteStats?.total
+            ? `The job and its requirements are deleted, with the scores and statuses of its ${deleteStats.total} ${
+                deleteStats.total === 1 ? "candidate" : "candidates"
+              }. Their CVs stay in All CVs.`
+            : "The job and its requirements are deleted. It has no candidates yet."}
+        </p>
+        {deleteSent ? (
+          <p>
+            The {deleteSent} {deleteSent === 1 ? "email" : "emails"} you sent about this job stay in Emails.
+          </p>
+        ) : null}
+        {toDelete?.status === "open" ? (
+          <p>
+            Only want to stop new CVs?{" "}
+            <button
+              type="button"
+              className={linkClass}
+              onClick={() => {
+                const job = toDelete;
+                setToDelete(null);
+                changeStatus(job, "closed");
+              }}
+            >
+              Close the job instead
+            </button>
+            . You can reopen it at any time.
+          </p>
+        ) : null}
+      </ConfirmDialog>
     </div>
   );
 }
@@ -167,11 +228,13 @@ function JobCard({
   stats,
   onEdit,
   onToggle,
+  onDelete,
 }: {
   job: Job;
   stats: { total: number; fresh: number; shortlisted: number };
   onEdit: () => void;
   onToggle: () => void;
+  onDelete: () => void;
 }) {
   const must = job.requirements.filter((r) => r.kind === "must");
   const nice = job.requirements.filter((r) => r.kind === "nice");
@@ -231,6 +294,10 @@ function JobCard({
         </Button>
         <Button variant="quiet" size="sm" onClick={onToggle} className="sm:ml-auto">
           {closed ? "Reopen job" : "Close job"}
+        </Button>
+        <Button variant="danger" size="sm" onClick={onDelete} aria-label={`Delete ${job.title}`}>
+          <TrashIcon width={16} height={16} />
+          Delete
         </Button>
       </div>
     </li>
