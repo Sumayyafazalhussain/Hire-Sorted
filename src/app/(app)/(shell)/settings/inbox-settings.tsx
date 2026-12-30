@@ -5,7 +5,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { CheckIcon, LockIcon, MailIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
-import { PasswordField, TextField } from "@/components/ui/fields";
+import { PasswordField, Switch, TextField } from "@/components/ui/fields";
 import { useToast } from "@/components/ui/toast";
 import { DAILY_EMAIL_LIMIT } from "@/lib/fake-data";
 import { useStore } from "@/lib/store";
@@ -16,7 +16,7 @@ const linkClass = "font-bold text-pen underline decoration-pen/40 underline-offs
 
 /** The company inbox: where CVs arrive, and where emails to candidates go from. */
 export function InboxSettings() {
-  const { workspace, setWorkspace, sent } = useStore();
+  const { workspace, setWorkspace, sent, settings, setSettings } = useStore();
   const toast = useToast();
   const [testing, setTesting] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -118,6 +118,31 @@ export function InboxSettings() {
           Up to {DAILY_EMAIL_LIMIT} emails a day, one every few seconds, so your company email isn’t marked as spam. The
           count starts again at midnight.
         </p>
+      </SettingsPanel>
+
+      <SettingsPanel
+        title="Deleting emails"
+        description="HR can always remove an email from HireSorted. The email stays in your inbox."
+      >
+        <Switch
+          label="Let HR move emails to Trash"
+          description={
+            <>
+              When on, deleting an email offers a second choice: remove it from{" "}
+              <span className="break-all">{workspace.inbox.email}</span> too. It goes to the inbox’s Trash, where you can
+              get it back for 30 days. Candidates already imported from an email always stay.
+            </>
+          }
+          checked={settings.mailboxDelete}
+          onChange={(on) => {
+            setSettings({ ...settings, mailboxDelete: on });
+            toast({
+              message: on
+                ? "Moving emails to Trash is on. HR chooses each time, and “HireSorted only” is picked first."
+                : "Moving emails to Trash is off. Deleting removes emails from HireSorted only.",
+            });
+          }}
+        />
       </SettingsPanel>
 
       <Dialog open={passwordOpen} onClose={() => setPasswordOpen(false)} title="Update the app password">
