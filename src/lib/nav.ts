@@ -25,17 +25,17 @@ export const mainNav: NavItem[] = [
   { label: "Dashboard", tab: "Home", href: "/dashboard", icon: HomeIcon, ready: true },
   { label: "Jobs", tab: "Jobs", href: "/jobs", icon: BriefcaseIcon, ready: true },
   { label: "Inbox", tab: "Inbox", href: "/inbox", icon: InboxIcon, ready: true },
-  { label: "All CVs", href: "/cvs", icon: FilesIcon, ready: false },
+  { label: "All CVs", href: "/cvs", icon: FilesIcon, ready: true },
   { label: "AI screening", tab: "Screening", href: "/screening", icon: SortIcon, ready: true },
   { label: "Candidates", tab: "Candidates", href: "/candidates", icon: UsersIcon, ready: true },
-  { label: "Emails", href: "/emails", icon: MailIcon, ready: false },
+  { label: "Emails", href: "/emails", icon: MailIcon, ready: true },
 ];
 
 export const settingsNav: NavItem = {
   label: "Settings",
   href: "/settings",
   icon: SettingsIcon,
-  ready: false,
+  ready: true,
 };
 
 export function isActive(pathname: string, href: string) {
