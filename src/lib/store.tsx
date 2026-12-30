@@ -1,15 +1,15 @@
 "use client";
 
-// A shared in-memory store for the fake data, so a decision made on one
-// screen shows on the others. It starts fresh when the page is reloaded.
-// The database replaces this in a later step.
+// A shared in-memory store, so a decision made on one screen shows on the
+// others. The person and the workspace come from the database. Jobs,
+// candidates and emails start empty: those screens aren't connected to the
+// database yet. While developing, a switch can fill them with invented data.
 
 import { createContext, useContext, useMemo, useReducer, type ReactNode } from "react";
 import { resultFromSeed, resultsFromSeed } from "./candidates";
 import { fillIn, valuesFor } from "./emails";
 import {
   applications as seedApplications,
-  currentUser,
   defaultSettings,
   defaultWorkspace,
   emailTemplates,
@@ -521,13 +521,14 @@ type Store = State & {
 
 const StoreContext = createContext<Store | null>(null);
 
-function buildSent(): SentEmail[] {
+/** The invented sent emails, signed with the real name and company. */
+function buildSent(company: string, yourName: string): SentEmail[] {
   return sentEmailSeeds.flatMap((seed) => {
     const app = seedApplications.find((a) => a.id === seed.applicationId);
     const job = seedJobs.find((j) => j.id === app?.jobId);
     const template = emailTemplates.find((t) => t.id === seed.templateId);
     if (!app || !job) return [];
-    const values = valuesFor(app, job, defaultWorkspace.name, currentUser.name);
+    const values = valuesFor(app, job, company, yourName);
     return [
       {
         id: seed.id,
@@ -548,7 +549,7 @@ function buildSent(): SentEmail[] {
 
 function emptyState(): State {
   return {
-    user: { name: currentUser.name, email: currentUser.email },
+    user: { name: "", email: "" },
     // A new workspace has no AI key yet.
     settings: { ...defaultSettings, ai: null },
     workspace: { name: "", industry: "", size: "", country: "Pakistan", inbox: { mode: "manual", email: "" } },
@@ -562,18 +563,40 @@ function emptyState(): State {
   };
 }
 
-const initialState: State = {
-  user: { name: currentUser.name, email: currentUser.email },
-  settings: defaultSettings,
-  workspace: defaultWorkspace,
-  jobs: seedJobs,
-  applications: seedApplications,
-  emails: seedEmails.map((e) => (e.imported ? { ...e, outcome: "imported" as const } : e)),
-  library: seedLibrary,
-  profiles: seedProfiles,
-  templates: emailTemplates,
-  sent: buildSent(),
+/** Development only: the invented jobs, candidates and emails. */
+function inventedState(start: StoreStart): State {
+  return {
+    user: { name: "", email: "" },
+    settings: defaultSettings,
+    workspace: defaultWorkspace,
+    jobs: seedJobs,
+    applications: seedApplications,
+    emails: seedEmails.map((e) => (e.imported ? { ...e, outcome: "imported" as const } : e)),
+    library: seedLibrary,
+    profiles: seedProfiles,
+    templates: emailTemplates,
+    sent: buildSent(start.workspace.name, start.user.name),
+  };
+}
+
+/** What the server knows when the app opens: the real person and workspace. */
+export type StoreStart = {
+  user: User;
+  workspace: Omit<Workspace, "inbox">;
+  retentionMonths: number;
+  /** Development only: fill the screens with invented jobs and candidates. */
+  invented: boolean;
 };
+
+function startingState(start: StoreStart): State {
+  const base = start.invented ? inventedState(start) : emptyState();
+  return {
+    ...base,
+    user: start.user,
+    workspace: { ...start.workspace, inbox: base.workspace.inbox },
+    settings: { ...base.settings, retentionMonths: start.retentionMonths },
+  };
+}
 
 function nowTime() {
   const d = new Date();
@@ -582,8 +605,8 @@ function nowTime() {
 
 let emailCounter = 0;
 
-export function StoreProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, initialState);
+export function StoreProvider({ start, children }: { start: StoreStart; children: ReactNode }) {
+  const [state, dispatch] = useReducer(reducer, start, startingState);
   const store = useMemo<Store>(
     () => ({
       ...state,
