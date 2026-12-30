@@ -2,6 +2,8 @@
 // invented. Email addresses use example.com, which can never reach a real
 // person. This file goes away once the screens read from the database.
 
+import type { AiProviderId } from "./ai-providers";
+
 export type JobStatus = "open" | "closed";
 export type RequirementKind = "must" | "nice";
 
@@ -473,10 +475,21 @@ export const sentEmailSeeds: (Pick<SentEmail, "id" | "applicationId" | "template
 /** Bulk emails go out slowly, with a limit per day. */
 export const DAILY_EMAIL_LIMIT = 200;
 
-export const defaultSettings = {
+/** The workspace's own AI key. Only its last 4 characters are kept here. */
+export type AiSetting = { provider: AiProviderId; keyEnd: string; addedDaysAgo: number };
+
+export type Settings = {
   /** Unused candidates are deleted after this many months. */
-  retentionMonths: 12,
-  twoStep: false,
+  retentionMonths: number;
+  twoStep: boolean;
+  /** Lets HR move emails to the company inbox's Trash, not only remove them from HireSorted. */
+  mailboxDelete: boolean;
+  ai: AiSetting | null;
 };
 
-export type Settings = typeof defaultSettings;
+export const defaultSettings: Settings = {
+  retentionMonths: 12,
+  twoStep: false,
+  mailboxDelete: false,
+  ai: { provider: "anthropic", keyEnd: "x7Qa", addedDaysAgo: 34 },
+};
