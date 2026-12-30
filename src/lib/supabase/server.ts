@@ -20,8 +20,8 @@ export async function createClient() {
           try {
             cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
           } catch {
-            // Server Components can't set cookies. This is safe to ignore once
-            // the proxy refreshes sign-ins, which comes with login in step 3.
+            // Server Components can't set cookies. That's safe to ignore: the
+            // proxy (src/proxy.ts) refreshes sign-ins before each page.
           }
         },
       },
