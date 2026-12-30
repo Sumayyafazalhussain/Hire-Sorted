@@ -151,7 +151,10 @@ function UploadBody({ step, setStep, onDone }: { step: Step; setStep: (s: Step) 
           : `${plan.added.length} new ${plan.added.length === 1 ? "CV" : "CVs"} added to All CVs. Add them to a job when you are ready.`
         : null,
       plan.merged.length
-        ? `${plan.merged.map((m) => m.name).join(", ")} ${plan.merged.length === 1 ? "was" : "were"} already in All CVs. Kept as one person, with both CVs stored.`
+        ? `${plan.merged.map((m) => m.name).join(", ")} ${plan.merged.length === 1 ? "was" : "were"} already in All CVs. Kept as one person, with ${plan.merged.every((m) => m.files === 1) ? "both CVs" : "every CV"} stored.`
+        : null,
+      plan.repeated.length
+        ? `${plan.repeated.join(", ")} ${plan.repeated.length === 1 ? "was" : "were"} in more than one file. Kept as one person, with every CV stored.`
         : null,
       skipped ? `${skipped} ${skipped === 1 ? "file was" : "files were"} skipped: not a PDF, Word or image file, or larger than 10 MB.` : null,
     ].filter(Boolean);
