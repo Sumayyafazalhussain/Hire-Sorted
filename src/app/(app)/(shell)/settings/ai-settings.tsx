@@ -10,7 +10,9 @@ import {
   aiProviders,
   checkAiKey,
   guessProvider,
+  keyStart,
   maskedKey,
+  prefixList,
   providerById,
   type AiProviderId,
 } from "@/lib/ai-providers";
@@ -88,7 +90,7 @@ export function AiSettings() {
           label="API key"
           value={
             <span className="flex flex-col">
-              <span className="break-all tabular-nums">{maskedKey(ai.provider, ai.keyEnd)}</span>
+              <span className="break-all tabular-nums">{maskedKey(ai.keyStart, ai.keyEnd)}</span>
               <span className="text-sm text-muted">Added {formatDaysAgoInSentence(ai.addedDaysAgo, TODAY)}</span>
             </span>
           }
@@ -205,6 +207,8 @@ function AiKeyForm({
 }) {
   const id = useId();
   const [providerId, setProviderId] = useState<AiProviderId | null>(initial ?? null);
+  // True while the company was picked from the key itself rather than by HR.
+  const [autoPicked, setAutoPicked] = useState(false);
   const [key, setKey] = useState("");
   const [providerError, setProviderError] = useState<string>();
   const [keyError, setKeyError] = useState<string>();
@@ -249,9 +253,15 @@ function AiKeyForm({
         keyRef.current?.focus();
         return;
       }
-      // Only the last 4 characters are kept. The full key never stays in the browser.
+      // Only how it starts and its last 4 characters are kept. The full key never stays in the browser.
+      const provider = providerById(providerId);
       setKey("");
-      onSaved({ provider: providerId, keyEnd: trimmed.slice(-4), addedDaysAgo: 0 });
+      onSaved({
+        provider: providerId,
+        keyStart: keyStart(provider, trimmed) ?? provider.prefixes[0],
+        keyEnd: trimmed.slice(-4),
+        addedDaysAgo: 0,
+      });
     }, 1200);
   }
 
@@ -276,6 +286,7 @@ function AiKeyForm({
                 checked={providerId === p.id}
                 onChange={() => {
                   setProviderId(p.id);
+                  setAutoPicked(false);
                   setProviderError(undefined);
                   setKeyError(undefined);
                 }}
@@ -283,7 +294,7 @@ function AiKeyForm({
               />
               <span className="flex min-w-0 flex-col">
                 <span className="font-bold leading-snug">{p.label}</span>
-                <span className="text-sm text-muted">Keys start with {p.prefix}</span>
+                <span className="text-sm text-muted">Keys start with {prefixList(p)}</span>
               </span>
             </label>
           ))}
@@ -300,18 +311,24 @@ function AiKeyForm({
         label="API key"
         autoComplete="off"
         spellCheck={false}
-        placeholder={chosen ? `${chosen.prefix}…` : undefined}
+        placeholder={chosen ? `${chosen.prefixes[0]}…` : undefined}
         value={key}
         onChange={(e) => {
           const value = e.target.value;
           setKey(value);
           setKeyError(undefined);
-          // Pasting a key before choosing the company picks it for you.
-          if (!providerId) {
+          // A key typed or pasted before choosing the company picks it for you.
+          // While the key is still being typed, the pick follows it: "sk-" looks
+          // like OpenAI until "sk-ant-" shows it is Claude.
+          if (!providerId || autoPicked) {
             const guess = guessProvider(value.trim());
             if (guess) {
               setProviderId(guess.id);
+              setAutoPicked(true);
               setProviderError(undefined);
+            } else if (autoPicked) {
+              setProviderId(null);
+              setAutoPicked(false);
             }
           }
         }}
