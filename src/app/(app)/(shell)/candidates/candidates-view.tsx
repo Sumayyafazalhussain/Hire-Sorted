@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ChevronDownIcon } from "@/components/icons";
+import { ChevronDownIcon, SendIcon } from "@/components/icons";
 import { Badge, EmptyState, Segmented } from "@/components/ui/bits";
 import { Score, StatusDot } from "@/components/ui/brand";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -127,11 +127,30 @@ export function CandidatesView() {
         options={tabs.map((t) => ({ value: t, label: statusLabels[t], count: counts[t] }))}
       />
 
-      <p role="status" className="-mt-2 text-[15px] text-muted">
-        {shown.length} {statusLabels[tab].toLowerCase()} {shown.length === 1 ? "candidate" : "candidates"} for{" "}
-        {jobName}
-        <span className="hidden sm:inline">. {statusHelp[tab]}</span>.
-      </p>
+      <div className="-mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <p role="status" className="text-[15px] text-muted">
+          {shown.length} {statusLabels[tab].toLowerCase()} {shown.length === 1 ? "candidate" : "candidates"} for{" "}
+          {jobName}
+          <span className="hidden sm:inline">. {statusHelp[tab]}</span>.
+        </p>
+        {/* New candidates haven't been decided on yet, so there is nothing to tell them. */}
+        {tab !== "new" && shown.length > 0 ? (
+          <ButtonLink
+            href={`/emails?${new URLSearchParams({
+              write: "1",
+              status: tab,
+              ...(jobId === "any" ? {} : { job: jobId }),
+              ids: shown.map((a) => a.id).join(","),
+            })}`}
+            variant="secondary"
+            size="sm"
+            className="max-sm:w-full"
+          >
+            <SendIcon width={16} height={16} />
+            Email {shown.length === 1 ? "this candidate" : `these ${shown.length} candidates`}
+          </ButtonLink>
+        ) : null}
+      </div>
 
       {shown.length === 0 ? (
         <EmptyState
