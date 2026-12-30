@@ -1,7 +1,8 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { AiKeyNotice, useAiReady } from "@/components/ai-key-notice";
 import {
   CheckIcon,
   CloseIcon,
@@ -9,6 +10,7 @@ import {
   ImageFileIcon,
   LinkIcon,
   RefreshIcon,
+  TrashIcon,
 } from "@/components/icons";
 import { Badge, EmptyState, ProgressBar } from "@/components/ui/bits";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -62,7 +64,8 @@ export function InboxRoute() {
 
 export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" | "date">> }) {
   const store = useStore();
-  const { jobs, emails, workspace, applications } = store;
+  const { jobs, emails, workspace, applications, settings } = store;
+  const aiReady = useAiReady();
   const toast = useToast();
   const [filters, setFilters] = useState<Filters>(() => ({
     ...defaults,
@@ -75,11 +78,14 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
   const [result, setResult] = useState<ResultSummary | null>(null);
   const [checking, setChecking] = useState(false);
   const [askJobFor, setAskJobFor] = useState<string[] | null>(null);
+  const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
+  const [deleteFrom, setDeleteFrom] = useState<"app" | "mailbox">("app");
 
   // Next.js keeps this page alive after you leave it. Close pop-ups then.
   useLayoutEffect(
     () => () => {
       setAskJobFor(null);
+      setDeleteIds(null);
       setFiltersOpen(false);
     },
     [],
@@ -111,7 +117,9 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
     .sort((a, b) => a.daysAgo - b.daysAgo || b.time.localeCompare(a.time));
 
   const canImport = filtered.filter(importable);
-  const selectedShown = canImport.filter((e) => selected.has(e.id));
+  // Any email can be chosen, to delete it. Only those with a CV can be imported.
+  const selectedShown = filtered.filter((e) => selected.has(e.id));
+  const selectedImportable = selectedShown.filter(importable);
   const groups = chosenJob
     ? [
         {
@@ -150,7 +158,7 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
     });
   }
 
-  const allSelected = canImport.length > 0 && selectedShown.length === canImport.length;
+  const allSelected = filtered.length > 0 && selectedShown.length === filtered.length;
   const selectAllRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (selectAllRef.current) {
@@ -158,8 +166,40 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
     }
   }, [selectedShown.length, allSelected]);
 
-  function startImport(ids: string[]) {
+  // Deleting only removes emails. Candidates imported from them stay.
+  const canTrash = settings.mailboxDelete && workspace.inbox.mode === "connected";
+
+  function requestDelete(ids: string[]) {
     if (ids.length === 0 || progress) return;
+    if (canTrash) {
+      // "HireSorted only" is always picked first.
+      setDeleteFrom("app");
+      setDeleteIds(ids);
+      return;
+    }
+    deleteEmails(ids, false);
+  }
+
+  function deleteEmails(ids: string[], fromMailbox: boolean) {
+    const removed = store.removeEmails(ids);
+    setSelected((s) => {
+      const next = new Set(s);
+      for (const id of ids) next.delete(id);
+      return next;
+    });
+    const count = removed.length;
+    const what = count === 1 ? "Email" : `${count} emails`;
+    // Nothing leaves the mailbox until the Undo message has gone.
+    toast({
+      message: fromMailbox
+        ? `${what} moved to Trash in ${workspace.inbox.email}.`
+        : `${what} removed from HireSorted. ${count === 1 ? "It’s" : "They’re"} still in ${workspace.inbox.email}.`,
+      action: { label: "Undo", onClick: () => store.restoreEmails(removed) },
+    });
+  }
+
+  function startImport(ids: string[]) {
+    if (ids.length === 0 || progress || !aiReady) return;
     if (!chosenJob) {
       setAskJobFor(ids);
       return;
@@ -247,6 +287,10 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
           Check for new emails
         </Button>
       </div>
+
+      {aiReady ? null : (
+        <AiKeyNotice>No AI key is added, so CVs can’t be read, scored or imported.</AiKeyNotice>
+      )}
 
       {/* Filters: always shown on a laptop, behind a button on a phone. */}
       <section aria-label="Filters" className="flex flex-col gap-3">
@@ -360,9 +404,9 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
                 type="checkbox"
                 className="size-[18px]"
                 checked={allSelected}
-                disabled={canImport.length === 0}
+                disabled={filtered.length === 0}
                 onChange={() => {
-                  setSelected(allSelected ? new Set() : new Set(canImport.map((e) => e.id)));
+                  setSelected(allSelected ? new Set() : new Set(filtered.map((e) => e.id)));
                 }}
               />
               {selectedShown.length ? `${selectedShown.length} selected` : "Select all"}
@@ -370,18 +414,27 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
             <div className="ml-auto flex flex-wrap gap-2">
               <Button
                 size="sm"
+                variant="danger"
+                disabled={selectedShown.length === 0 || Boolean(progress)}
+                onClick={() => requestDelete(selectedShown.map((e) => e.id))}
+              >
+                <TrashIcon width={16} height={16} />
+                Delete{selectedShown.length ? ` (${selectedShown.length})` : ""}
+              </Button>
+              <Button
+                size="sm"
                 variant="secondary"
-                disabled={canImport.length === 0 || Boolean(progress)}
+                disabled={canImport.length === 0 || Boolean(progress) || !aiReady}
                 onClick={() => startImport(canImport.map((e) => e.id))}
               >
                 Import all filtered ({canImport.length})
               </Button>
               <Button
                 size="sm"
-                disabled={selectedShown.length === 0 || Boolean(progress)}
-                onClick={() => startImport(selectedShown.map((e) => e.id))}
+                disabled={selectedImportable.length === 0 || Boolean(progress) || !aiReady}
+                onClick={() => startImport(selectedImportable.map((e) => e.id))}
               >
-                Import selected{selectedShown.length ? ` (${selectedShown.length})` : ""}
+                Import selected{selectedImportable.length ? ` (${selectedImportable.length})` : ""}
               </Button>
             </div>
           </div>
@@ -404,6 +457,8 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
                       email={email}
                       selected={selected.has(email.id)}
                       onToggle={() => toggle(email.id)}
+                      onDelete={() => requestDelete([email.id])}
+                      deleteDisabled={Boolean(progress)}
                       jobCode={jobs.find((j) => j.id === email.jobId)?.code}
                     />
                   ))}
@@ -430,6 +485,19 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
           runImport(ids, jobId);
         }}
       />
+
+      <DeleteEmailsDialog
+        emails={deleteIds ? emails.filter((e) => deleteIds.includes(e.id)) : null}
+        mailbox={workspace.inbox.email}
+        from={deleteFrom}
+        onFromChange={setDeleteFrom}
+        onClose={() => setDeleteIds(null)}
+        onDelete={() => {
+          const ids = deleteIds ?? [];
+          setDeleteIds(null);
+          deleteEmails(ids, deleteFrom === "mailbox");
+        }}
+      />
     </div>
   );
 }
@@ -438,38 +506,32 @@ function EmailRow({
   email,
   selected,
   onToggle,
+  onDelete,
+  deleteDisabled,
   jobCode,
 }: {
   email: StoredEmail;
   selected: boolean;
   onToggle: () => void;
+  onDelete: () => void;
+  deleteDisabled: boolean;
   jobCode?: string;
 }) {
-  const canImport = importable(email);
   const when = email.daysAgo === 0 ? email.time : formatDaysAgo(email.daysAgo, TODAY);
   return (
     <li
-      className={`flex gap-3 px-3 py-3 transition-colors sm:px-4 ${
-        selected ? "bg-pen-tint/50" : canImport ? "hover:bg-mist" : ""
-      }`}
+      className={`flex gap-3 px-3 py-3 transition-colors sm:px-4 ${selected ? "bg-pen-tint/50" : "hover:bg-mist"}`}
     >
       <div className="flex w-11 shrink-0 justify-center pt-0.5">
-        {canImport ? (
-          <input
-            type="checkbox"
-            checked={selected}
-            onChange={onToggle}
-            aria-label={`Select the email from ${email.from.name}: ${email.subject}`}
-            className="mt-1 size-[18px]"
-          />
-        ) : email.imported ? (
-          <CheckIcon width={18} height={18} className="mt-1 text-muted" aria-hidden="true" />
-        ) : null}
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={onToggle}
+          aria-label={`Select the email from ${email.from.name}: ${email.subject}`}
+          className="mt-1 size-[18px]"
+        />
       </div>
-      <div
-        className={`flex min-w-0 flex-1 flex-col gap-1.5 ${canImport ? "cursor-pointer" : ""}`}
-        onClick={canImport ? onToggle : undefined}
-      >
+      <div className="flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5" onClick={onToggle}>
         <div className="flex items-baseline justify-between gap-3">
           <p className="min-w-0 truncate">
             <span className="font-bold">{email.from.name}</span>
@@ -509,7 +571,111 @@ function EmailRow({
           <p className="text-sm text-muted">Open the link in your email, download the CV and upload it.</p>
         ) : null}
       </div>
+      <button
+        type="button"
+        onClick={onDelete}
+        disabled={deleteDisabled}
+        aria-label={`Delete the email from ${email.from.name}: ${email.subject}`}
+        title="Delete email"
+        className="-my-1 -mr-1 flex size-10 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-danger-tint hover:text-danger disabled:pointer-events-none disabled:opacity-40 sm:-mr-2"
+      >
+        <TrashIcon width={18} height={18} />
+      </button>
     </li>
+  );
+}
+
+/** Asks where to delete emails from, when HR may also move them to the inbox's Trash. */
+function DeleteEmailsDialog({
+  emails,
+  mailbox,
+  from,
+  onFromChange,
+  onClose,
+  onDelete,
+}: {
+  emails: StoredEmail[] | null;
+  mailbox: string;
+  from: "app" | "mailbox";
+  onFromChange: (from: "app" | "mailbox") => void;
+  onClose: () => void;
+  onDelete: () => void;
+}) {
+  const name = useId();
+  const count = emails?.length ?? 0;
+  const one = count === 1;
+  // Only emails that became candidates. Unreadable files and non-CVs made none.
+  const imported = emails?.filter((e) => e.outcome === "imported" || e.outcome === "merged").length ?? 0;
+  const choices = [
+    {
+      value: "app" as const,
+      title: "HireSorted only",
+      text: <>{one ? "It stays" : "They stay"} in <span className="break-all">{mailbox}</span>.</>,
+    },
+    {
+      value: "mailbox" as const,
+      title: (
+        <>
+          HireSorted and <span className="break-all">{mailbox}</span>
+        </>
+      ),
+      text: `${one ? "It goes" : "They go"} to the inbox’s Trash. You can get ${one ? "it" : "them"} back from there for 30 days.`,
+    },
+  ];
+  return (
+    <Dialog
+      open={emails !== null}
+      onClose={onClose}
+      compact
+      title={one ? "Delete this email?" : `Delete ${count} emails?`}
+      description={one && emails ? `From ${emails[0].from.name}: ${emails[0].subject}` : undefined}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={onDelete}>
+            {from === "app" ? "Remove from HireSorted" : "Move to Trash"}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <fieldset>
+          <legend className="mb-2 font-bold">Delete from</legend>
+          <div className="flex flex-col gap-2">
+            {choices.map((c) => (
+              <label
+                key={c.value}
+                className="flex cursor-pointer items-start gap-3 rounded-xl border border-line-strong px-3.5 py-3 transition-colors hover:border-pencil has-checked:border-pen has-checked:bg-pen-tint/50"
+              >
+                <input
+                  type="radio"
+                  name={name}
+                  value={c.value}
+                  checked={from === c.value}
+                  onChange={() => onFromChange(c.value)}
+                  className="mt-0.5 size-[18px] shrink-0 cursor-pointer"
+                />
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="font-bold leading-snug">{c.title}</span>
+                  <span className="text-[15px] text-muted">{c.text}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {imported ? (
+          <p className="text-[15px] text-ink-soft">
+            {imported === count
+              ? one
+                ? "The candidate imported from this email stays in HireSorted."
+                : "The candidates imported from these emails stay in HireSorted."
+              : `${imported} of these emails were imported. Those candidates stay in HireSorted.`}
+          </p>
+        ) : null}
+      </div>
+    </Dialog>
   );
 }
 
