@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { CloseIcon } from "@/components/icons";
+import { Button } from "./button";
 
 /**
  * A pop-up window built on the browser's own dialog, which keeps keyboard
@@ -15,6 +16,7 @@ export function Dialog({
   children,
   footer,
   wide = false,
+  compact = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -23,6 +25,8 @@ export function Dialog({
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  /** A small window in the middle, even on a phone, for questions such as "Delete?". */
+  compact?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -44,7 +48,12 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onClose={onClose}
+      onClose={() => {
+        // The browser closed it by itself (for example after a second
+        // Escape). Ignore the late notice from a close the app already made,
+        // or from a window that has opened again since.
+        if (open && !ref.current?.open) onClose();
+      }}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -53,12 +62,18 @@ export function Dialog({
         // A click on the dark area around the window closes it.
         if (e.target === e.currentTarget) onClose();
       }}
-      className={`m-0 h-dvh max-h-none w-full max-w-none bg-paper p-0 text-ink sm:m-auto sm:h-auto sm:max-h-[90dvh] sm:rounded-2xl sm:shadow-xl ${
-        wide ? "sm:max-w-3xl" : "sm:max-w-lg"
-      }`}
+      // An open dialog is pinned to the top and bottom of the screen, so it
+      // needs h-fit to be as tall as its content instead of the whole screen.
+      className={
+        compact
+          ? "m-auto h-fit max-h-[90dvh] w-[calc(100%-2rem)] max-w-md rounded-2xl bg-paper p-0 text-ink shadow-xl"
+          : `m-0 h-dvh max-h-none w-full max-w-none bg-paper p-0 text-ink sm:m-auto sm:h-fit sm:max-h-[90dvh] sm:rounded-2xl sm:shadow-xl ${
+              wide ? "sm:max-w-3xl" : "sm:max-w-lg"
+            }`
+      }
     >
       {open ? (
-        <div className="toast-in flex h-full flex-col sm:max-h-[90dvh]">
+        <div className={`toast-in flex flex-col ${compact ? "max-h-[90dvh]" : "h-full sm:max-h-[90dvh]"}`}>
           <div className="flex items-start justify-between gap-4 border-b border-line-soft px-5 py-4 sm:px-6">
             <div>
               <h2 id={titleId} className="text-[21px] font-bold leading-tight">
@@ -84,5 +99,52 @@ export function Dialog({
         </div>
       ) : null}
     </dialog>
+  );
+}
+
+/**
+ * Asks before something that is hard to undo, such as deleting. The question
+ * says exactly what will happen, and the button repeats the action.
+ */
+export function ConfirmDialog({
+  open,
+  title,
+  children,
+  confirmLabel,
+  danger = false,
+  busy = false,
+  confirmDisabled = false,
+  onConfirm,
+  onCancel,
+}: {
+  open: boolean;
+  title: string;
+  children?: ReactNode;
+  confirmLabel: string;
+  danger?: boolean;
+  busy?: boolean;
+  confirmDisabled?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <Dialog
+      open={open}
+      onClose={onCancel}
+      title={title}
+      compact
+      footer={
+        <>
+          <Button variant="secondary" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button variant={danger ? "danger" : "primary"} onClick={onConfirm} busy={busy} disabled={confirmDisabled}>
+            {confirmLabel}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3 text-[15px] leading-relaxed text-ink-soft">{children}</div>
+    </Dialog>
   );
 }
