@@ -23,33 +23,36 @@ export default function HomePage() {
         Skip to content
       </a>
 
-      <header className={`${pageWidth} flex items-center justify-between gap-4 py-5`}>
-        <Link href="/" className="rounded-md" aria-label="HireSorted home">
-          <Logo />
-        </Link>
-        <nav aria-label="Home page" className="flex items-center gap-1 sm:gap-2">
-          <ul className="mr-2 hidden items-center gap-1 lg:flex">
-            {[
-              ["How it works", "#how"],
-              ["The score", "#score"],
-              ["Fairness", "#fair"],
-              ["Privacy", "#privacy"],
-            ].map(([label, href]) => (
-              <li key={href}>
-                <a href={href} className="rounded-lg px-3 py-2 text-[15px] text-ink-soft transition-colors hover:bg-paper hover:text-ink">
-                  {label}
-                </a>
-              </li>
-            ))}
-          </ul>
-          <ButtonLink href="/login" variant="quiet">
-            Log in
-          </ButtonLink>
-          <ButtonLink href="/signup" className="max-sm:hidden">
-            Create account
-          </ButtonLink>
-        </nav>
-      </header>
+      {/* Stays at the top while scrolling, so Log in is always one click away. */}
+      <div className="sticky top-0 z-30 border-b border-line bg-desk/95 backdrop-blur">
+        <header className={`${pageWidth} flex items-center justify-between gap-4 py-3`}>
+          <Link href="/" className="rounded-md" aria-label="HireSorted home">
+            <Logo />
+          </Link>
+          <nav aria-label="Home page" className="flex items-center gap-1 sm:gap-2">
+            <ul className="mr-2 hidden items-center gap-1 lg:flex">
+              {[
+                ["How it works", "#how"],
+                ["The score", "#score"],
+                ["Fairness", "#fair"],
+                ["Privacy", "#privacy"],
+              ].map(([label, href]) => (
+                <li key={href}>
+                  <a href={href} className="rounded-lg px-3 py-2 text-[15px] text-ink-soft transition-colors hover:bg-paper hover:text-ink">
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <ButtonLink href="/login" variant="quiet">
+              Log in
+            </ButtonLink>
+            <ButtonLink href="/signup" className="max-sm:hidden">
+              Create account
+            </ButtonLink>
+          </nav>
+        </header>
+      </div>
 
       <main id="main">
         {/* Hero: the promise, and a CV being marked up as proof. */}
@@ -80,7 +83,7 @@ export default function HomePage() {
         </section>
 
         {/* How it works: four real steps, in order. */}
-        <section id="how" aria-labelledby="how-title" className="scroll-mt-6 border-y border-line bg-paper">
+        <section id="how" aria-labelledby="how-title" className="scroll-mt-24 border-y border-line bg-paper">
           <div className={`${pageWidth} py-20 lg:py-24`}>
             <div className="max-w-[640px]">
               <h2 id="how-title" className="text-[32px] font-bold leading-tight tracking-[-0.01em] md:text-[38px]">
@@ -92,8 +95,8 @@ export default function HomePage() {
             </div>
             <ol className="mt-12 grid gap-x-10 gap-y-10 md:grid-cols-2 lg:grid-cols-4">
               <Step n={1} title="Connect your inbox">
-                Link the inbox where CVs arrive, or upload CVs yourself. HireSorted only reads your
-                mail. It never deletes, moves or marks anything.
+                Link the inbox where CVs arrive, or upload CVs yourself. HireSorted reads your mail
+                and leaves it as it is, unless you turn on moving emails to Trash.
               </Step>
               <Step n={2} title="Add the job">
                 List the must-haves and nice-to-haves, or start from an AI draft that you check and
@@ -112,7 +115,7 @@ export default function HomePage() {
         </section>
 
         {/* The score: how it is worked out, shown on a real-looking example. */}
-        <section id="score" aria-labelledby="score-title" className="scroll-mt-6">
+        <section id="score" aria-labelledby="score-title" className="scroll-mt-24">
           <div className={`${pageWidth} grid gap-12 py-20 lg:grid-cols-2 lg:gap-16 lg:py-24`}>
             <div className="max-w-[560px]">
               <h2 id="score-title" className="text-[32px] font-bold leading-tight tracking-[-0.01em] md:text-[38px]">
@@ -173,7 +176,7 @@ export default function HomePage() {
         {/* Fairness and privacy, side by side on a laptop. */}
         <section className="border-y border-line bg-paper">
           <div className={`${pageWidth} grid gap-16 py-20 lg:grid-cols-2 lg:py-24`}>
-            <div id="fair" className="scroll-mt-6">
+            <div id="fair" className="scroll-mt-24">
               <ScaleIcon width={28} height={28} className="text-pen" />
               <h2 className="mt-4 text-[30px] font-bold leading-tight md:text-[34px]">You make every decision</h2>
               <ul className="mt-6 flex flex-col gap-4 text-[17px] leading-relaxed text-ink-soft">
@@ -186,7 +189,7 @@ export default function HomePage() {
                 </Point>
               </ul>
             </div>
-            <div id="privacy" className="scroll-mt-6">
+            <div id="privacy" className="scroll-mt-24">
               <LockIcon width={28} height={28} className="text-pen" />
               <h2 className="mt-4 text-[30px] font-bold leading-tight md:text-[34px]">Your inbox and candidates stay private</h2>
               <ul className="mt-6 flex flex-col gap-4 text-[17px] leading-relaxed text-ink-soft">
