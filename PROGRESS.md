@@ -1,6 +1,6 @@
 # HireSorted: what's built so far
 
-Last updated: 30 Dec 2026
+Last updated: 31 Dec 2026
 
 HireSorted is a web app for HR teams at small and mid-size companies. HR connects the inbox where CVs arrive, imports the CVs for one job, and gets a ranked shortlist in which every score points to the line in the CV that proves it. The AI ranks and drafts; HR makes every decision. The full requirements are in [PLAN.md](PLAN.md), and the working rules are in [CLAUDE.md](CLAUDE.md).
 
@@ -27,7 +27,7 @@ This file records everything built so far, screen by screen, with the exact word
 
 **Step 1 of 10, Design, is done.** Every screen in the plan is built and works in the browser, on phones, tablets and laptops, using an invented company (Chenab Logistics), an invented HR person (Ayesha Siddiqui) and invented candidates with Pakistani names. Nothing is connected to real services yet. That comes in steps 2 to 10 (see [Not built yet](#not-built-yet)).
 
-**Step 2 of 10, Supabase setup, has started.** The app now has its two Supabase connections (one for the browser, one for the server) and a check page that shows it can reach the online project. The database tables, their access rules, the encrypted secrets and the private CV storage are written, but they have not been run on the database yet. That waits for the owner's OK. See [Supabase](#supabase).
+**Step 2 of 10, Supabase setup, is done.** The online Supabase project now has the database: 15 tables with their access rules, the encrypted inbox password and AI key, and a private storage bucket for CV files. A test with two invented companies passed all 40 checks on the online project, and Supabase's security advisor found no errors or warnings. The app has its two Supabase connections and a check page, but the screens still use the invented data in the browser: they start using the database in step 3. See [Supabase](#supabase).
 
 ### What works now
 
@@ -2580,7 +2580,7 @@ Files: `src/lib/candidates.ts`, `src/lib/people.ts`, `src/lib/emails.ts`, `src/l
 - Work on one step at a time and wait for the owner's go-ahead before starting each step.
 - Follow this order (not the "Build phases" in `PLAN.md`): 1 Design, 2 Supabase setup, 3 Database and login, 4 Jobs, 5 Inbox and import, 6 AI screening, 7 Candidates, 8 Emails, 9 Testing, 10 Launch.
 - After each step: test it, commit it, and explain how to check it.
-- Keep keys in `.env.local`, never in Git or in chat. (The `.gitignore` file keeps all `.env` files out of Git.)
+- Keep keys in `.env.local`, never in Git or in chat. (The `.gitignore` file keeps all `.env` files, and the Supabase tool's scratch folder, out of Git.)
 - Use invented people for test data.
 
 **README**: describes HireSorted, links to PLAN.md, PROGRESS.md and CLAUDE.md, explains how to run it (Node.js 22 or newer, `npm install`, `npm run dev`), names the two `.env.local` settings without their values, warns that anything named `NEXT_PUBLIC_` is sent to the browser, and lists the checks (types, lint, build).
@@ -2630,13 +2630,14 @@ Every change was checked in a real browser (Chrome, run automatically) against t
 | Fourth set | 88 | The sticky home header, AI provider settings, what happens with no AI key, adding a key, deleting emails with Trash off and on, deleting CVs one at a time and several at once, deleting jobs with Undo, phone layout |
 | Fifth set | 27 | The fixed gaps: the home page privacy line, AI keys typed by hand (sk-, sk-ant-, AQ., AIza, and a company you chose staying put), the saved key showing its real start, "1 year", the Draft with AI years, the empty Hired tab, deleting a candidate freeing their inbox email (and Undo), the same person twice in one upload, "All are stored" for three CVs, and AI screening with every job closed |
 | Screen sizes | 22 pages at 14 widths | Every page at 320, 360, 390, 430, 600, 768, 820, 1024, 1280, 1366, 1440, 1536, 1920 and 2560 pixels wide: nothing spills sideways, and the content stops at 1440 pixels on very wide screens |
-| Supabase check | 1 page, 3 cases | `/api/supabase-check` reaches the online project with the key in `.env.local`. A made-up key and a made-up address were also tried, and both are reported as not connected |
+| Supabase check | 1 page, 4 cases | `/api/supabase-check` reaches the online project with the key in `.env.local`. Before the tables were made it said they weren't there yet; now it finds them and confirms that signed-out visitors are kept out. A made-up key and a made-up address are both reported as not connected |
+| Two companies (database) | 40 | `supabase/checks/two_companies.sql`, kept in Git. Two invented companies try to see and change each other's data, and each person tries what their role allows. Run on the online project and on a copy of Postgres in memory on this computer: all 40 passed on both. See [Checks](#checks) |
 
-Latest results: every check passes, every page fits at every width, there were no errors in the browser, and the production build (`next build`) works. Screenshots of the newest windows were also looked at on desktop and phone.
+Latest results: every check passes, every page fits at every width, there were no errors in the browser, and the production build (`next build`) works. Screenshots of the newest windows were also looked at on desktop and phone. The database test passes 40 of 40 on the online project, and Supabase's security advisor finds no errors or warnings.
 
 ## Supabase
 
-Step 2 has started. This part records what exists so far.
+Step 2 is done. This part records the connection, the database and how they were checked.
 
 ### Connection
 
@@ -2650,8 +2651,8 @@ What the check page can say:
 
 | Message | Meaning |
 | --- | --- |
-| "Connected to Supabase. The tables aren't created yet." | The app reached the project. This is the answer before the tables are made. |
-| "Connected to Supabase. Signed-out visitors can't read workspaces, as planned." | The app reached the project, the tables exist, and the lock on them works. |
+| "Connected to Supabase. The tables aren't created yet." | The app reached the project. This was the answer before the tables were made. |
+| "Connected to Supabase. Signed-out visitors can't read workspaces, as planned." | The app reached the project, the tables exist, and the lock on them works. This is the answer now. |
 | "Connected to Supabase. Signed-out visitors can read the workspaces table, which they shouldn't. Check its rules." | Reached, but the rules are wrong. |
 | "Supabase turned down the key. Check NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local." | The key is wrong. |
 | "Couldn't reach Supabase: …" | The address is wrong, or there is no internet. |
@@ -2662,16 +2663,74 @@ What the check page can say:
 
 ### Database
 
-The tables, their access rules, the encrypted secrets and the private CV storage are written as files in `supabase/migrations`, made with the Supabase command line tool. They have **not been run** on the online project yet: that waits for the owner's OK.
+The database was created on the online project on 31 Dec 2026, from six files in `supabase/migrations`, after the owner's OK and after checking that the project had no tables or data of its own. The files run in the order below. The online project's migration history has the same names and numbers, so the files and the project match.
+
+| File | What it adds |
+| --- | --- |
+| `20261230185306_workspaces_and_members.sql` | Companies and their members, a private area for helpers, and the membership checks every rule uses |
+| `20261230185346_jobs_and_candidates.sql` | Jobs, their requirements, candidates, applications and requirement results |
+| `20261230185424_inbox_and_import.sql` | The inbox connection, inbox emails, CV file records and imports |
+| `20261230185501_emails_and_activity.sql` | Email templates, sent emails, the activity log, and creating a workspace |
+| `20261230185549_secrets.sql` | The encrypted inbox password and AI key |
+| `20261230185604_cv_storage.sql` | The private storage bucket for CV files |
+
+#### The tables, in simple words
+
+| Table | What it holds |
+| --- | --- |
+| workspaces | One company: name, industry, size, country, and how many months to keep unused CVs (6, 12, 18 or 24) |
+| members | Who belongs to which company, their name, and whether they are an admin or a recruiter |
+| jobs | Each job: code (such as MERN-01), title, city, description, years of experience, open or closed |
+| job_requirements | Each job's must-haves and nice-to-haves, in order |
+| candidates | One person per company, whatever jobs they applied for: contact details, current job, city, years of experience, education and skills. The same email address is always the same person |
+| applications | One person for one job: status (new, shortlisted, pending, hired, rejected or saved), score, labels and notes |
+| requirement_results | For each application and requirement: met, partly met or missing, and the line from the CV that proves it |
+| email_connections | The connected inbox: address, reading and sending servers, whether "move to Trash" is on, and when it was last checked. No password |
+| inbox_messages | Emails with a CV: sender, subject, date, attachment names, the job it seems to be for, and what happened on import. An email removed from HireSorted keeps a mark, so it isn't loaded again |
+| cv_files | Where each CV file is stored, its name, type and size, where it came from, its virus check, and the text read from it |
+| import_jobs | An import running in the background: how many CVs, and how many are done or failed |
+| ai_keys | Which AI company is used, and the key's start and last 4 characters. Not the key |
+| email_templates | The 3 built-in templates every company starts with, and the company's own |
+| sent_emails | Every email to a candidate: to whom, what it said, when, and whether it was sent |
+| activity_log | Who did what and when. Only admins can read it, and nobody can change it |
+
+#### What the screens needed beyond PLAN.md
+
+- A new table, requirement_results, for the proof shown beside each requirement.
+- New columns: company details and how long to keep CVs (workspaces), the person's name (members), the key's start and last 4 characters (ai_keys), "Last checked" and the sending server (email_connections), the "removed from HireSorted" mark and the import outcome (inbox_messages), a copy of the job title on sent emails (so they still make sense after the job is deleted), and each candidate's last activity date (for deleting unused CVs automatically).
+- The connect form asks only for the reading server. The sending server is filled in from it: imap.gmail.com becomes smtp.gmail.com.
+- Worked out when needed, not stored: "Saved earlier", how many CVs someone sent, and "Sent today".
+
+#### How the data is protected
+
+- **One company per workspace.** Every table has a workspace_id, and row level security is on for all 15 tables. People can only see and change rows in companies they are members of. A row can't point at another company's row, even with a guessed id, and can't be moved to another company. Signed-out visitors can't reach any table or function.
+- **Admins only:** connecting the inbox, turning Trash on or off, removing the AI key, deleting the company and reading the activity log.
+- **Rows that can't be changed:** a sent email (a queued one can be taken back with Undo until it goes), an activity log entry, and the built-in templates, which can be edited but not deleted.
+- **The inbox password and AI key** are encrypted in Supabase Vault, and no table that people can read holds them. The app saves them with connect_inbox, change_inbox_password and save_ai_key, which never give a value back. Only the server's secret key can read them, with read_inbox_password and read_ai_key; the inbox reader (step 5) and the AI (step 6) will use these. That key is never sent to the browser. Disconnecting the inbox, removing the key or deleting the company also deletes them from Vault.
+- **CV files** go in the private cv-files bucket: PDF, Word, JPEG and PNG files up to 10 MB. Each file is kept in its company's folder, and only that company's members can open, upload or delete it. Files are never replaced, only added or deleted.
+- **Making a company:** the setup page will call create_workspace. It makes the company, adds the person as its admin and adds the 3 built-in templates.
+
+#### Checks
+
+- **Security advisor** (Supabase's own security check), run after the tables were made: no errors and no warnings. It shows one note: the table that links each company to its secrets has row level security but no rules. That is on purpose, because nobody may read that table and only the database's own functions use it. Supabase's performance check only notes that the indexes haven't been used yet, which is expected while the tables are empty.
+- **Two-companies test** (`supabase/checks/two_companies.sql`): it makes two invented companies, Chenab Logistics (Ayesha Siddiqui, admin, and Hina Javed, recruiter) and Ravi Textiles (Bilal Chaudhry, admin). It tries what each person should and shouldn't be able to do, then undoes everything. All 40 checks passed on the online project, and afterwards the project had no users, rows, secrets or files left. To run it again, paste the file into the Supabase SQL editor. It always ends with an error that lists the results, which is how it undoes its changes.
+- **Deleting files in the test:** Supabase refuses file deletes typed straight into the database, so files must be deleted through its Storage service. The test switches that guard off the way the Storage service does, so only the company rules decide. Bilal deleted 0 of Chenab Logistics' files, and Ayesha could delete her own.
+- **Tried in memory first:** before anything ran online, the six files and the test were run on a copy of Postgres in memory on this computer (not Docker, not the online project). There, one rule was weakened on purpose, and the test caught it.
+- **Access after the test:** signed-out visitors can reach 0 tables and 0 functions, and signed-in people can call only the 10 functions they need.
+
+#### Still to do for the database
+
+- **Deleting stored files:** the database can't delete stored files itself, so the app must delete a company's or candidate's CV files through the Storage service when they are deleted.
+- **Scheduled work:** deleting unused candidates after the chosen months, and the daily email limit, come in later steps.
+- **The screens** still use the invented data in the browser. Step 3 connects login and workspaces to the database.
 
 ## Not built yet
 
-The design step is done and step 2 has started. These steps from CLAUDE.md are still to come, in this order, each only after the owner's OK:
+Steps 1 (design) and 2 (Supabase setup) are done. These steps from CLAUDE.md are still to come, in this order, each only after the owner's OK:
 
 | Step | What it adds |
 | --- | --- |
-| 2. Supabase setup (started) | The online database, login service and private file storage. Done so far: the two connections and the check page. Waiting for OK: creating the tables, rules, encrypted secrets and CV storage |
-| 3. Database and login | Real accounts, real verification codes by email, real workspaces, and rules so one company can never see another's data |
+| 3. Database and login | Real accounts and verification codes by email, real workspaces, and the screens reading and saving through the database rules made in step 2 |
 | 4. Jobs | Jobs saved in the database instead of in memory |
 | 5. Inbox and import | A real inbox connection (IMAP), real emails, real CV files and uploads |
 | 6. AI screening | Real CV reading and scoring with the company's own AI key (OpenAI, Claude or Gemini), with the key stored encrypted |
@@ -2680,11 +2739,11 @@ The design step is done and step 2 has started. These steps from CLAUDE.md are s
 | 9. Testing | The 25 sample emails in PLAN.md, a test Gmail account, and the security checks |
 | 10. Launch | Putting it online (Vercel), installing it as an app on phones (PWA), the activity log and backups |
 
-Also still to do from PLAN.md: an email sending service for the signup codes, deleting unused candidates automatically after the chosen months, and the version 2 items (team invites and roles, Google and Microsoft sign-in for inboxes, interview scheduling, Google Drive import, billing).
+Also still to do from PLAN.md: an email sending service for the signup codes, deleting unused candidates automatically after the chosen months, deleting stored CV files along with a company or candidate, and the version 2 items (team invites and roles, Google and Microsoft sign-in for inboxes, interview scheduling, Google Drive import, billing).
 
 ## Project history
 
-- 150 commits so far, all on 30 Dec 2026, one file per commit, all by sumayya, with no co-authors.
+- 159 commits so far (150 on 30 Dec 2026 and 9 on 31 Dec 2026), one file per commit, all by sumayya, with no co-authors.
 - The work went in this order:
   1. The plan and working rules, then colours and fonts.
   2. The invented data, score labels and form checks.
@@ -2697,5 +2756,6 @@ Also still to do from PLAN.md: an email sending service for the signup codes, de
   9. All CVs, uploading, Emails and templates, and Settings.
   10. AI keys, deleting emails, CVs and jobs, the sticky home header, and asking before deleting an email.
   11. This file, then the fixes to the known gaps, the Supabase packages and the Supabase connection.
-- GitHub (`Sumayyafazalhussain/Hire-Sorted`, branch `main`) has every commit up to "Supabase Skills Added", which added the Supabase guides for the AI assistant. The fixes and the Supabase connection after it are not pushed yet.
+  12. The database: a rule that keeps the Supabase tool's scratch files out of Git, the six database files, the two-companies test, and this update.
+- GitHub (`Sumayyafazalhussain/Hire-Sorted`, branch `main`) has every commit, this update included. Before the push, every change going up was checked for keys: neither value from `.env.local` and no secret key is in Git. The only key-like strings are the test's invented ones.
 - The approved design boards (colours, fonts and layouts) are on the design canvas: https://claude.ai/artifact/VntoTx2hAwzHfQBbFmETBi
