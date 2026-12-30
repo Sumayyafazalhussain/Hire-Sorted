@@ -71,9 +71,11 @@ export type UploadPlan = {
   newApplications: Application[];
   newLibrary: LibraryCv[];
   newProfiles: Record<string, Profile>;
-  /** People who were already in All CVs: one person, both CVs stored. */
-  merged: { email: string; name: string }[];
+  /** People who were already in All CVs: one person, every CV stored. `files` is how many came in this upload. */
+  merged: { email: string; name: string; files: number }[];
   added: string[];
+  /** New people with more than one file in this upload: one person, every CV stored. */
+  repeated: string[];
 };
 
 /** Everything HireSorted holds about one person, kept for Undo. */
@@ -82,7 +84,12 @@ export type DeletedPerson = {
   library: LibraryCv[];
   profile?: Profile;
   sent: SentEmail[];
+  /** Their Inbox emails as they were, marked imported, so Undo can mark them again. */
+  emails: StoredEmail[];
 };
+
+/** An email that became a candidate, or added a CV to one. */
+const madeCandidate = (e: StoredEmail) => e.outcome === "imported" || e.outcome === "merged";
 
 /** A deleted job, kept for Undo. People who were only in this job moved to All CVs. */
 export type DeletedJob = {
@@ -212,19 +219,19 @@ function reducer(state: State, action: Action): State {
       };
     case "applyUpload": {
       const { plan } = action;
-      const merged = new Set(plan.merged.map((m) => m.email));
+      const merged = new Map(plan.merged.map((m) => [m.email, m.files]));
       const joining = new Set(plan.newApplications.map((a) => a.email));
       return {
         ...state,
         applications: [
           ...plan.newApplications,
-          ...state.applications.map((a) => (merged.has(a.email) ? { ...a, cvCount: a.cvCount + 1 } : a)),
+          ...state.applications.map((a) => (merged.has(a.email) ? { ...a, cvCount: a.cvCount + (merged.get(a.email) ?? 0) } : a)),
         ],
         library: [
           ...plan.newLibrary,
           ...state.library
             .filter((cv) => !joining.has(cv.email))
-            .map((cv) => (merged.has(cv.email) ? { ...cv, cvCount: cv.cvCount + 1 } : cv)),
+            .map((cv) => (merged.has(cv.email) ? { ...cv, cvCount: cv.cvCount + (merged.get(cv.email) ?? 0) } : cv)),
         ],
         profiles: { ...state.profiles, ...plan.newProfiles },
       };
@@ -239,6 +246,10 @@ function reducer(state: State, action: Action): State {
         library: state.library.filter((cv) => cv.email !== action.email),
         profiles,
         sent: state.sent.filter((s) => !appIds.has(s.applicationId) && s.to.email !== action.email),
+        // Their emails can be imported again.
+        emails: state.emails.map((e) =>
+          e.from.email === action.email && madeCandidate(e) ? { ...e, imported: false, outcome: undefined } : e,
+        ),
       };
     }
     case "restorePerson":
@@ -250,6 +261,7 @@ function reducer(state: State, action: Action): State {
           ? { ...state.profiles, [action.email]: action.person.profile }
           : state.profiles,
         sent: [...action.person.sent, ...state.sent],
+        emails: state.emails.map((e) => action.person.emails.find((old) => old.id === e.id) ?? e),
       };
     case "saveTemplate": {
       const exists = state.templates.some((t) => t.id === action.template.id);
@@ -398,7 +410,7 @@ function inventName(key: string, state: State, taken: Set<string>) {
 
 export function planUpload(state: State, files: UploadFile[], jobId: string | null): UploadPlan {
   const job = jobId ? state.jobs.find((j) => j.id === jobId) : undefined;
-  const plan: UploadPlan = { jobId: job ? job.id : null, newApplications: [], newLibrary: [], newProfiles: {}, merged: [], added: [] };
+  const plan: UploadPlan = { jobId: job ? job.id : null, newApplications: [], newLibrary: [], newProfiles: {}, merged: [], added: [], repeated: [] };
   const seen = new Set<string>();
 
   files.forEach((file, i) => {
@@ -409,13 +421,26 @@ export function planUpload(state: State, files: UploadFile[], jobId: string | nu
       state.applications.find((a) => a.name.toLowerCase() === lower) ??
       state.library.find((cv) => cv.name.toLowerCase() === lower);
 
-    // Someone already in All CVs: keep one person and store both CVs.
-    if (known || seen.has(lower)) {
-      const email = known?.email ?? emailFromName(name);
-      if (!plan.merged.some((m) => m.email === email)) plan.merged.push({ email, name });
-      if (known && job && !state.applications.some((a) => a.email === email && a.jobId === job.id)) {
+    // A new person with a second file in this upload: one person, every CV stored.
+    if (!known && seen.has(lower)) {
+      const email = emailFromName(name);
+      const entry = plan.newApplications.find((a) => a.email === email) ?? plan.newLibrary.find((cv) => cv.email === email);
+      if (entry) entry.cvCount++;
+      if (!plan.repeated.includes(name)) plan.repeated.push(name);
+      return;
+    }
+
+    // Someone already in All CVs: keep one person and store every CV.
+    if (known) {
+      const email = known.email;
+      const already = plan.merged.find((m) => m.email === email);
+      if (already) already.files++;
+      else plan.merged.push({ email, name, files: 1 });
+      const joined = plan.newApplications.find((a) => a.email === email);
+      if (joined) joined.cvCount++;
+      if (job && !joined && !state.applications.some((a) => a.email === email && a.jobId === job.id)) {
         const base = state.applications.find((a) => a.email === email) ?? state.library.find((cv) => cv.email === email);
-        if (base && !plan.newApplications.some((a) => a.email === email)) {
+        if (base) {
           plan.newApplications.push({
             id: `up-${seedOf(email + job.id)}`,
             name: base.name,
@@ -633,6 +658,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           library: state.library.filter((cv) => cv.email === email),
           profile: state.profiles[email],
           sent: state.sent.filter((s) => appIds.has(s.applicationId) || s.to.email === email),
+          emails: state.emails.filter((e) => e.from.email === email && madeCandidate(e)),
         };
         dispatch({ type: "deletePerson", email });
         return person;
