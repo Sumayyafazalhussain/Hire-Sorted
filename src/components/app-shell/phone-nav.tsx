@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CloseIcon, LogOutIcon, LogoMark, MenuIcon } from "@/components/icons";
 import { currentUser } from "@/lib/fake-data";
+import { pageWidth } from "@/lib/page-width";
 import { useStore } from "@/lib/store";
 import { isActive, mainNav, settingsNav, type NavItem } from "@/lib/nav";
 
@@ -45,47 +46,49 @@ export function PhoneHeader() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-paper px-4 py-2 md:hidden">
-      <Link href="/dashboard" className="flex items-center gap-2 rounded-md py-2">
-        <LogoMark className="h-[17px] w-5 shrink-0" />
-        <span className="text-[15px] font-bold">{workspace.name}</span>
-      </Link>
-      <div ref={wrapperRef} className="relative">
-        <button
-          ref={buttonRef}
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          aria-controls={menuId}
-          aria-label={open ? "Close menu" : "Open menu"}
-          className="-mr-2 flex size-11 items-center justify-center rounded-lg text-ink hover:bg-desk"
-        >
-          {open ? <CloseIcon width={22} height={22} /> : <MenuIcon width={22} height={22} />}
-        </button>
-        <div
-          id={menuId}
-          hidden={!open}
-          className="toast-in absolute right-0 top-full mt-2 w-64 rounded-xl border border-line bg-paper p-2 shadow-lg"
-        >
-          <ul className="flex flex-col">
-            {menuItems.map((item) => (
-              <li key={item.href}>
-                <MenuLink item={item} onNavigate={() => setOpen(false)} />
-              </li>
-            ))}
-          </ul>
-          <div className="mt-2 border-t border-line-soft px-3 pb-1 pt-3 text-sm">
-            <p className="font-bold">{currentUser.name}</p>
-            <p className="break-all text-muted">{currentUser.email}</p>
-          </div>
-          <Link
-            href="/login"
-            onClick={() => setOpen(false)}
-            className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-[15px] hover:bg-desk"
+    <header className="sticky top-0 z-20 border-b border-line bg-paper md:hidden">
+      <div className={`${pageWidth} flex items-center justify-between py-2`}>
+        <Link href="/dashboard" className="flex min-w-0 items-center gap-2 rounded-md py-2">
+          <LogoMark className="h-[17px] w-5 shrink-0" />
+          <span className="text-[15px] font-bold">{workspace.name}</span>
+        </Link>
+        <div ref={wrapperRef} className="relative">
+          <button
+            ref={buttonRef}
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-controls={menuId}
+            aria-label={open ? "Close menu" : "Open menu"}
+            className="-mr-2 flex size-11 items-center justify-center rounded-lg text-ink hover:bg-desk"
           >
-            <LogOutIcon className="shrink-0" />
-            Log out
-          </Link>
+            {open ? <CloseIcon width={22} height={22} /> : <MenuIcon width={22} height={22} />}
+          </button>
+          <div
+            id={menuId}
+            hidden={!open}
+            className="toast-in absolute right-0 top-full mt-2 w-64 rounded-xl border border-line bg-paper p-2 shadow-lg"
+          >
+            <ul className="flex flex-col">
+              {menuItems.map((item) => (
+                <li key={item.href}>
+                  <MenuLink item={item} onNavigate={() => setOpen(false)} />
+                </li>
+              ))}
+            </ul>
+            <div className="mt-2 border-t border-line-soft px-3 pb-1 pt-3 text-sm">
+              <p className="font-bold">{currentUser.name}</p>
+              <p className="break-all text-muted">{currentUser.email}</p>
+            </div>
+            <Link
+              href="/login"
+              onClick={() => setOpen(false)}
+              className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-[15px] hover:bg-desk"
+            >
+              <LogOutIcon className="shrink-0" />
+              Log out
+            </Link>
+          </div>
         </div>
       </div>
     </header>
