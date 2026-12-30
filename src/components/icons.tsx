@@ -280,3 +280,30 @@ export const LogOutIcon = (p: IconProps) => (
     <path d="M9 4H5v14h4M13 7l4 4-4 4M17 11H8" />
   </Icon>
 );
+
+export const TrashIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 6h14M9 6V4h4v2M6 6l1 13h8l1-13" />
+    <path d="M9.5 10v5.5M12.5 10v5.5" />
+  </Icon>
+);
+
+export const SendIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M19 3L9.5 12.5M19 3l-6 16-3.5-6.5L3 9z" />
+  </Icon>
+);
+
+export const UserIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="11" cy="7.5" r="3.5" />
+    <path d="M4 19c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" />
+  </Icon>
+);
+
+export const BuildingIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 19V4h9v15M13 9h5v10M2.5 19h17" />
+    <path d="M7 7.5h3M7 11h3M7 14.5h3" />
+  </Icon>
+);
