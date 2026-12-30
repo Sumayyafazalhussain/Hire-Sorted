@@ -169,15 +169,11 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
   // Deleting only removes emails. Candidates imported from them stay.
   const canTrash = settings.mailboxDelete && workspace.inbox.mode === "connected";
 
+  // Always ask first. "HireSorted only" is picked first when Trash is on too.
   function requestDelete(ids: string[]) {
     if (ids.length === 0 || progress) return;
-    if (canTrash) {
-      // "HireSorted only" is always picked first.
-      setDeleteFrom("app");
-      setDeleteIds(ids);
-      return;
-    }
-    deleteEmails(ids, false);
+    setDeleteFrom("app");
+    setDeleteIds(ids);
   }
 
   function deleteEmails(ids: string[], fromMailbox: boolean) {
@@ -489,13 +485,14 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
       <DeleteEmailsDialog
         emails={deleteIds ? emails.filter((e) => deleteIds.includes(e.id)) : null}
         mailbox={workspace.inbox.email}
+        canTrash={canTrash}
         from={deleteFrom}
         onFromChange={setDeleteFrom}
         onClose={() => setDeleteIds(null)}
         onDelete={() => {
           const ids = deleteIds ?? [];
           setDeleteIds(null);
-          deleteEmails(ids, deleteFrom === "mailbox");
+          deleteEmails(ids, canTrash && deleteFrom === "mailbox");
         }}
       />
     </div>
@@ -589,6 +586,7 @@ function EmailRow({
 function DeleteEmailsDialog({
   emails,
   mailbox,
+  canTrash,
   from,
   onFromChange,
   onClose,
@@ -596,6 +594,8 @@ function DeleteEmailsDialog({
 }: {
   emails: StoredEmail[] | null;
   mailbox: string;
+  /** Off: the email can only leave HireSorted, so there is nothing to choose. */
+  canTrash: boolean;
   from: "app" | "mailbox";
   onFromChange: (from: "app" | "mailbox") => void;
   onClose: () => void;
@@ -610,13 +610,13 @@ function DeleteEmailsDialog({
     {
       value: "app" as const,
       title: "HireSorted only",
-      text: <>{one ? "It stays" : "They stay"} in <span className="break-all">{mailbox}</span>.</>,
+      text: <>{one ? "It stays" : "They stay"} in <span className="wrap-break-word">{mailbox}</span>.</>,
     },
     {
       value: "mailbox" as const,
       title: (
         <>
-          HireSorted and <span className="break-all">{mailbox}</span>
+          HireSorted and <span className="wrap-break-word">{mailbox}</span>
         </>
       ),
       text: `${one ? "It goes" : "They go"} to the inbox’s Trash. You can get ${one ? "it" : "them"} back from there for 30 days.`,
@@ -635,36 +635,43 @@ function DeleteEmailsDialog({
             Cancel
           </Button>
           <Button variant="danger" onClick={onDelete}>
-            {from === "app" ? "Remove from HireSorted" : "Move to Trash"}
+            {canTrash && from === "mailbox" ? "Move to Trash" : "Remove from HireSorted"}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
-        <fieldset>
-          <legend className="mb-2 font-bold">Delete from</legend>
-          <div className="flex flex-col gap-2">
-            {choices.map((c) => (
-              <label
-                key={c.value}
-                className="flex cursor-pointer items-start gap-3 rounded-xl border border-line-strong px-3.5 py-3 transition-colors hover:border-pencil has-checked:border-pen has-checked:bg-pen-tint/50"
-              >
-                <input
-                  type="radio"
-                  name={name}
-                  value={c.value}
-                  checked={from === c.value}
-                  onChange={() => onFromChange(c.value)}
-                  className="mt-0.5 size-[18px] shrink-0 cursor-pointer"
-                />
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="font-bold leading-snug">{c.title}</span>
-                  <span className="text-[15px] text-muted">{c.text}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        {canTrash ? (
+          <fieldset>
+            <legend className="mb-2 font-bold">Delete from</legend>
+            <div className="flex flex-col gap-2">
+              {choices.map((c) => (
+                <label
+                  key={c.value}
+                  className="flex cursor-pointer items-start gap-3 rounded-xl border border-line-strong px-3.5 py-3 transition-colors hover:border-pencil has-checked:border-pen has-checked:bg-pen-tint/50"
+                >
+                  <input
+                    type="radio"
+                    name={name}
+                    value={c.value}
+                    checked={from === c.value}
+                    onChange={() => onFromChange(c.value)}
+                    className="mt-0.5 size-[18px] shrink-0 cursor-pointer"
+                  />
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="font-bold leading-snug">{c.title}</span>
+                    <span className="text-[15px] text-muted">{c.text}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : (
+          <p>
+            {one ? "It’s" : "They’re"} removed from HireSorted only. {one ? "It stays" : "They stay"} in{" "}
+            <span className="wrap-break-word">{mailbox}</span>.
+          </p>
+        )}
         {imported ? (
           <p className="text-[15px] text-ink-soft">
             {imported === count
