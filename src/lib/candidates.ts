@@ -100,12 +100,14 @@ export function yearsText(years: number) {
   return `${years} ${years === 1 ? "year" : "years"}`;
 }
 
+/** The years a job asks for, such as "1 year", "3 years" or "2 to 4 years". */
+export function yearsRange(min: number, max: number) {
+  if (min === max) return `${min} ${min === 1 ? "year" : "years"}`;
+  return `${min} to ${max} years`;
+}
+
 export function experienceText(years: number, job: Job) {
-  const asks =
-    job.experience.min === job.experience.max
-      ? `${job.experience.min}`
-      : `${job.experience.min} to ${job.experience.max}`;
-  return `${yearsText(years)}. The job asks for ${asks} years.`;
+  return `${yearsText(years)}. The job asks for ${yearsRange(job.experience.min, job.experience.max)}.`;
 }
 
 /** Splits "[[highlighted]] rest" into its parts. */
