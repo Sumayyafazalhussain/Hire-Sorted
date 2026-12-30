@@ -2,9 +2,10 @@
 
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, type ComponentType, type SVGProps } from "react";
-import { BuildingIcon, MailIcon, ShieldIcon, UserIcon } from "@/components/icons";
+import { BuildingIcon, MailIcon, PencilIcon, ShieldIcon, UserIcon } from "@/components/icons";
 import { phoneBleed } from "@/lib/page-width";
 import { useStore } from "@/lib/store";
+import { AiSettings } from "./ai-settings";
 import { CompanySettings } from "./company-settings";
 import { InboxSettings } from "./inbox-settings";
 import { PrivacySettings } from "./privacy-settings";
@@ -14,6 +15,7 @@ const sections = [
   { key: "profile", label: "Your profile", icon: UserIcon, intro: "How you log in, and the name candidates see." },
   { key: "workspace", label: "Company", icon: BuildingIcon, intro: "Your company details, and who can sign in." },
   { key: "email", label: "Email inbox", icon: MailIcon, intro: "Where CVs arrive, and where emails to candidates go from." },
+  { key: "ai", label: "AI provider", icon: PencilIcon, intro: "The AI that reads and scores CVs, using your company’s own key." },
   { key: "privacy", label: "Privacy and data", icon: ShieldIcon, intro: "How long CVs are kept, and deleting the workspace." },
 ] as const satisfies readonly { key: string; label: string; icon: ComponentType<SVGProps<SVGSVGElement>>; intro: string }[];
 
@@ -105,6 +107,9 @@ export function SettingsView({ section = "profile" }: { section?: Section }) {
           </div>
           <div hidden={section !== "email"}>
             <InboxSettings />
+          </div>
+          <div hidden={section !== "ai"}>
+            <AiSettings />
           </div>
           <div hidden={section !== "privacy"}>
             <PrivacySettings />
