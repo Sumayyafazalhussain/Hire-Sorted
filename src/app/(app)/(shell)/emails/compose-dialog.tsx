@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { AiKeyNotice, useAiReady } from "@/components/ai-key-notice";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, PencilIcon, SendIcon } from "@/components/icons";
 import { StatusBadge } from "@/components/ui/brand";
 import { Button } from "@/components/ui/button";
@@ -121,6 +122,7 @@ function Compose({
   const [body, setBody] = useState(startTemplate?.body ?? "");
   const [aiUsed, setAiUsed] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const aiReady = useAiReady();
   const [aiRequest, setAiRequest] = useState("");
   const [aiError, setAiError] = useState<string>();
   const [aiWriting, setAiWriting] = useState(false);
@@ -380,13 +382,14 @@ function Compose({
                 </option>
               ))}
             </SelectField>
-            {!aiOpen ? (
+            {!aiOpen && aiReady ? (
               <Button variant="secondary" onClick={() => setAiOpen(true)}>
                 <PencilIcon width={16} height={16} />
                 Draft with AI
               </Button>
             ) : null}
           </div>
+          {aiReady ? null : <AiKeyNotice small>To draft emails with AI, add a key first.</AiKeyNotice>}
 
           {aiOpen ? (
             <section aria-label="Draft with AI" className="toast-in flex flex-col gap-3 rounded-xl border border-line bg-mist p-4">
