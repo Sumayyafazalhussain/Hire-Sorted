@@ -84,13 +84,25 @@ export type DeletedPerson = {
   sent: SentEmail[];
 };
 
+/** A deleted job, kept for Undo. People who were only in this job moved to All CVs. */
+export type DeletedJob = {
+  job: Job;
+  index: number;
+  applications: Application[];
+  movedToLibrary: LibraryCv[];
+};
+
 export type NewEmail = Omit<SentEmail, "id" | "status" | "daysAgo" | "time">;
 
 type Action =
   | { type: "setStatus"; changes: Record<string, CandidateStatus> }
   | { type: "saveJob"; job: Job }
   | { type: "setJobStatus"; jobId: string; status: JobStatus }
+  | { type: "deleteJob"; jobId: string; movedToLibrary: LibraryCv[] }
+  | { type: "restoreJob"; deleted: DeletedJob }
   | { type: "applyImport"; plan: ImportPlan }
+  | { type: "removeEmails"; ids: string[] }
+  | { type: "restoreEmails"; emails: StoredEmail[] }
   | { type: "setWorkspace"; workspace: Workspace }
   | { type: "setUser"; user: User }
   | { type: "setSettings"; settings: Settings }
@@ -142,6 +154,34 @@ function reducer(state: State, action: Action): State {
         ...state,
         jobs: state.jobs.map((j) => (j.id === action.jobId ? { ...j, status: action.status } : j)),
       };
+    case "deleteJob":
+      return {
+        ...state,
+        jobs: state.jobs.filter((j) => j.id !== action.jobId),
+        applications: state.applications.filter((a) => a.jobId !== action.jobId),
+        library: [...action.movedToLibrary, ...state.library],
+      };
+    case "restoreJob": {
+      const { deleted } = action;
+      const jobs = state.jobs.filter((j) => j.id !== deleted.job.id);
+      jobs.splice(Math.min(deleted.index, jobs.length), 0, deleted.job);
+      const moved = new Set(deleted.movedToLibrary.map((cv) => cv.email));
+      return {
+        ...state,
+        jobs,
+        applications: [...deleted.applications, ...state.applications],
+        library: state.library.filter((cv) => !moved.has(cv.email)),
+      };
+    }
+    case "removeEmails": {
+      // Only the emails go. Candidates imported from them stay.
+      const ids = new Set(action.ids);
+      return { ...state, emails: state.emails.filter((e) => !ids.has(e.id)) };
+    }
+    case "restoreEmails": {
+      const present = new Set(state.emails.map((e) => e.id));
+      return { ...state, emails: [...action.emails.filter((e) => !present.has(e.id)), ...state.emails] };
+    }
     case "applyImport": {
       const { plan } = action;
       const mergedIds = new Set(plan.merged);
@@ -427,8 +467,14 @@ type Store = State & {
   setStatus: (changes: Record<string, CandidateStatus>) => void;
   saveJob: (job: Job) => void;
   setJobStatus: (jobId: string, status: JobStatus) => void;
+  /** Deletes a job and its scores. Returns what was deleted, for Undo. */
+  deleteJob: (jobId: string) => DeletedJob | undefined;
+  restoreJob: (deleted: DeletedJob) => void;
   planImport: (emailIds: string[], jobId: string) => ImportPlan;
   applyImport: (plan: ImportPlan) => void;
+  /** Removes emails from HireSorted. Returns them, for Undo. */
+  removeEmails: (ids: string[]) => StoredEmail[];
+  restoreEmails: (emails: StoredEmail[]) => void;
   setWorkspace: (workspace: Workspace) => void;
   setUser: (user: User) => void;
   setSettings: (settings: Settings) => void;
@@ -478,7 +524,8 @@ function buildSent(): SentEmail[] {
 function emptyState(): State {
   return {
     user: { name: currentUser.name, email: currentUser.email },
-    settings: defaultSettings,
+    // A new workspace has no AI key yet.
+    settings: { ...defaultSettings, ai: null },
     workspace: { name: "", industry: "", size: "", country: "Pakistan", inbox: { mode: "manual", email: "" } },
     jobs: [],
     applications: [],
@@ -518,8 +565,41 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setStatus: (changes) => dispatch({ type: "setStatus", changes }),
       saveJob: (job) => dispatch({ type: "saveJob", job }),
       setJobStatus: (jobId, status) => dispatch({ type: "setJobStatus", jobId, status }),
+      deleteJob: (jobId) => {
+        const index = state.jobs.findIndex((j) => j.id === jobId);
+        if (index < 0) return undefined;
+        const applications = state.applications.filter((a) => a.jobId === jobId);
+        // Everyone keeps their CV in All CVs: people in no other job move to the list of CVs.
+        const elsewhere = new Set(state.applications.filter((a) => a.jobId !== jobId).map((a) => a.email));
+        const inLibrary = new Set(state.library.map((cv) => cv.email));
+        const movedToLibrary: LibraryCv[] = [];
+        for (const a of applications) {
+          if (elsewhere.has(a.email) || inLibrary.has(a.email) || movedToLibrary.some((cv) => cv.email === a.email)) continue;
+          movedToLibrary.push({
+            id: `lib-${a.id}`,
+            name: a.name,
+            email: a.email,
+            currentRole: a.currentRole,
+            city: a.city,
+            years: a.years,
+            importedDaysAgo: a.importedDaysAgo,
+            scanned: a.scanned,
+            cvCount: a.cvCount,
+          });
+        }
+        dispatch({ type: "deleteJob", jobId, movedToLibrary });
+        return { job: state.jobs[index], index, applications, movedToLibrary };
+      },
+      restoreJob: (deleted) => dispatch({ type: "restoreJob", deleted }),
       planImport: (emailIds, jobId) => planImport(state, emailIds, jobId),
       applyImport: (plan) => dispatch({ type: "applyImport", plan }),
+      removeEmails: (ids) => {
+        const wanted = new Set(ids);
+        const removed = state.emails.filter((e) => wanted.has(e.id));
+        dispatch({ type: "removeEmails", ids });
+        return removed;
+      },
+      restoreEmails: (emails) => dispatch({ type: "restoreEmails", emails }),
       setWorkspace: (workspace) => dispatch({ type: "setWorkspace", workspace }),
       setUser: (user) => dispatch({ type: "setUser", user }),
       setSettings: (settings) => dispatch({ type: "setSettings", settings }),
