@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type FormEvent, type Ref } from "react";
+import { AiKeyNotice, useAiReady } from "@/components/ai-key-notice";
 import { CloseIcon, PencilIcon, PlusIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -135,6 +136,7 @@ function JobForm({
   const [saving, setSaving] = useState(false);
 
   // The AI draft panel.
+  const aiReady = useAiReady();
   const [aiOpen, setAiOpen] = useState(false);
   const [skills, setSkills] = useState("");
   const [aiError, setAiError] = useState<string>();
@@ -222,7 +224,7 @@ function JobForm({
           : max < min
             ? "The most years can’t be less than the fewest."
             : undefined,
-      description: form.description.trim() ? undefined : "Write a short description, or use Draft with AI.",
+      description: form.description.trim() ? undefined : aiReady ? "Write a short description, or use Draft with AI." : "Write a short description.",
       must: form.must.length ? undefined : "Add at least one must-have, so candidates can be ranked.",
     };
     setErrors(next);
@@ -271,8 +273,11 @@ function JobForm({
           error={errors.title}
         />
 
-        {/* The AI can only help once there is a title. */}
-        {hasTitle && !aiOpen ? (
+        {/* The AI can only help once there is a title, and with a key. */}
+        {hasTitle && !aiReady ? (
+          <AiKeyNotice small>To draft the job with AI, add a key first.</AiKeyNotice>
+        ) : null}
+        {hasTitle && aiReady && !aiOpen ? (
           <Button variant="secondary" size="sm" className="self-start" onClick={() => {
             setAiOpen(true);
             requestAnimationFrame(() => (form.min ? skillsRef : aiMinRef).current?.focus());
@@ -282,7 +287,7 @@ function JobForm({
           </Button>
         ) : null}
 
-        {hasTitle && aiOpen ? (
+        {hasTitle && aiReady && aiOpen ? (
           <section
             aria-label="Draft with AI"
             className="toast-in flex flex-col gap-4 rounded-xl border border-line bg-mist p-4"
