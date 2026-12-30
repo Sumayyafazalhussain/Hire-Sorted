@@ -253,7 +253,7 @@ export function EmailsView({ linkPreset = null }: { linkPreset?: ComposePreset |
               <SentRow
                 key={s.id}
                 email={s}
-                jobCode={jobById.get(s.jobId)?.code}
+                jobCode={jobById.get(s.jobId)?.code ?? "Job deleted"}
                 written={sourceLabel(s.source, s.templateId ? templateById.get(s.templateId) : undefined)}
                 canSend={connected}
                 onOpen={() => setOpenId(s.id)}
