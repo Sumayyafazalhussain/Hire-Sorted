@@ -150,7 +150,7 @@ export function WorkspaceSetup() {
   }
 
   return (
-    <div className="flex w-full max-w-[600px] flex-col gap-6 border-line bg-paper px-5 py-7 sm:rounded-2xl sm:border sm:p-10">
+    <div className="flex w-full max-w-[600px] flex-col gap-6 rounded-2xl border border-line bg-paper px-5 py-7 sm:p-10">
       <Steps step={step} />
 
       {step === 1 ? (
