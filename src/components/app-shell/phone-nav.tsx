@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CloseIcon, LogOutIcon, LogoMark, MenuIcon } from "@/components/icons";
-import { currentUser } from "@/lib/fake-data";
 import { pageWidth } from "@/lib/page-width";
 import { useStore } from "@/lib/store";
 import { isActive, mainNav, settingsNav, type NavItem } from "@/lib/nav";
@@ -15,7 +14,8 @@ const menuItems = [...mainNav.filter((item) => !item.tab), settingsNav];
 /** The bar at the top on a phone: workspace name and a menu for the rest. */
 export function PhoneHeader() {
   const [open, setOpen] = useState(false);
-  const { workspace } = useStore();
+  const { workspace, user } = useStore();
+  const pathname = usePathname();
   const menuId = useId();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -72,13 +72,13 @@ export function PhoneHeader() {
             <ul className="flex flex-col">
               {menuItems.map((item) => (
                 <li key={item.href}>
-                  <MenuLink item={item} onNavigate={() => setOpen(false)} />
+                  <MenuLink item={item} active={isActive(pathname, item.href)} onNavigate={() => setOpen(false)} />
                 </li>
               ))}
             </ul>
             <div className="mt-2 border-t border-line-soft px-3 pb-1 pt-3 text-sm">
-              <p className="font-bold">{currentUser.name}</p>
-              <p className="break-all text-muted">{currentUser.email}</p>
+              <p className="font-bold">{user.name}</p>
+              <p className="break-all text-muted">{user.email}</p>
             </div>
             <Link
               href="/login"
@@ -95,7 +95,7 @@ export function PhoneHeader() {
   );
 }
 
-function MenuLink({ item, onNavigate }: { item: NavItem; onNavigate: () => void }) {
+function MenuLink({ item, active, onNavigate }: { item: NavItem; active: boolean; onNavigate: () => void }) {
   const Icon = item.icon;
   const base = "flex min-h-11 items-center gap-3 rounded-lg px-3 text-[15px]";
   if (!item.ready) {
@@ -108,7 +108,12 @@ function MenuLink({ item, onNavigate }: { item: NavItem; onNavigate: () => void 
     );
   }
   return (
-    <Link href={item.href} onClick={onNavigate} className={`${base} hover:bg-desk`}>
+    <Link
+      href={item.href}
+      onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
+      className={`${base} transition-colors ${active ? "bg-pen-tint font-bold text-pen" : "hover:bg-desk"}`}
+    >
       <Icon className="shrink-0" />
       {item.label}
     </Link>
