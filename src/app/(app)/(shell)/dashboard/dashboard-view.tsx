@@ -214,8 +214,16 @@ export function DashboardView() {
             Recently imported CVs
           </h2>
           {apps.length > 0 ? (
-            <span className="text-sm text-muted">
-              Showing {recent.length} of {apps.length}
+            <span className="flex flex-wrap items-baseline justify-end gap-x-3 text-sm text-muted">
+              <span className="hidden sm:inline">
+                Showing {recent.length} of {apps.length}
+              </span>
+              <Link
+                href="/cvs"
+                className="font-bold text-pen underline decoration-pen/40 underline-offset-2 hover:decoration-pen"
+              >
+                See all CVs
+              </Link>
             </span>
           ) : null}
         </div>
