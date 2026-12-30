@@ -4,9 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOutIcon } from "@/components/icons";
 import { Logo } from "@/components/ui/brand";
-import { currentUser } from "@/lib/fake-data";
 import { useStore } from "@/lib/store";
 import { isActive, mainNav, settingsNav, type NavItem } from "@/lib/nav";
+import { initialsOf } from "@/lib/people";
 
 function SidebarLink({ item, pathname }: { item: NavItem; pathname: string }) {
   const Icon = item.icon;
@@ -38,7 +38,7 @@ function SidebarLink({ item, pathname }: { item: NavItem; pathname: string }) {
 /** The menu down the left side on a laptop or tablet. */
 export function Sidebar() {
   const pathname = usePathname();
-  const { workspace } = useStore();
+  const { workspace, user } = useStore();
   return (
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-6 overflow-y-auto border-r border-line bg-paper px-3 py-6 md:flex lg:w-64">
       <Link href="/dashboard" className="self-start rounded-md px-3" aria-label="HireSorted dashboard">
@@ -64,11 +64,11 @@ export function Sidebar() {
             className="flex size-9 shrink-0 items-center justify-center rounded-full bg-desk text-sm font-bold"
             aria-hidden="true"
           >
-            {currentUser.initials}
+            {initialsOf(user.name)}
           </span>
           <span className="flex min-w-0 flex-col text-sm">
-            <span className="truncate font-bold">{currentUser.name}</span>
-            <span className="truncate text-muted">{currentUser.email}</span>
+            <span className="truncate font-bold">{user.name}</span>
+            <span className="truncate text-muted">{user.email}</span>
           </span>
         </div>
         <Link
