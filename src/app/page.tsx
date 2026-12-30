@@ -4,6 +4,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { InboxIcon, LockIcon, ScaleIcon } from "@/components/icons";
 import { Logo, Score } from "@/components/ui/brand";
 import { ButtonLink, linkClass } from "@/components/ui/button";
+import { pageWidth } from "@/lib/page-width";
 
 export const metadata: Metadata = {
   title: { absolute: "HireSorted: read the best CVs first" },
@@ -22,7 +23,7 @@ export default function HomePage() {
         Skip to content
       </a>
 
-      <header className="mx-auto flex max-w-[1200px] items-center justify-between gap-4 px-5 py-5 sm:px-8">
+      <header className={`${pageWidth} flex items-center justify-between gap-4 py-5`}>
         <Link href="/" className="rounded-md" aria-label="HireSorted home">
           <Logo />
         </Link>
@@ -52,7 +53,7 @@ export default function HomePage() {
 
       <main id="main">
         {/* Hero: the promise, and a CV being marked up as proof. */}
-        <section className="mx-auto grid max-w-[1200px] items-center gap-12 px-5 pb-20 pt-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-16 lg:pb-28 lg:pt-14">
+        <section className={`${pageWidth} grid items-center gap-12 pb-20 pt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-16 lg:pb-28 lg:pt-14`}>
           <div className="max-w-[560px]">
             <h1 className="text-[clamp(2.6rem,4.2vw+1rem,4.5rem)] font-bold leading-[1.02] tracking-[-0.025em]">
               Read the best CVs first.
@@ -80,7 +81,7 @@ export default function HomePage() {
 
         {/* How it works: four real steps, in order. */}
         <section id="how" aria-labelledby="how-title" className="scroll-mt-6 border-y border-line bg-paper">
-          <div className="mx-auto max-w-[1200px] px-5 py-20 sm:px-8 lg:py-24">
+          <div className={`${pageWidth} py-20 lg:py-24`}>
             <div className="max-w-[640px]">
               <h2 id="how-title" className="text-[32px] font-bold leading-tight tracking-[-0.01em] md:text-[38px]">
                 From inbox to shortlist
@@ -112,7 +113,7 @@ export default function HomePage() {
 
         {/* The score: how it is worked out, shown on a real-looking example. */}
         <section id="score" aria-labelledby="score-title" className="scroll-mt-6">
-          <div className="mx-auto grid max-w-[1200px] gap-12 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:gap-16 lg:py-24">
+          <div className={`${pageWidth} grid gap-12 py-20 lg:grid-cols-2 lg:gap-16 lg:py-24`}>
             <div className="max-w-[560px]">
               <h2 id="score-title" className="text-[32px] font-bold leading-tight tracking-[-0.01em] md:text-[38px]">
                 A score you can check
@@ -171,7 +172,7 @@ export default function HomePage() {
 
         {/* Fairness and privacy, side by side on a laptop. */}
         <section className="border-y border-line bg-paper">
-          <div className="mx-auto grid max-w-[1200px] gap-16 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:py-24">
+          <div className={`${pageWidth} grid gap-16 py-20 lg:grid-cols-2 lg:py-24`}>
             <div id="fair" className="scroll-mt-6">
               <ScaleIcon width={28} height={28} className="text-pen" />
               <h2 className="mt-4 text-[30px] font-bold leading-tight md:text-[34px]">You make every decision</h2>
@@ -200,7 +201,7 @@ export default function HomePage() {
         </section>
 
         <section aria-labelledby="start-title">
-          <div className="mx-auto flex max-w-[1200px] flex-col items-start gap-6 px-5 py-20 sm:px-8 md:flex-row md:items-end md:justify-between lg:py-24">
+          <div className={`${pageWidth} flex flex-col items-start gap-6 py-20 md:flex-row md:items-end md:justify-between lg:py-24`}>
             <div className="max-w-[560px]">
               <h2 id="start-title" className="text-[32px] font-bold leading-tight tracking-[-0.01em] md:text-[38px]">
                 Start with one job
@@ -226,7 +227,7 @@ export default function HomePage() {
       </main>
 
       <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-[1200px] flex-col gap-4 px-5 py-8 text-[15px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-8">
+        <div className={`${pageWidth} flex flex-col gap-4 py-8 text-[15px] text-muted sm:flex-row sm:items-center sm:justify-between`}>
           <Logo />
           <p>© 2026 HireSorted. Every person shown on this page is invented.</p>
         </div>
@@ -243,7 +244,7 @@ function HeroSheet() {
     { text: "Designed MongoDB collections", rest: " for 200,000 orders.", note: "MongoDB", delay: 1800 },
   ];
   return (
-    <figure className="relative w-full max-w-[600px] justify-self-center lg:justify-self-end">
+    <figure className="relative w-full max-w-[600px] justify-self-start lg:justify-self-end">
       <div className="rounded-2xl border border-line bg-paper shadow-[0_1px_2px_rgb(28_36_51/0.06),0_12px_32px_-12px_rgb(28_36_51/0.18)] lg:rotate-[0.6deg]">
         {/* The app's strip along the top of the CV. */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-5 py-3 sm:px-6">
@@ -306,7 +307,7 @@ function HeroSheet() {
           <span className="ml-auto text-sm text-muted">Your call</span>
         </div>
       </div>
-      <figcaption className="mt-4 text-center text-sm text-muted lg:text-right">
+      <figcaption className="mt-4 text-sm text-muted lg:text-right">
         How a CV looks in HireSorted. Hira Baig is an invented candidate.
       </figcaption>
     </figure>
