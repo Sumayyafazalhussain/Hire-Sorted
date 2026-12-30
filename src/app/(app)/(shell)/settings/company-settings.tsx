@@ -1,12 +1,13 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, useTransition, type FormEvent } from "react";
 import { Badge } from "@/components/ui/bits";
-import { SelectField, TextField } from "@/components/ui/fields";
+import { FieldError, SelectField, TextField } from "@/components/ui/fields";
 import { useToast } from "@/components/ui/toast";
 import { initialsOf } from "@/lib/people";
 import { useStore } from "@/lib/store";
 import { countries, industries, sizes } from "@/lib/workspace-options";
+import { saveCompany } from "./actions";
 import { SaveBar, SettingsPanel } from "./settings-panel";
 
 type Company = { name: string; industry: string; size: string; country: string };
@@ -22,29 +23,41 @@ export function CompanySettings() {
   };
   const [form, setForm] = useState<Company>(saved);
   const [nameError, setNameError] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string>();
+  const [busy, startTransition] = useTransition();
   const nameRef = useRef<HTMLInputElement>(null);
   const dirty = (Object.keys(saved) as (keyof Company)[]).some((k) => form[k].trim() !== saved[k]);
 
   function update(key: keyof Company, value: string) {
     setForm((f) => ({ ...f, [key]: value }));
     if (key === "name") setNameError(undefined);
+    setFormError(undefined);
   }
 
   function save(event: FormEvent) {
     event.preventDefault();
+    if (busy) return;
     if (!form.name.trim()) {
       setNameError("Enter your company name. Candidates see it in emails.");
       nameRef.current?.focus();
       return;
     }
-    setBusy(true);
-    setTimeout(() => {
-      setBusy(false);
-      setWorkspace({ ...workspace, ...form, name: form.name.trim() });
-      setForm((f) => ({ ...f, name: f.name.trim() }));
+    setFormError(undefined);
+    startTransition(async () => {
+      const result = await saveCompany(form);
+      if (result.fieldErrors?.name) {
+        setNameError(result.fieldErrors.name);
+        nameRef.current?.focus();
+        return;
+      }
+      if (result.error || result.fieldErrors || !result.saved) {
+        setFormError(result.error ?? "Check the details and try again.");
+        return;
+      }
+      setWorkspace({ ...workspace, ...result.saved });
+      setForm(result.saved);
       toast({ message: "Company details saved." });
-    }, 500);
+    });
   }
 
   return (
@@ -76,12 +89,16 @@ export function CompanySettings() {
               ))}
             </SelectField>
           </div>
+          <div role="alert" className="empty:hidden">
+            {formError ? <FieldError>{formError}</FieldError> : null}
+          </div>
           <SaveBar
             dirty={dirty}
             busy={busy}
             onDiscard={() => {
               setForm(saved);
               setNameError(undefined);
+              setFormError(undefined);
             }}
           />
         </form>
