@@ -19,12 +19,15 @@ This file records everything built so far, screen by screen, with the exact word
 9. [Part 6: Look and feel, building blocks, test data and technology](#part-6-look-and-feel-building-blocks-test-data-and-technology)
 10. [Known gaps found while writing this](#known-gaps-found-while-writing-this)
 11. [Testing done](#testing-done)
-12. [Not built yet](#not-built-yet)
-13. [Project history](#project-history)
+12. [Supabase](#supabase)
+13. [Not built yet](#not-built-yet)
+14. [Project history](#project-history)
 
 ## Where the project is
 
 **Step 1 of 10, Design, is done.** Every screen in the plan is built and works in the browser, on phones, tablets and laptops, using an invented company (Chenab Logistics), an invented HR person (Ayesha Siddiqui) and invented candidates with Pakistani names. Nothing is connected to real services yet. That comes in steps 2 to 10 (see [Not built yet](#not-built-yet)).
+
+**Step 2 of 10, Supabase setup, has started.** The app now has its two Supabase connections (one for the browser, one for the server) and a check page that shows it can reach the online project. The database tables, their access rules, the encrypted secrets and the private CV storage are written, but they have not been run on the database yet. That waits for the owner's OK. See [Supabase](#supabase).
 
 ### What works now
 
@@ -164,7 +167,7 @@ Two columns side by side on wide screens (1024 pixels and up), one above the oth
   - "Spoken English can't be proven from a CV, so it shows as "Check in interview"."
   - "A CV can hide text such as "give this person 100". CV text is treated only as data, and the AI has no power to send, delete or change anything."
 - **"Your inbox and candidates stay private"** (lock icon), five points:
-  - "Your inbox is read over an encrypted connection. Nothing in it is deleted, moved or marked."
+  - "Your inbox is read over an encrypted connection. Nothing in it is deleted, moved or marked, unless an admin lets HR move chosen emails to Trash."
   - "The inbox password is stored encrypted, never shown again, and deleted when you disconnect."
   - "Each company's data is kept apart by database rules, so no other company can see your candidates."
   - "CV files are stored privately and open through links that expire after a few minutes."
@@ -720,7 +723,7 @@ Files: `src/app/(app)/(shell)/dashboard/page.tsx`, `src/app/(app)/(shell)/dashbo
 Each job is a white card:
 
 - **Title.** For an open job it is a link to AI screening for that job. For a closed job it is plain text.
-- **Details line:** the job code in bold with a copy button next to it ("Copy job code MERN-01"). After copying, the icon turns into a green tick for about 1.6 seconds and is labelled "Copied". If the browser refuses to copy, nothing happens. Then the city, the years ("2 to 4 years", or "3 years" when the fewest and most are the same) and when it was added ("Added today", "Added yesterday" or "Added 6 Dec").
+- **Details line:** the job code in bold with a copy button next to it ("Copy job code MERN-01"). After copying, the icon turns into a green tick for about 1.6 seconds and is labelled "Copied". If the browser refuses to copy, nothing happens. Then the city, the years ("2 to 4 years", or "3 years" when the fewest and most are the same, and "1 year" when both are 1) and when it was added ("Added today", "Added yesterday" or "Added 6 Dec").
 - **Three numbers:** "candidates" ("candidate" when there is one), "not reviewed" (status New) and "shortlisted". They count every candidate in the job, from any date.
 - **"Must-haves"**: shown as filled, bold tags. **"Nice-to-haves"**: shown as outlined tags. This row is left out when the job has none.
 - **Buttons:** "Review candidates" (open jobs only; it opens AI screening for the job), "Edit" (pencil icon), "Close job" or "Reopen job", and a red "Delete" (bin icon). From 640px, "Close job" or "Reopen job" sits on the right, apart from the others.
@@ -864,7 +867,7 @@ There is no real AI yet. The draft is built from a fixed pattern after a short p
 - **Without an AI key** in Settings, there is a small note instead: "To draft the job with AI, add a key first. Add an AI key". The link goes to the AI section of Settings. The starting workspace has a key (Anthropic, ending x7Qa), so the button shows to begin with.
 - **With a key**, a "Draft with AI" button (pencil icon) opens a grey panel titled "Draft with AI", with a cross ("Close Draft with AI"). The cursor goes to the Key skills box if the fewest years are already filled in, otherwise to the fewest years box. The panel says: "Tell the AI the years of experience and the key skills, so the draft fits this job. Nothing changes in the form until you choose to use the draft."
 - The panel asks for:
-  - **Years of experience** ("Fewest years" to "Most years"). These are linked to the years boxes in the main form, so what you type here fills those in straight away.
+  - **Years of experience** ("Fewest years" to "Most years"). They start with the years already in the job form, if any. Changing them here doesn't change the form: they are copied into the form only when you choose "Use this draft", which also clears any years error in the form.
   - **"Key skills"** (placeholder "For example, Figma, branding, social media"; hint "Separate skills with commas. The first three become must-haves.").
 - **"Write draft"** (or Enter in the skills box). While it works the button shows "Writing the draft…" for about one second. After a draft has been written the button says "Write it again".
 - Checks before writing, both shown at once:
@@ -1221,7 +1224,8 @@ For CVs that didn't come through the inbox. It opens from "Upload CVs" on All CV
 - Title "Upload finished" and "3 CVs uploaded" with a green tick (this counts every file that was uploaded, merged ones included). Then only the lines that apply:
   - Without a job: "2 new CVs added to All CVs. Add them to a job when you are ready."
   - With a job: "2 new candidates added to HR Officer, scored and ranked."
-  - "Sana Ahmed was already in All CVs. Kept as one person, with both CVs stored."
+  - "Sana Ahmed was already in All CVs. Kept as one person, with both CVs stored." If someone already in All CVs comes up in two or more files of the same upload, it ends "with every CV stored" instead.
+  - "Zoya Kareem was in more than one file. Kept as one person, with every CV stored." for a new person whose name comes up in two or more files of the same upload.
   - "1 file was skipped: not a PDF, Word or image file, or larger than 10 MB." Empty files are counted here too.
 - Buttons:
   - "Upload more": back to choosing, with an empty list. The job choice stays.
@@ -1232,8 +1236,8 @@ For CVs that didn't come through the inbox. It opens from "Upload CVs" on All CV
 
 - **Name**: taken from the file name. The extension is dropped, and words such as CV, resume, final, updated, new, latest, scan, copy, version numbers like "v2" and plain numbers are ignored. The first three words remain, with capital letters: "Sana_Ahmed_CV_final.pdf" becomes "Sana Ahmed".
 - **No name in the file name** (for example "scan-0042.jpg"): a name is taken from a fixed list of invented names (Nida Farooq, Usman Tariq, Mahnoor Aslam, Faisal Qureshi, Saba Javed, Danish Rafiq, Amna Yousaf, Haris Mehmood), choosing one nobody in the workspace already has.
-- **Already in All CVs** (same name, ignoring capitals): kept as one person and listed in the "already in All CVs" line. Their CV count goes up by one. If a job was chosen and they weren't in it yet, they're also added to that job as "New".
-- **The same name twice in one upload**: kept as one new person and also listed in the "already in All CVs" line, but their CV count stays at 1.
+- **Already in All CVs** (same name, ignoring capitals): kept as one person and listed in the "already in All CVs" line. Their CV count goes up by one for each file. If a job was chosen and they weren't in it yet, they're also added to that job as "New".
+- **The same new name twice in one upload**: kept as one new person, with every file counted, so two files show "2 CVs". They are listed in the "in more than one file" line.
 - **A new person** gets an invented email address made from their name (for example sana.ahmed@example.com). Their current role (for example "Executive at Ravi Textiles"), city (Lahore, Karachi, Islamabad, Rawalpindi, Faisalabad or Multan) and 0 to 6 years of experience are picked from the file name, so the same file always gives the same person. Education is "Not stated in the CV". Image files count as scans. Added shows as "Uploaded today".
   - With a job: they join that job as "New", with made-up results. Their skills are the requirements they met (up to 5).
   - Without a job: they appear in All CVs as "Not in a job yet", with no skills.
@@ -1304,7 +1308,7 @@ While the page is starting up, it briefly shows the heading with two grey, gentl
 - Badges, when they apply:
   - "Saved earlier" (purple)
   - "Scanned CV, read with text recognition" (grey), for CVs that were a scan or photo
-  - "Sent 2 CVs. Both are stored" (blue), when the person sent more than one CV file
+  - "Sent 2 CVs. Both are stored" (blue), when the person sent more than one CV file. From three files it reads, for example, "Sent 3 CVs. All are stored"
 - If the open candidate is hidden by the current filters: "This candidate is hidden by the filters on the list."
 - Previous and next arrows with "3 of 9" between them, to step through the filtered list. The left arrow is greyed out on the first candidate and the right arrow on the last. If the open candidate is hidden by the filters, it says "Not in list" and both arrows are greyed out. On screens 640 pixels wide and up the arrows sit at the top right; on narrower phones they sit under the badges.
 
@@ -1370,7 +1374,7 @@ While the page is starting up, it briefly shows the heading with two grey, gentl
 
 #### Empty states
 
-- No job to show: "No jobs yet." with "Add a job first. Candidates are ranked against its requirements." and an "Add a job" button that goes to Jobs. This shows when there are no jobs, but also when every job is closed and the address names none, because the page only falls back to an open job.
+- No job to show: "No jobs yet." with "Add a job first. Candidates are ranked against its requirements." and an "Add a job" button that goes to Jobs. This shows only when there are no jobs at all. When every job is closed, the screen opens the first closed job instead, and the dropdown shows only the "Closed jobs" group.
 - A job with no candidates: "No CVs imported for [job title] yet." with "Import the CVs for this job from your inbox. They are ranked here as soon as they are read." and an "Open inbox" button. Every starting job has candidates, so this only shows for a job you add.
 
 #### Starting data
@@ -1464,7 +1468,8 @@ Everyone, grouped by status, across all jobs. Browser tab title: "Candidates". H
 
 - New tab, no filters: "No new candidates." with "Everyone has been reviewed. New CVs show up here after you import them." and an "Import CVs" button that goes to the Inbox.
 - Any tab with filters on: for example "No shortlisted candidates with these filters." with a "Clear filters" button. The line under it is the New-tab text above on the New tab, or the text below on the others.
-- Other tabs, no filters: for example "No hired candidates." with "When you mark someone as hired in AI screening, they show up here." and no button.
+- Shortlisted, Pending, Saved and Rejected tabs, no filters: for example "No shortlisted candidates." with "When you mark someone as shortlisted in AI screening, they show up here." and no button.
+- Hired tab, no filters: "No hired candidates." with "When you change someone’s status to Hired, they show up here." and no button. (Hired can only be set on this screen.)
 
 Files: src/app/(app)/(shell)/candidates/page.tsx, candidates-view.tsx; src/lib/candidates.ts; store action setStatus in src/lib/store.tsx
 
@@ -1925,7 +1930,7 @@ HireSorted uses the company's own key from an AI company. This section shows the
 |---|---|---|---|---|---|
 | OpenAI | OpenAI | OpenAI | sk- | "Sign in to the OpenAI platform, open API keys and create a new secret key." | "Open platform.openai.com" (platform.openai.com/api-keys) |
 | Claude, by Anthropic | Claude | Anthropic | sk-ant- | "Sign in to the Claude Console, open API keys and create a key." | "Open platform.claude.com" |
-| Gemini, by Google | Gemini | Google | AIza | "Sign in to Google AI Studio and choose Get API key." | "Open aistudio.google.com" (aistudio.google.com/apikey) |
+| Gemini, by Google | Gemini | Google | AIza (older keys) or AQ. (newer keys) | "Sign in to Google AI Studio and choose Get API key." | "Open aistudio.google.com" (aistudio.google.com/apikey) |
 
 The links open in a new tab.
 
@@ -1933,7 +1938,7 @@ The links open in a new tab.
 
 Panel "Your AI key", text "Reads and scores CVs, and drafts emails and job descriptions."
 - Row "Company": the company's name in bold (for example "Claude, by Anthropic") and a green tick with "Working" (always shown).
-- Row "API key": the start of the key, four dots and its last 4 characters, for example "sk-ant-••••x7Qa", and under it "Added 26 Nov" (or "Added today" for a key saved in this session).
+- Row "API key": the start of the key, four dots and its last 4 characters, for example "sk-ant-••••x7Qa". The start shown is the one the key really has, so a newer Google key shows as, for example, "AQ.••••Zq9W", and under it "Added 26 Nov" (or "Added today" for a key saved in this session).
 - Three buttons, side by side from 640px, stacked full-width on phones:
   - "Test key": shows "Testing…" for about a second, then the toast "The key works. Anthropic accepted it." (the company name changes with the key). It always succeeds.
   - "Change company or key": opens the "Change the AI key" window.
@@ -1961,12 +1966,12 @@ Remove key window:
 
 #### The key form
 
-- "Company": three choice cards, one per company, each showing its name and "Keys start with sk-" (or "sk-ant-", "AIza"). The chosen card turns blue. They sit three across when the panel is wide enough (about 576px); otherwise one under another, so they are stacked on phones and inside the "Change the AI key" window.
+- "Company": three choice cards, one per company, each showing its name and "Keys start with sk-" (or "sk-ant-", or "AIza or AQ." for Gemini). The chosen card turns blue. They sit three across when the panel is wide enough (about 576px); otherwise one under another, so they are stacked on phones and inside the "Change the AI key" window.
 - "API key": a hidden-text field with the show/hide eye button.
   - Grey example text: the chosen company's start, such as "sk-ant-…". None before a company is chosen.
   - Hint before a company is chosen: "Choose the company above to see where to find your key, or paste the key and we’ll work it out."
   - Hint after: the "where to get a key" sentence and link from the table above.
-- Pasting a key before choosing a company picks the company for you from how the key starts ("sk-ant-" gives Claude, other "sk-" keys give OpenAI, "AIza" gives Gemini). This happens only while no company is chosen; once one is chosen it is not changed again by typing.
+- Pasting or typing a key before choosing a company picks the company for you from how the key starts ("sk-ant-" gives Claude, other "sk-" keys give OpenAI, "AIza" or "AQ." gives Gemini). While the company was picked this way, it keeps following the key: typing a Claude key letter by letter first picks OpenAI at "sk-", then Claude at "sk-ant-", and deleting back to a start that fits no company clears the choice. Once you choose a company yourself, typing never changes it.
 - Choosing a different company clears any key error.
 - Under the field, with a lock icon: "The key is stored encrypted and is never shown again: HireSorted shows only its last 4 characters. Removing it deletes it."
 - No company chosen when pressing "Test and save": "Choose the company your key is from." The cards get red borders and the cursor goes to the first card.
@@ -1981,10 +1986,10 @@ These run instantly when "Test and save" is pressed, in this order. The first on
 | A space or line break inside the key | "The key has a space or a line break in it. Copy it again in one piece." |
 | Claude chosen and the key starts with "sk-ant-admin" | "This is an Admin key. Create a normal API key in the Claude Console instead." |
 | The key starts like another company's key | "This looks like a key from [other company]. Choose [other choice] above, or paste your [chosen company] key." (for example "This looks like a key from Anthropic. Choose Claude, by Anthropic above, or paste your OpenAI key.") |
-| The key matches no company's start | "[Company] keys start with “[start]”. Check that you copied the whole key." (for example "Google keys start with “AIza”. Check that you copied the whole key.") |
+| The key matches no company's start | "[Company] keys start with “[start]”. Check that you copied the whole key." (for example "Google keys start with “AIza” or “AQ.”. Check that you copied the whole key.") |
 | Shorter than 30 characters | "This key is too short. Check that you copied the whole key." |
 
-The start of the key must match exactly, including capitals ("AIza").
+The start of the key must match exactly, including capitals ("AIza", "AQ.").
 
 #### The pretend test
 
@@ -2408,7 +2413,7 @@ At the start, the already-imported inbox emails are marked "imported", and the s
 | Change workspace, user or settings | Replaces the company details, the user's name and email, or the settings |
 | Add to job | Adds someone from All CVs (or from another job) to a job, with made-up results, status New, imported today. They leave the "not in any job" list. Nothing happens if they are already in that job |
 | Plan an upload / Upload | Works out, then applies, what uploading CV files would do (rules below) |
-| Delete person | Removes everything about one person: their place in every job, their All CVs entry, their CV profile and the emails sent to them. It hands all of it back, for Undo |
+| Delete person | Removes everything about one person: their place in every job, their All CVs entry, their CV profile and the emails sent to them. Their emails in the Inbox are no longer marked "Imported", so they can be imported again. It hands all of it back, for Undo, which marks those emails imported again |
 | Restore person | Puts all of that back |
 | Save template | Updates an existing template, or adds a new one at the end |
 | Delete template / Restore template | Removes a template and remembers its position; Undo puts it back in the same place |
@@ -2430,7 +2435,7 @@ At the start, the already-imported inbox emails are marked "imported", and the s
 **Upload rules** (for each file)
 
 1. The person's name is taken from the file name (for example "Sana_Ahmed_CV_final.pdf" gives "Sana Ahmed"). If the file name has no name in it (such as "scan-0042.jpg"), one of 8 invented names is used that nobody in the workspace already has, so it never merges by mistake.
-2. If someone with that name (matched by name, ignoring capitals) is already in the app, or the same name came up earlier in the same upload, they stay one person and both CVs are stored. If a job was chosen and they are not in it yet, they are also added to that job.
+2. If someone with that name (matched by name, ignoring capitals) is already in the app, or the same name came up earlier in the same upload, they stay one person and every CV is counted. If a job was chosen and they are not in it yet, they are also added to that job.
 3. Otherwise a new person is made: a role from 6 invented roles, a city from 6 cities, 0 to 6 years, and "scanned" if the file is an image. The same file name always gives the same person. Their CV profile says "Not stated in the CV" for education, and their skills are the requirements they "met" (up to 5) if a job was chosen, otherwise none.
 4. With a job chosen, new people go into that job with status New. Without one, they go into All CVs.
 
@@ -2465,7 +2470,7 @@ Examples from the invented data (MERN Stack Developer: 4 must-haves and 3 nice-t
 
 **Other candidate rules**
 
-- Experience is "Below", "Exact" or "Above" the years the job asks for. It is written as, for example, "3 years. The job asks for 2 to 4 years." Zero years shows as "No relevant experience".
+- Experience is "Below", "Exact" or "Above" the years the job asks for. It is written as, for example, "3 years. The job asks for 2 to 4 years." Zero years shows as "No relevant experience". A job asking for the same fewest and most years reads "The job asks for 3 years." (or "1 year").
 - Best match first: sorted by label (Strong, Good, Partial, Weak), then by score from high to low, then by name A to Z.
 - Status names and their short explanations: New "Not reviewed yet", Shortlisted "Selected for interview", Pending "Reviewed, not decided", Hired "Hired", Rejected "Not going ahead", Saved "Good for a future role".
 - Evidence: for each met or partly met requirement, one of the sample CV lines is shown, with the part in double brackets highlighted. The same person always gets the same line for the same requirement. Missing requirements have no evidence.
@@ -2506,7 +2511,7 @@ Examples from the invented data (MERN Stack Developer: 4 must-haves and 3 nice-t
 
 **AI key checks**
 
-- Three AI companies can be chosen: OpenAI (keys start "sk-"), Claude by Anthropic (keys start "sk-ant-") and Gemini by Google (keys start "AIza"). Each has a sentence on how to create a key and a link to the right page.
+- Three AI companies can be chosen: OpenAI (keys start "sk-"), Claude by Anthropic (keys start "sk-ant-") and Gemini by Google (keys start "AIza" for older keys or "AQ." for newer ones). Each has a sentence on how to create a key and a link to the right page.
 - A pasted key is checked, in this order: not empty; no spaces or line breaks; not an Anthropic admin key; not obviously from a different company than the one chosen; starts the right way; at least 30 characters. Each problem has its own plain message.
 - A saved key is only ever shown as its start, four dots and its last 4 characters (for example `sk-ant-••••x7Qa`).
 
@@ -2532,9 +2537,11 @@ Files: `src/lib/candidates.ts`, `src/lib/people.ts`, `src/lib/emails.ts`, `src/l
 | eslint | ^10 | Code checking |
 | eslint-config-next | 16.5.3 | Next.js's code-checking rules |
 | @types/node, @types/react, @types/react-dom | ^20, ^19, ^19 | Type information |
+| @supabase/supabase-js | 2.121.0 (exact) | Talks to the Supabase database, login and file storage |
+| @supabase/ssr | 0.12.7 (exact) | Keeps the Supabase sign-in in cookies, so the server and the browser see the same person |
 
 - The project is called `hire-sorted`, version 0.1.0, marked private.
-- The only packages used by the running app are next, react and react-dom. No database, login, email or AI packages are installed yet, and there is no test tool.
+- The packages used by the running app are next, react, react-dom and the two Supabase packages. The Supabase packages are pinned to exact versions, as Supabase's security guide asks. No email or AI packages are installed yet, and there is no test tool.
 
 **Scripts**
 
@@ -2576,39 +2583,40 @@ Files: `src/lib/candidates.ts`, `src/lib/people.ts`, `src/lib/emails.ts`, `src/l
 - Keep keys in `.env.local`, never in Git or in chat. (The `.gitignore` file keeps all `.env` files out of Git.)
 - Use invented people for test data.
 
-**Leftovers from the starter project**: `README.md` is still the default text from create-next-app (it mentions the Geist font, which the app doesn't use). The `public` folder still holds the five starter pictures (`file.svg`, `globe.svg`, `next.svg`, `vercel.svg`, `window.svg`), which no screen uses, and the browser tab icon is the starter one.
+**README**: describes HireSorted, links to PLAN.md, PROGRESS.md and CLAUDE.md, explains how to run it (Node.js 22 or newer, `npm install`, `npm run dev`), names the two `.env.local` settings without their values, warns that anything named `NEXT_PUBLIC_` is sent to the browser, and lists the checks (types, lint, build).
+
+**Leftovers from the starter project**: the browser tab icon is still the starter one. The five unused starter pictures and the starter README were removed.
 
 Files: `package.json`, `next.config.ts`, `eslint.config.mjs`, `tsconfig.json`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `README.md`
 
 ## Known gaps found while writing this
 
-Reading every screen for this file turned up the small problems below. Each one was checked against the code. None of them has been fixed yet. They are listed here so they can be fixed later, or in the step they belong to.
+Reading every screen for this file turned up the small problems below. Each one was checked against the code. Gaps 1 to 6, 10, 11, 12, 16 and 17 were fixed on 30 Dec 2026. The rest are left for the step they belong to.
 
-### Words that don't match what the app does
+### Fixed
 
-1. **Home page, Privacy:** it still says "Nothing in it is deleted, moved or marked." That no longer fits, now that an admin can turn on moving emails to Trash. Step 1 on the same page and the setup page already mention Trash.
-2. **Jobs, Draft with AI:** the panel says "Nothing changes in the form until you choose to use the draft", but the years typed in the panel go straight into the job form.
-3. **Candidates, empty New and Hired tabs:** the text says "When you mark someone as new (or hired) in AI screening, they show up here." But AI screening only has Shortlist, Pending, Save and Reject buttons.
-4. **AI screening, candidate details:** someone who sent three or more CVs gets the badge "Sent 3 CVs. Both are stored". "Both" only fits two.
-5. **AI screening with every job closed:** the screen says "No jobs yet." even though closed jobs exist.
-6. **Jobs:** a job whose fewest and most years are both 1 reads "1 years".
+1. **Home page, Privacy:** it said "Nothing in it is deleted, moved or marked", which stopped being true once an admin could let HR move emails to Trash. It now adds "unless an admin lets HR move chosen emails to Trash".
+2. **Jobs, Draft with AI:** the panel says nothing changes in the form until you use the draft, but its years went straight into the job form. The panel now has its own years, copied into the form only by "Use this draft".
+3. **Candidates, empty Hired tab:** it said "When you mark someone as hired in AI screening, they show up here", but Hired can only be set on the Candidates screen. It now says "When you change someone’s status to Hired, they show up here." (The New tab always had its own text.)
+4. **AI screening, candidate details:** three or more CVs gave "Sent 3 CVs. Both are stored". It now says "All are stored" from three.
+5. **AI screening with every job closed:** it said "No jobs yet." It now opens the first closed job.
+6. **Jobs:** a job asking for 1 to 1 years read "1 years". It now reads "1 year", here and in the AI screening experience line.
+10. **Typing an AI key by hand:** with no company chosen, typing a Claude key letter by letter picked OpenAI at "sk-" and kept it. A company picked from the key now keeps following the key until you choose one yourself.
+11. **Deleting a candidate:** their email in the Inbox stayed marked "Imported", so it couldn't be imported again. Deleting now frees it, and Undo marks it imported again.
+12. **Uploading two files for the same new person in one go:** the CV count stayed at 1. Every file now counts, and the summary says the person was in more than one file.
+16. `README.md` was the starter text from Create Next App. It now describes HireSorted.
+17. The five unused starter pictures in `public/` were removed.
+
+Also changed at the same time: Google AI keys are accepted when they start with "AQ." (newer keys) as well as "AIza" (older keys).
+
+### Still open
+
 7. **Settings, Email inbox, connect form:** an empty address gives "Enter your email address.", although the field is for the company inbox.
 8. **Settings, Your profile:** the password row always says "Last changed 3 months ago", even right after changing it.
 9. **All CVs, person window:** for a CV uploaded without a job, it says skills "are read when the CV is scored for a job". But skills never appear, even after "Add to job".
-
-### Behaviour to look at
-
-10. **Typing an AI key by hand:** if no company is chosen and a Claude key is typed letter by letter instead of pasted, OpenAI gets picked as soon as "sk-" is typed. Saving then fails with "This looks like a key from Anthropic…". Pasting works correctly.
-11. **Deleting a candidate:** their email in the Inbox stays marked "Imported", so it can't be imported again.
-12. **Uploading two files for the same new person in one go:** the app keeps one person, as it should, but the CV count stays at 1.
 13. **Import summary:** the line "1 CV was a link…" can never appear with the current invented data, because the only email with a link has no file to import.
 14. **Sign-up and setup:** the name typed at sign-up is not used; setup always greets "Ayesha". Finishing setup keeps all the invented jobs and candidates, although the message says "Add a job to get started". The plan says the dashboard stays locked until setup is done, but nothing makes anyone finish setup first. This is expected until real accounts arrive in step 3.
 15. **Deleting the workspace** also turns two-step sign-in off, although the login itself is kept.
-
-### Leftovers from the starter project
-
-16. `README.md` is still the starter text from Create Next App. It mentions the Geist font, which the app doesn't use.
-17. The five starter pictures in `public/` (file, globe, next, vercel and window) are not used anywhere.
 
 ## Testing done
 
@@ -2616,21 +2624,53 @@ Every change was checked in a real browser (Chrome, run automatically) against t
 
 | Test set | Checks | What it covers |
 | --- | --- | --- |
-| First set | 28 | Log in, sign up, verify email, forgot password, and the dashboard filters |
-| Second set | 98 | Home page, login and signup, the 6 code boxes, create workspace, dashboard counts, Inbox, importing with no job chosen, AI screening, Candidates, Jobs, phone layout |
-| Third set | 93 | All CVs list, filters, the person window and adding to a job, deleting with Undo, uploading (files and links), Emails (sent list, writing and sending with Undo, templates), "Email these candidates", Settings, links between screens, phone layout |
-| Fourth set | 89 | The sticky home header, AI provider settings, what happens with no AI key, adding a key, deleting emails with Trash off and on, deleting CVs one at a time and several at once, deleting jobs with Undo, phone layout |
+| First set | 17 | Log in, sign up, the 6 code boxes, sending a new code, forgot password, and the phone menu. (Its old dashboard checks were dropped: the second set checks the current dashboard.) |
+| Second set | 97 | Home page, login and signup, the 6 code boxes, create workspace, dashboard counts, Inbox, importing with no job chosen, AI screening, Candidates, Jobs, phone layout |
+| Third set | 92 | All CVs list, filters, the person window and adding to a job, deleting with Undo, uploading (files and links), Emails (sent list, writing and sending with Undo, templates), "Email these candidates", Settings, links between screens, phone layout |
+| Fourth set | 88 | The sticky home header, AI provider settings, what happens with no AI key, adding a key, deleting emails with Trash off and on, deleting CVs one at a time and several at once, deleting jobs with Undo, phone layout |
+| Fifth set | 27 | The fixed gaps: the home page privacy line, AI keys typed by hand (sk-, sk-ant-, AQ., AIza, and a company you chose staying put), the saved key showing its real start, "1 year", the Draft with AI years, the empty Hired tab, deleting a candidate freeing their inbox email (and Undo), the same person twice in one upload, "All are stored" for three CVs, and AI screening with every job closed |
 | Screen sizes | 22 pages at 14 widths | Every page at 320, 360, 390, 430, 600, 768, 820, 1024, 1280, 1366, 1440, 1536, 1920 and 2560 pixels wide: nothing spills sideways, and the content stops at 1440 pixels on very wide screens |
+| Supabase check | 1 page, 3 cases | `/api/supabase-check` reaches the online project with the key in `.env.local`. A made-up key and a made-up address were also tried, and both are reported as not connected |
 
 Latest results: every check passes, every page fits at every width, there were no errors in the browser, and the production build (`next build`) works. Screenshots of the newest windows were also looked at on desktop and phone.
 
+## Supabase
+
+Step 2 has started. This part records what exists so far.
+
+### Connection
+
+| File | What it is for |
+| --- | --- |
+| `src/lib/supabase/client.ts` | Supabase for screens that run in the browser. It uses the publishable key, which is safe for the browser to see: the database's own rules decide what each person can read. |
+| `src/lib/supabase/server.ts` | Supabase for code that runs on the server. It reads the signed-in person from their cookies, so the database rules apply to that person. A new one is made for every request. |
+| `src/app/api/supabase-check/route.ts` | A check page. With `npm run dev` running, open http://localhost:3000/api/supabase-check. It asks the database for one workspace as a signed-out visitor and says what came back. It is turned off (page not found) in the live app. |
+
+What the check page can say:
+
+| Message | Meaning |
+| --- | --- |
+| "Connected to Supabase. The tables aren't created yet." | The app reached the project. This is the answer before the tables are made. |
+| "Connected to Supabase. Signed-out visitors can't read workspaces, as planned." | The app reached the project, the tables exist, and the lock on them works. |
+| "Connected to Supabase. Signed-out visitors can read the workspaces table, which they shouldn't. Check its rules." | Reached, but the rules are wrong. |
+| "Supabase turned down the key. Check NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local." | The key is wrong. |
+| "Couldn't reach Supabase: …" | The address is wrong, or there is no internet. |
+| "Supabase isn't set up. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY to .env.local, then restart npm run dev." | One of the two settings is missing. |
+
+- `.env.local` holds `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. It is kept out of Git. There is no secret (service role) key in it, and none is used anywhere in the app.
+- Signing in is not built yet. The proxy that keeps sign-ins fresh comes with login in step 3.
+
+### Database
+
+The tables, their access rules, the encrypted secrets and the private CV storage are written as files in `supabase/migrations`, made with the Supabase command line tool. They have **not been run** on the online project yet: that waits for the owner's OK.
+
 ## Not built yet
 
-The design step is done. These steps from CLAUDE.md are still to come, in this order, each only after your OK:
+The design step is done and step 2 has started. These steps from CLAUDE.md are still to come, in this order, each only after the owner's OK:
 
 | Step | What it adds |
 | --- | --- |
-| 2. Supabase setup | The online database, login service and private file storage |
+| 2. Supabase setup (started) | The online database, login service and private file storage. Done so far: the two connections and the check page. Waiting for OK: creating the tables, rules, encrypted secrets and CV storage |
 | 3. Database and login | Real accounts, real verification codes by email, real workspaces, and rules so one company can never see another's data |
 | 4. Jobs | Jobs saved in the database instead of in memory |
 | 5. Inbox and import | A real inbox connection (IMAP), real emails, real CV files and uploads |
@@ -2644,7 +2684,7 @@ Also still to do from PLAN.md: an email sending service for the signup codes, de
 
 ## Project history
 
-- 124 commits so far, all on 30 Dec 2026, one file per commit, all by sumayya, with no co-authors.
+- 150 commits so far, all on 30 Dec 2026, one file per commit, all by sumayya, with no co-authors.
 - The work went in this order:
   1. The plan and working rules, then colours and fonts.
   2. The invented data, score labels and form checks.
@@ -2655,6 +2695,7 @@ Also still to do from PLAN.md: an email sending service for the signup codes, de
   7. Six code boxes, workspace setup, Jobs, Inbox, AI screening and Candidates.
   8. The public home page, then one page width for every screen (95% on a phone, 90% from a tablet, at most 1440 pixels).
   9. All CVs, uploading, Emails and templates, and Settings.
-  10. The latest additions: AI keys, deleting emails, CVs and jobs, the sticky home header, and asking before deleting an email.
-- GitHub (`Sumayyafazalhussain/Hire-Sorted`, branch `main`) has every commit up to "Ask before deleting an inbox email, even when Trash is off".
+  10. AI keys, deleting emails, CVs and jobs, the sticky home header, and asking before deleting an email.
+  11. This file, then the fixes to the known gaps, the Supabase packages and the Supabase connection.
+- GitHub (`Sumayyafazalhussain/Hire-Sorted`, branch `main`) has every commit up to "Supabase Skills Added", which added the Supabase guides for the AI assistant. The fixes and the Supabase connection after it are not pushed yet.
 - The approved design boards (colours, fonts and layouts) are on the design canvas: https://claude.ai/artifact/VntoTx2hAwzHfQBbFmETBi
