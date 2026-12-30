@@ -23,13 +23,13 @@ HR connects an email inbox, imports the CVs for one job, and gets a ranked short
 | Sign up, log in, forgot password | Create an account and verify it by code | None |
 | Create workspace | Add company details and connect the inbox | None |
 | Dashboard | See open jobs, new CVs and pending decisions | Job, date |
-| Jobs | Add, edit and close job descriptions | Open or closed, title |
-| Inbox | See emails, filter them and import CVs | Job, date, sender, subject, file name, file type, has attachment, imported or not |
-| All CVs | Search every imported CV or upload more | Name, title, skills, experience, city, education, job, status, import date |
+| Jobs | Add, edit, close and delete job descriptions | Open or closed, title |
+| Inbox | See emails, filter them, import CVs and delete emails | Job, date, sender, subject, file name, file type, has attachment, imported or not |
+| All CVs | Search every imported CV, upload more, and delete CVs one by one or several at once | Name, title, skills, experience, city, education, job, status, import date |
 | AI screening | See candidates for one job, best match first | Score, experience label, must-haves met, skills, city, status |
 | Candidates | Work through the status tabs | Job, status, score, date |
 | Emails | Send from templates or AI drafts and see what was sent | Job, template, date |
-| Settings | Profile, workspace, email connection, data deletion | None |
+| Settings | Profile, workspace, email connection, AI provider and key, data deletion | None |
 
 ### Candidate tabs
 
@@ -67,6 +67,10 @@ Each job gets a short code, such as MERN-01. Asking applicants to put it in the 
 | Password-protected or damaged file | Labels it “Could not read” and never scores it |
 | Attachment that is not a CV | Labels it “Not a CV” and skips it |
 
+**Deleting emails.** HR can remove an email from HireSorted only, or from HireSorted and the company mailbox together. Mailbox deletion is off by default; once an admin turns it on in Settings, the delete window offers both choices, with “HireSorted only” picked first. Emails removed from the mailbox go to its Trash, where they can be recovered for 30 days, and there’s a few seconds to undo first. Deleting an email never deletes a candidate already imported from it.
+
+**Deleting a job.** HR can close a job or delete it. Deleting removes the job, its requirements and its candidates’ scores and statuses, with a few seconds to undo. The CVs stay in All CVs, and emails already sent stay in Emails. The delete window suggests closing the job instead.
+
 ## AI screening
 
 Each CV is read once at import and the result is saved, so reopening the app does not run the AI again. For each job requirement, the AI answers met, partly met or missing, with the line from the CV that proves it. The app then calculates the score itself, so every candidate is scored the same way.
@@ -103,7 +107,8 @@ The app holds two sensitive things: access to an HR inbox and hundreds of people
 | Login | Verified email, strong passwords, a limit on wrong attempts, and optional two-step login |
 | Company separation | Database rules (Supabase row level security) on every table, so one company can never read another’s data |
 | Inbox password | Encrypted on the server, never shown again or sent to the browser, and deleted when HR disconnects |
-| Inbox access | Encrypted connections only. The app reads mail and never deletes, moves or marks it |
+| Inbox access | Encrypted connections only. The app reads mail and never deletes, moves or marks it, unless an admin turns on moving emails to Trash; then it moves only the emails HR chooses |
+| AI key | Each company uses its own key from OpenAI, Anthropic or Google. Encrypted on the server like the inbox password, never shown again or sent to the browser (only its last 4 characters are shown), and deleted when HR removes it |
 | CV files | Private storage, opened through links that expire after a few minutes |
 | Uploads | Only PDF, Word and image files, with a size limit and a malware scan |
 | Secret keys | Kept on the server, never in the code or the browser |
@@ -130,7 +135,7 @@ One codebase and three outside services keep this simple, with no servers to man
 
 - **Next.js on Vercel:** the website, the PWA and the server code
 - **Supabase:** login, database and private CV storage
-- **One AI API:** reads CVs, checks requirements and drafts text
+- **The company’s own AI key:** reads CVs, checks requirements and drafts text. Each workspace picks OpenAI, Anthropic (Claude) or Google (Gemini) in Settings and pays that company directly. The list can grow later. HireSorted chooses a tested model for each company, so scores stay consistent
 - **IMAP and SMTP:** the standard ways to read and send email, supported by Gmail and most company webmail
 
 The signup codes also need an email sending service connected to Supabase before launch.
@@ -139,7 +144,8 @@ The signup codes also need an email sending service connected to Supabase before
 | --- | --- |
 | workspaces | Company details |
 | members | Which users belong to which workspace, and their role |
-| email\_connections | Inbox settings and the encrypted password |
+| email\_connections | Inbox settings, the encrypted password and whether moving emails to Trash is on |
+| ai\_keys | Which AI company the workspace uses and its encrypted key |
 | jobs | Title, description, job code, open or closed |
 | job\_requirements | Each must-have and nice-to-have |
 | inbox\_messages | Sender, subject, date and attachment names |
