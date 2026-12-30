@@ -174,7 +174,9 @@ export function CandidatesView() {
         >
           {tab === "new"
             ? "Everyone has been reviewed. New CVs show up here after you import them."
-            : `When you mark someone as ${statusLabels[tab].toLowerCase()} in AI screening, they show up here.`}
+            : tab === "hired"
+              ? "When you change someone’s status to Hired, they show up here."
+              : `When you mark someone as ${statusLabels[tab].toLowerCase()} in AI screening, they show up here.`}
         </EmptyState>
       ) : (
         <div className="rounded-2xl border border-line bg-paper">
