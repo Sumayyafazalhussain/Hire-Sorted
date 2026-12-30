@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { CheckIcon, CopyIcon } from "@/components/icons";
+import { phoneBleed } from "@/lib/page-width";
 
 type Tone = "neutral" | "info" | "warning" | "danger" | "saved" | "highlight";
 
@@ -47,7 +48,9 @@ export function Segmented<T extends string>({
       role="group"
       aria-label={label}
       className={`flex gap-1 rounded-xl border border-line bg-paper p-1 ${
-        scroll ? "-mx-4 overflow-x-auto rounded-none border-x-0 px-4 sm:mx-0 sm:rounded-xl sm:border-x sm:px-1" : "w-fit"
+        scroll
+          ? `${phoneBleed} overflow-x-auto rounded-none border-x-0 sm:mx-0 sm:rounded-xl sm:border-x sm:px-1`
+          : "w-fit"
       }`}
     >
       {options.map((option) => {
