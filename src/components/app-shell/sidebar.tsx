@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { logOut } from "@/app/(app)/actions";
 import { LogOutIcon } from "@/components/icons";
 import { Logo } from "@/components/ui/brand";
 import { useStore } from "@/lib/store";
 import { isActive, mainNav, settingsNav, type NavItem } from "@/lib/nav";
 import { initialsOf } from "@/lib/people";
+import { InventedDataSwitch } from "./invented-data-switch";
 
 function SidebarLink({ item, pathname }: { item: NavItem; pathname: string }) {
   const Icon = item.icon;
@@ -36,7 +38,7 @@ function SidebarLink({ item, pathname }: { item: NavItem; pathname: string }) {
 }
 
 /** The menu down the left side on a laptop or tablet. */
-export function Sidebar() {
+export function Sidebar({ invented }: { invented: boolean }) {
   const pathname = usePathname();
   const { workspace, user } = useStore();
   return (
@@ -71,13 +73,19 @@ export function Sidebar() {
             <span className="truncate text-muted">{user.email}</span>
           </span>
         </div>
-        <Link
-          href="/login"
-          className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-[15px] text-ink transition-colors hover:bg-desk"
-        >
-          <LogOutIcon className="shrink-0" />
-          Log out
-        </Link>
+        {/* Logs out on this device only. */}
+        <form action={logOut}>
+          <button
+            type="submit"
+            className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[15px] text-ink transition-colors hover:bg-desk"
+          >
+            <LogOutIcon className="shrink-0" />
+            Log out
+          </button>
+        </form>
+        <div className="mt-3 empty:hidden">
+          <InventedDataSwitch on={invented} />
+        </div>
       </div>
     </aside>
   );
