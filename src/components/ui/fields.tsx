@@ -284,3 +284,53 @@ export function Checkbox({
     </label>
   );
 }
+
+/** An on and off switch, for settings that take effect straight away. */
+export function Switch({
+  label,
+  description,
+  checked,
+  onChange,
+  disabled = false,
+}: {
+  label: string;
+  description?: ReactNode;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+}) {
+  const id = useId();
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <label htmlFor={id} className="font-bold">
+          {label}
+        </label>
+        {description ? (
+          <div id={`${id}-description`} className="text-[15px] text-muted">
+            {description}
+          </div>
+        ) : null}
+      </div>
+      <button
+        id={id}
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-describedby={description ? `${id}-description` : undefined}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={`relative mt-0.5 inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-150 after:absolute after:-inset-2 disabled:opacity-55 ${
+          checked ? "bg-pen hover:bg-pen-dark" : "bg-line-strong hover:bg-pencil"
+        }`}
+      >
+        <span
+          aria-hidden="true"
+          className={`inline-block size-5 rounded-full bg-white shadow-sm transition-transform duration-150 ${
+            checked ? "translate-x-6" : "translate-x-1"
+          }`}
+        />
+      </button>
+    </div>
+  );
+}
