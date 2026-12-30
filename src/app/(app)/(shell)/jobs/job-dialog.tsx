@@ -6,10 +6,11 @@ import { CloseIcon, PencilIcon, PlusIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { FieldError, TextArea, TextField } from "@/components/ui/fields";
-import { genericEvidence } from "@/lib/candidates";
+import { genericEvidence, yearsRange } from "@/lib/candidates";
 import type { Job, Requirement, RequirementKind } from "@/lib/fake-data";
 
-type Draft = { description: string; must: string[]; nice: string[] };
+/** The years the draft was written for go into the form with it. */
+type Draft = { description: string; must: string[]; nice: string[]; min: string; max: string };
 
 type Form = {
   title: string;
@@ -59,7 +60,7 @@ function newId(label: string) {
 
 /** Pretend AI: writes a draft from the title, years and key skills. */
 function writeDraft(title: string, city: string, min: string, max: string, skills: string[]): Draft {
-  const years = min && max && min !== max ? `${min} to ${max} years` : `${min || max || "2"} years`;
+  const years = yearsRange(Number(min || max || "2"), Number(max || min || "2"));
   const place = city && city !== "Remote" ? `our team in ${city}` : "our team";
   const main = skills.slice(0, 2).join(" and ") || "this field";
   const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -70,6 +71,8 @@ function writeDraft(title: string, city: string, min: string, max: string, skill
       `We are looking for someone with ${years} of relevant experience who explains their work clearly and likes to learn.`,
     must: skills.slice(0, 3).map(capital),
     nice: [...skills.slice(3).map(capital), "Clear written English", "Experience at a company of a similar size"].slice(0, 3),
+    min,
+    max,
   };
 }
 
@@ -141,6 +144,8 @@ function JobForm({
   const [skills, setSkills] = useState("");
   const [aiError, setAiError] = useState<string>();
   const [aiYearsError, setAiYearsError] = useState<string>();
+  // The panel has its own years, so the form changes only when the draft is used.
+  const [aiYears, setAiYears] = useState({ min: "", max: "" });
   const aiMinRef = useRef<HTMLInputElement>(null);
   const [writing, setWriting] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -171,9 +176,9 @@ function JobForm({
       .map((s) => s.trim())
       .filter(Boolean);
     const yearsError =
-      form.min.trim() === "" || form.max.trim() === ""
+      aiYears.min.trim() === "" || aiYears.max.trim() === ""
         ? "Enter the fewest and the most years of experience."
-        : Number(form.max) < Number(form.min)
+        : Number(aiYears.max) < Number(aiYears.min)
           ? "The most years can’t be less than the fewest."
           : undefined;
     const skillsError = list.length ? undefined : "Add at least one key skill, such as React or bookkeeping.";
@@ -185,7 +190,7 @@ function JobForm({
     setDraft(null);
     setTimeout(() => {
       setWriting(false);
-      setDraft(writeDraft(form.title.trim(), form.city.trim(), form.min, form.max, list));
+      setDraft(writeDraft(form.title.trim(), form.city.trim(), aiYears.min, aiYears.max, list));
     }, 1100);
   }
 
@@ -193,11 +198,13 @@ function JobForm({
     if (!draft) return;
     setForm((f) => ({
       ...f,
+      min: draft.min,
+      max: draft.max,
       description: draft.description,
       must: draft.must.map((label) => ({ id: newId(label), label })),
       nice: draft.nice.map((label) => ({ id: newId(label), label })),
     }));
-    setErrors((e) => ({ ...e, description: undefined, must: undefined }));
+    setErrors((e) => ({ ...e, years: undefined, description: undefined, must: undefined }));
     setDraft(null);
     setAiOpen(false);
     setDraftUsed(true);
@@ -279,6 +286,7 @@ function JobForm({
         ) : null}
         {hasTitle && aiReady && !aiOpen ? (
           <Button variant="secondary" size="sm" className="self-start" onClick={() => {
+            setAiYears({ min: form.min, max: form.max });
             setAiOpen(true);
             requestAnimationFrame(() => (form.min ? skillsRef : aiMinRef).current?.focus());
           }}>
@@ -319,20 +327,20 @@ function JobForm({
                 <YearsInput
                   inputRef={aiMinRef}
                   label="Fewest years"
-                  value={form.min}
+                  value={aiYears.min}
                   invalid={Boolean(aiYearsError)}
                   onChange={(v) => {
-                    update("min", v);
+                    setAiYears((y) => ({ ...y, min: v }));
                     setAiYearsError(undefined);
                   }}
                 />
                 <span className="text-muted">to</span>
                 <YearsInput
                   label="Most years"
-                  value={form.max}
+                  value={aiYears.max}
                   invalid={Boolean(aiYearsError)}
                   onChange={(v) => {
-                    update("max", v);
+                    setAiYears((y) => ({ ...y, max: v }));
                     setAiYearsError(undefined);
                   }}
                 />
