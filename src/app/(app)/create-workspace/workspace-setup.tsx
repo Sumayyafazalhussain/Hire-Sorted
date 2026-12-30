@@ -216,8 +216,9 @@ export function WorkspaceSetup() {
               Connect the inbox where CVs arrive
             </h1>
             <p className="mt-2 text-muted">
-              HireSorted lists the emails with CVs so you can import them for a job. It only reads
-              your mail. It never deletes, moves or marks anything.
+              HireSorted lists the emails with CVs so you can import them for a job. It reads your
+              mail and leaves it as it is. Moving emails to Trash stays off unless you turn it on in
+              Settings.
             </p>
           </div>
 
