@@ -10,8 +10,8 @@ export type AiProvider = {
   /** Short name for messages, such as "Claude". */
   short: string;
   company: string;
-  /** How this company's keys begin, for spotting a key pasted under the wrong company. */
-  prefix: string;
+  /** How this company's keys can begin, for spotting a key pasted under the wrong company. */
+  prefixes: readonly string[];
   /** Where to create a key, in a sentence, and the page it is on. */
   howTo: string;
   keyPage: { label: string; href: string };
@@ -23,7 +23,7 @@ export const aiProviders: readonly AiProvider[] = [
     label: "OpenAI",
     short: "OpenAI",
     company: "OpenAI",
-    prefix: "sk-",
+    prefixes: ["sk-"],
     howTo: "Sign in to the OpenAI platform, open API keys and create a new secret key.",
     keyPage: { label: "platform.openai.com", href: "https://platform.openai.com/api-keys" },
   },
@@ -32,7 +32,7 @@ export const aiProviders: readonly AiProvider[] = [
     label: "Claude, by Anthropic",
     short: "Claude",
     company: "Anthropic",
-    prefix: "sk-ant-",
+    prefixes: ["sk-ant-"],
     howTo: "Sign in to the Claude Console, open API keys and create a key.",
     keyPage: { label: "platform.claude.com", href: "https://platform.claude.com/" },
   },
@@ -41,7 +41,8 @@ export const aiProviders: readonly AiProvider[] = [
     label: "Gemini, by Google",
     short: "Gemini",
     company: "Google",
-    prefix: "AIza",
+    // Older Google keys start with "AIza", newer ones with "AQ.".
+    prefixes: ["AIza", "AQ."],
     howTo: "Sign in to Google AI Studio and choose Get API key.",
     keyPage: { label: "aistudio.google.com", href: "https://aistudio.google.com/apikey" },
   },
@@ -51,10 +52,21 @@ export function providerById(id: AiProviderId): AiProvider {
   return aiProviders.find((p) => p.id === id) ?? aiProviders[0];
 }
 
+/** The start of a key, as HR reads it on a choice: "sk-", or "AIza or AQ.". */
+export function prefixList(provider: AiProvider) {
+  return provider.prefixes.join(" or ");
+}
+
+/** The start this company's key begins with, if it begins with one of them. */
+export function keyStart(provider: AiProvider, key: string): string | undefined {
+  return provider.prefixes.find((prefix) => key.startsWith(prefix));
+}
+
 /** Which company a pasted key seems to come from, if any. */
 export function guessProvider(key: string): AiProvider | undefined {
-  // Claude keys also start with "sk-", so the longest prefix wins.
-  return [...aiProviders].sort((a, b) => b.prefix.length - a.prefix.length).find((p) => key.startsWith(p.prefix));
+  // Claude keys also start with "sk-", so the longest start wins.
+  const starts = aiProviders.flatMap((p) => p.prefixes.map((prefix) => ({ p, prefix })));
+  return starts.sort((a, b) => b.prefix.length - a.prefix.length).find((s) => key.startsWith(s.prefix))?.p;
 }
 
 /** Checks a pasted key before it is tested. Returns what is wrong, in words HR can act on. */
@@ -70,14 +82,15 @@ export function checkAiKey(providerId: AiProviderId, raw: string): string | unde
   if (guess && guess.id !== provider.id) {
     return `This looks like a key from ${guess.company}. Choose ${guess.label} above, or paste your ${provider.company} key.`;
   }
-  if (!key.startsWith(provider.prefix)) {
-    return `${provider.company} keys start with “${provider.prefix}”. Check that you copied the whole key.`;
+  if (!keyStart(provider, key)) {
+    const starts = provider.prefixes.map((prefix) => `“${prefix}”`).join(" or ");
+    return `${provider.company} keys start with ${starts}. Check that you copied the whole key.`;
   }
   if (key.length < 30) return "This key is too short. Check that you copied the whole key.";
   return undefined;
 }
 
 /** How a saved key is shown: its start and its last 4 characters, never the rest. */
-export function maskedKey(providerId: AiProviderId, keyEnd: string) {
-  return `${providerById(providerId).prefix}••••${keyEnd}`;
+export function maskedKey(start: string, keyEnd: string) {
+  return `${start}••••${keyEnd}`;
 }
