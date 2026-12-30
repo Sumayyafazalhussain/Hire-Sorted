@@ -6,27 +6,50 @@
 
 import { createContext, useContext, useMemo, useReducer, type ReactNode } from "react";
 import { resultFromSeed, resultsFromSeed } from "./candidates";
+import { fillIn, valuesFor } from "./emails";
 import {
   applications as seedApplications,
+  currentUser,
+  defaultSettings,
   defaultWorkspace,
+  emailTemplates,
   inboxEmails as seedEmails,
   jobs as seedJobs,
+  library as seedLibrary,
+  profiles as seedProfiles,
+  sentEmailSeeds,
   type Application,
   type CandidateStatus,
+  type EmailTemplate,
+  type FileType,
   type InboxEmail,
   type Job,
   type JobStatus,
+  type LibraryCv,
+  type Profile,
+  type SentEmail,
+  type Settings,
   type Workspace,
 } from "./fake-data";
+import { emailFromName, nameFromFile } from "./people";
 
 export type EmailOutcome = "imported" | "merged" | "unreadable" | "not-cv";
 export type StoredEmail = InboxEmail & { outcome?: EmailOutcome };
+export type User = { name: string; email: string };
 
 type State = {
+  user: User;
+  settings: Settings;
   workspace: Workspace;
   jobs: Job[];
   applications: Application[];
   emails: StoredEmail[];
+  /** CVs in All CVs that are not in any job yet. */
+  library: LibraryCv[];
+  /** What the AI read from each person's CV, by email address. */
+  profiles: Record<string, Profile>;
+  templates: EmailTemplate[];
+  sent: SentEmail[];
 };
 
 export type ImportPlan = {
@@ -41,12 +64,47 @@ export type ImportPlan = {
   noAttachment: number;
 };
 
+export type UploadFile = { name: string; type: FileType };
+
+export type UploadPlan = {
+  jobId: string | null;
+  newApplications: Application[];
+  newLibrary: LibraryCv[];
+  newProfiles: Record<string, Profile>;
+  /** People who were already in All CVs: one person, both CVs stored. */
+  merged: { email: string; name: string }[];
+  added: string[];
+};
+
+/** Everything HireSorted holds about one person, kept for Undo. */
+export type DeletedPerson = {
+  applications: Application[];
+  library: LibraryCv[];
+  profile?: Profile;
+  sent: SentEmail[];
+};
+
+export type NewEmail = Omit<SentEmail, "id" | "status" | "daysAgo" | "time">;
+
 type Action =
   | { type: "setStatus"; changes: Record<string, CandidateStatus> }
   | { type: "saveJob"; job: Job }
   | { type: "setJobStatus"; jobId: string; status: JobStatus }
   | { type: "applyImport"; plan: ImportPlan }
-  | { type: "setWorkspace"; workspace: Workspace };
+  | { type: "setWorkspace"; workspace: Workspace }
+  | { type: "setUser"; user: User }
+  | { type: "setSettings"; settings: Settings }
+  | { type: "addApplication"; application: Application }
+  | { type: "applyUpload"; plan: UploadPlan }
+  | { type: "deletePerson"; email: string }
+  | { type: "restorePerson"; person: DeletedPerson; email: string }
+  | { type: "saveTemplate"; template: EmailTemplate }
+  | { type: "deleteTemplate"; id: string }
+  | { type: "insertTemplate"; template: EmailTemplate; index: number }
+  | { type: "queueEmails"; emails: SentEmail[] }
+  | { type: "setEmailStatus"; ids: string[]; status: SentEmail["status"]; onlyIf?: SentEmail["status"] }
+  | { type: "cancelEmails"; ids: string[] }
+  | { type: "resetWorkspace" };
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
@@ -102,6 +160,94 @@ function reducer(state: State, action: Action): State {
     }
     case "setWorkspace":
       return { ...state, workspace: action.workspace };
+    case "setUser":
+      return { ...state, user: action.user };
+    case "setSettings":
+      return { ...state, settings: action.settings };
+    case "addApplication":
+      return {
+        ...state,
+        applications: [action.application, ...state.applications],
+        library: state.library.filter((cv) => cv.email !== action.application.email),
+      };
+    case "applyUpload": {
+      const { plan } = action;
+      const merged = new Set(plan.merged.map((m) => m.email));
+      const joining = new Set(plan.newApplications.map((a) => a.email));
+      return {
+        ...state,
+        applications: [
+          ...plan.newApplications,
+          ...state.applications.map((a) => (merged.has(a.email) ? { ...a, cvCount: a.cvCount + 1 } : a)),
+        ],
+        library: [
+          ...plan.newLibrary,
+          ...state.library
+            .filter((cv) => !joining.has(cv.email))
+            .map((cv) => (merged.has(cv.email) ? { ...cv, cvCount: cv.cvCount + 1 } : cv)),
+        ],
+        profiles: { ...state.profiles, ...plan.newProfiles },
+      };
+    }
+    case "deletePerson": {
+      const profiles = { ...state.profiles };
+      delete profiles[action.email];
+      const appIds = new Set(state.applications.filter((a) => a.email === action.email).map((a) => a.id));
+      return {
+        ...state,
+        applications: state.applications.filter((a) => a.email !== action.email),
+        library: state.library.filter((cv) => cv.email !== action.email),
+        profiles,
+        sent: state.sent.filter((s) => !appIds.has(s.applicationId) && s.to.email !== action.email),
+      };
+    }
+    case "restorePerson":
+      return {
+        ...state,
+        applications: [...action.person.applications, ...state.applications],
+        library: [...action.person.library, ...state.library],
+        profiles: action.person.profile
+          ? { ...state.profiles, [action.email]: action.person.profile }
+          : state.profiles,
+        sent: [...action.person.sent, ...state.sent],
+      };
+    case "saveTemplate": {
+      const exists = state.templates.some((t) => t.id === action.template.id);
+      return {
+        ...state,
+        templates: exists
+          ? state.templates.map((t) => (t.id === action.template.id ? action.template : t))
+          : [...state.templates, action.template],
+      };
+    }
+    case "deleteTemplate":
+      return { ...state, templates: state.templates.filter((t) => t.id !== action.id) };
+    case "insertTemplate": {
+      const templates = [...state.templates];
+      templates.splice(action.index, 0, action.template);
+      return { ...state, templates };
+    }
+    case "queueEmails":
+      return { ...state, sent: [...action.emails, ...state.sent] };
+    case "setEmailStatus": {
+      const ids = new Set(action.ids);
+      return {
+        ...state,
+        sent: state.sent.map((s) =>
+          ids.has(s.id) && (!action.onlyIf || s.status === action.onlyIf) ? { ...s, status: action.status } : s,
+        ),
+      };
+    }
+    case "cancelEmails": {
+      // Only emails still waiting to go out can be cancelled.
+      const ids = new Set(action.ids);
+      return { ...state, sent: state.sent.filter((s) => !(ids.has(s.id) && s.status === "sending")) };
+    }
+    case "resetWorkspace":
+      return {
+        ...emptyState(),
+        user: state.user,
+      };
   }
 }
 
@@ -174,6 +320,109 @@ export function planImport(state: State, emailIds: string[], jobId: string): Imp
   return plan;
 }
 
+// Pretend AI: what it "reads" from an uploaded CV. The same file always
+// gives the same person.
+const roles = [
+  "Executive at Ravi Textiles",
+  "Coordinator at Saddar Motors",
+  "Assistant at Clifton Clinics",
+  "Officer at Margalla Foods",
+  "Associate at Indus Digital",
+  "Team member at Bazaar Hub",
+];
+const cities = ["Lahore", "Karachi", "Islamabad", "Rawalpindi", "Faisalabad", "Multan"];
+
+/**
+ * Invented names for CVs whose file name has no name in it, such as
+ * "scan-0042.jpg". The real AI reads the name from the CV itself.
+ */
+const readNames = ["Nida Farooq", "Usman Tariq", "Mahnoor Aslam", "Faisal Qureshi", "Saba Javed", "Danish Rafiq", "Amna Yousaf", "Haris Mehmood"];
+
+function seedOf(text: string) {
+  let h = 0;
+  for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h;
+}
+
+/** Works out what uploading these files would do. */
+/** An invented name nobody in the workspace has, so it never merges by mistake. */
+function inventName(key: string, state: State, taken: Set<string>) {
+  const used = new Set([...state.applications, ...state.library].map((p) => p.name.toLowerCase()));
+  const start = seedOf(key) % readNames.length;
+  for (let k = 0; k < readNames.length; k++) {
+    const name = readNames[(start + k) % readNames.length];
+    if (!used.has(name.toLowerCase()) && !taken.has(name.toLowerCase())) return name;
+  }
+  return `${readNames[start]} ${taken.size + 2}`;
+}
+
+export function planUpload(state: State, files: UploadFile[], jobId: string | null): UploadPlan {
+  const job = jobId ? state.jobs.find((j) => j.id === jobId) : undefined;
+  const plan: UploadPlan = { jobId: job ? job.id : null, newApplications: [], newLibrary: [], newProfiles: {}, merged: [], added: [] };
+  const seen = new Set<string>();
+
+  files.forEach((file, i) => {
+    const found = nameFromFile(file.name);
+    const name = found || inventName(file.name + i, state, seen);
+    const lower = name.toLowerCase();
+    const known =
+      state.applications.find((a) => a.name.toLowerCase() === lower) ??
+      state.library.find((cv) => cv.name.toLowerCase() === lower);
+
+    // Someone already in All CVs: keep one person and store both CVs.
+    if (known || seen.has(lower)) {
+      const email = known?.email ?? emailFromName(name);
+      if (!plan.merged.some((m) => m.email === email)) plan.merged.push({ email, name });
+      if (known && job && !state.applications.some((a) => a.email === email && a.jobId === job.id)) {
+        const base = state.applications.find((a) => a.email === email) ?? state.library.find((cv) => cv.email === email);
+        if (base && !plan.newApplications.some((a) => a.email === email)) {
+          plan.newApplications.push({
+            id: `up-${seedOf(email + job.id)}`,
+            name: base.name,
+            email,
+            currentRole: base.currentRole,
+            city: base.city,
+            years: base.years,
+            jobId: job.id,
+            results: resultsFromSeed(email, job),
+            status: "new",
+            importedDaysAgo: 0,
+            cvCount: base.cvCount + 1,
+          });
+        }
+      }
+      return;
+    }
+
+    seen.add(lower);
+    const seed = seedOf(file.name);
+    const email = emailFromName(name);
+    const person = {
+      name,
+      email,
+      currentRole: roles[seed % roles.length],
+      city: cities[(seed >>> 3) % cities.length],
+      years: (seed >>> 5) % 7,
+      importedDaysAgo: 0,
+      scanned: file.type === "image",
+      cvCount: 1,
+    };
+    plan.added.push(name);
+    plan.newProfiles[email] = {
+      education: "Not stated in the CV",
+      level: null,
+      skills: job ? job.requirements.filter((_, r) => resultsFromSeed(email, job)[r] === "met").map((r) => r.label).slice(0, 5) : [],
+      file: { name: file.name, type: file.type, source: "upload" },
+    };
+    if (job) {
+      plan.newApplications.push({ ...person, id: `up-${seed}`, jobId: job.id, results: resultsFromSeed(email, job), status: "new" });
+    } else {
+      plan.newLibrary.push({ ...person, id: `lib-${seed}` });
+    }
+  });
+  return plan;
+}
+
 type Store = State & {
   setStatus: (changes: Record<string, CandidateStatus>) => void;
   saveJob: (job: Job) => void;
@@ -181,16 +430,85 @@ type Store = State & {
   planImport: (emailIds: string[], jobId: string) => ImportPlan;
   applyImport: (plan: ImportPlan) => void;
   setWorkspace: (workspace: Workspace) => void;
+  setUser: (user: User) => void;
+  setSettings: (settings: Settings) => void;
+  /** Adds someone from All CVs to a job, where the AI scores their CV. */
+  addToJob: (email: string, jobId: string) => Application | undefined;
+  planUpload: (files: UploadFile[], jobId: string | null) => UploadPlan;
+  applyUpload: (plan: UploadPlan) => void;
+  deletePerson: (email: string) => DeletedPerson;
+  restorePerson: (email: string, person: DeletedPerson) => void;
+  saveTemplate: (template: EmailTemplate) => void;
+  deleteTemplate: (id: string) => { template: EmailTemplate; index: number } | undefined;
+  restoreTemplate: (template: EmailTemplate, index: number) => void;
+  /** Queues emails. They go out a few seconds apart, so there is time to undo. */
+  sendEmails: (emails: NewEmail[]) => string[];
+  cancelEmails: (ids: string[]) => void;
+  retryEmail: (id: string) => void;
+  resetWorkspace: () => void;
 };
 
 const StoreContext = createContext<Store | null>(null);
 
+function buildSent(): SentEmail[] {
+  return sentEmailSeeds.flatMap((seed) => {
+    const app = seedApplications.find((a) => a.id === seed.applicationId);
+    const job = seedJobs.find((j) => j.id === app?.jobId);
+    const template = emailTemplates.find((t) => t.id === seed.templateId);
+    if (!app || !job) return [];
+    const values = valuesFor(app, job, defaultWorkspace.name, currentUser.name);
+    return [
+      {
+        id: seed.id,
+        applicationId: app.id,
+        to: { name: app.name, email: app.email },
+        jobId: job.id,
+        templateId: seed.templateId,
+        source: seed.source,
+        subject: fillIn(seed.subject ?? template?.subject ?? "", values),
+        body: fillIn(seed.body ?? template?.body ?? "", values),
+        daysAgo: seed.daysAgo,
+        time: seed.time,
+        status: seed.status,
+      },
+    ];
+  });
+}
+
+function emptyState(): State {
+  return {
+    user: { name: currentUser.name, email: currentUser.email },
+    settings: defaultSettings,
+    workspace: { name: "", industry: "", size: "", country: "Pakistan", inbox: { mode: "manual", email: "" } },
+    jobs: [],
+    applications: [],
+    emails: [],
+    library: [],
+    profiles: {},
+    templates: emailTemplates.filter((t) => t.builtIn),
+    sent: [],
+  };
+}
+
 const initialState: State = {
+  user: { name: currentUser.name, email: currentUser.email },
+  settings: defaultSettings,
   workspace: defaultWorkspace,
   jobs: seedJobs,
   applications: seedApplications,
   emails: seedEmails.map((e) => (e.imported ? { ...e, outcome: "imported" as const } : e)),
+  library: seedLibrary,
+  profiles: seedProfiles,
+  templates: emailTemplates,
+  sent: buildSent(),
 };
+
+function nowTime() {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+let emailCounter = 0;
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
@@ -203,6 +521,77 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       planImport: (emailIds, jobId) => planImport(state, emailIds, jobId),
       applyImport: (plan) => dispatch({ type: "applyImport", plan }),
       setWorkspace: (workspace) => dispatch({ type: "setWorkspace", workspace }),
+      setUser: (user) => dispatch({ type: "setUser", user }),
+      setSettings: (settings) => dispatch({ type: "setSettings", settings }),
+      addToJob: (email, jobId) => {
+        const job = state.jobs.find((j) => j.id === jobId);
+        const base = state.applications.find((a) => a.email === email) ?? state.library.find((cv) => cv.email === email);
+        if (!job || !base || state.applications.some((a) => a.email === email && a.jobId === jobId)) return undefined;
+        const application: Application = {
+          id: `add-${seedOf(email + jobId)}`,
+          name: base.name,
+          email,
+          currentRole: base.currentRole,
+          city: base.city,
+          years: base.years,
+          jobId,
+          results: resultsFromSeed(email, job),
+          status: "new",
+          importedDaysAgo: 0,
+          scanned: base.scanned,
+          cvCount: base.cvCount,
+        };
+        dispatch({ type: "addApplication", application });
+        return application;
+      },
+      planUpload: (files, jobId) => planUpload(state, files, jobId),
+      applyUpload: (plan) => dispatch({ type: "applyUpload", plan }),
+      deletePerson: (email) => {
+        const appIds = new Set(state.applications.filter((a) => a.email === email).map((a) => a.id));
+        const person: DeletedPerson = {
+          applications: state.applications.filter((a) => a.email === email),
+          library: state.library.filter((cv) => cv.email === email),
+          profile: state.profiles[email],
+          sent: state.sent.filter((s) => appIds.has(s.applicationId) || s.to.email === email),
+        };
+        dispatch({ type: "deletePerson", email });
+        return person;
+      },
+      restorePerson: (email, person) => dispatch({ type: "restorePerson", email, person }),
+      saveTemplate: (template) => dispatch({ type: "saveTemplate", template }),
+      deleteTemplate: (id) => {
+        const index = state.templates.findIndex((t) => t.id === id);
+        if (index < 0) return undefined;
+        dispatch({ type: "deleteTemplate", id });
+        return { template: state.templates[index], index };
+      },
+      restoreTemplate: (template, index) => dispatch({ type: "insertTemplate", template, index }),
+      sendEmails: (emails) => {
+        const time = nowTime();
+        const queued: SentEmail[] = emails.map((email) => ({
+          ...email,
+          id: `sent-${++emailCounter}`,
+          status: "sending",
+          daysAgo: 0,
+          time,
+        }));
+        dispatch({ type: "queueEmails", emails: queued });
+        // Nothing real is sent yet. They go out one by one after the Undo
+        // message has had time to show.
+        queued.forEach((email, i) => {
+          setTimeout(
+            () => dispatch({ type: "setEmailStatus", ids: [email.id], status: "sent", onlyIf: "sending" }),
+            7000 + i * 1200,
+          );
+        });
+        return queued.map((e) => e.id);
+      },
+      cancelEmails: (ids) => dispatch({ type: "cancelEmails", ids }),
+      retryEmail: (id) => {
+        dispatch({ type: "setEmailStatus", ids: [id], status: "sending" });
+        setTimeout(() => dispatch({ type: "setEmailStatus", ids: [id], status: "sent", onlyIf: "sending" }), 2500);
+      },
+      resetWorkspace: () => dispatch({ type: "resetWorkspace" }),
     }),
     [state],
   );
