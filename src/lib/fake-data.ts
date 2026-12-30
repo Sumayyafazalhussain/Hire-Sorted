@@ -302,3 +302,181 @@ export const inboxEmails: InboxEmail[] = [
   // A CV for a job we don't have: filtered out when a job is chosen
   { id: "e22", from: { name: "Areej Malik", email: "areej.malik@example.com" }, subject: "Application for Graphic Designer", daysAgo: 5, time: "10:10", attachments: [pdf("Areej_Portfolio.pdf")], jobId: null, match: null, imported: false },
 ];
+
+// ---------------------------------------------------------------------------
+// All CVs: what the AI reads from each CV, beyond the job requirements.
+
+export type EducationLevel = "school" | "bachelor" | "master" | "professional";
+
+export const educationLabels: Record<EducationLevel, string> = {
+  school: "Matric or intermediate",
+  bachelor: "Bachelor’s degree",
+  master: "Master’s degree",
+  professional: "Professional, such as ACCA",
+};
+
+export type CvFile = { name: string; type: FileType; source: "email" | "upload" };
+
+/** Details read from a person's CV. Kept per person, not per job. */
+export type Profile = {
+  education: string;
+  level: EducationLevel | null;
+  skills: string[];
+  file: CvFile;
+};
+
+const fromEmail = (name: string, type: FileType = "pdf"): CvFile => ({ name, type, source: "email" });
+const uploaded = (name: string, type: FileType = "pdf"): CvFile => ({ name, type, source: "upload" });
+
+/** Keyed by email address, because one person can apply for several jobs. */
+export const profiles: Record<string, Profile> = {
+  "hira.baig@example.com": { education: "BS Computer Science, University of the Punjab, 2021", level: "bachelor", skills: ["React", "Node.js", "MongoDB", "TypeScript", "Git"], file: fromEmail("Hira_Baig_CV.pdf") },
+  "usman.qureshi@example.com": { education: "BS Software Engineering, NUST, 2019", level: "bachelor", skills: ["Node.js", "React", "MongoDB", "AWS", "Docker", "Git"], file: fromEmail("Usman_Qureshi_CV.pdf") },
+  "areeba.khalid@example.com": { education: "BS Computer Science, University of Karachi, 2022", level: "bachelor", skills: ["React", "MongoDB", "REST APIs", "TypeScript", "Figma"], file: fromEmail("Areeba Khalid - CV.docx", "word") },
+  "talha.rehman@example.com": { education: "BS Information Technology, UET Lahore, 2020", level: "bachelor", skills: ["Node.js", "Express", "MongoDB", "AWS", "Git"], file: fromEmail("Talha_Rehman_CV.pdf") },
+  "mahnoor.akhtar@example.com": { education: "BS Computer Science, Lahore College for Women University, 2023", level: "bachelor", skills: ["React", "Node.js", "REST APIs", "JavaScript"], file: fromEmail("Mahnoor_Akhtar_CV.pdf") },
+  "faraz.haider@example.com": { education: "BS Computer Science, Arid Agriculture University, 2024", level: "bachelor", skills: ["React", "REST APIs", "Git", "HTML and CSS"], file: fromEmail("Faraz_Haider_CV.pdf") },
+  "zainab.rafiq@example.com": { education: "MS Computer Science, LUMS, 2022", level: "master", skills: ["Node.js", "MongoDB", "REST APIs", "TypeScript", "Git"], file: fromEmail("Zainab Rafiq Resume.pdf") },
+  "iqra.naveed@example.com": { education: "BS Computer Science, Bahauddin Zakariya University, in progress", level: "school", skills: ["JavaScript", "HTML and CSS", "Git"], file: fromEmail("Iqra_Naveed_CV.pdf") },
+  "danish.mirza@example.com": { education: "Intermediate in Computer Science, Faisalabad, 2020", level: "school", skills: ["Computer support", "Networking", "Excel"], file: fromEmail("Danish_Mirza_scan.jpg", "image") },
+  "rabia.saleem@example.com": { education: "BBA, University of Karachi, 2023", level: "bachelor", skills: ["Recruitment", "HR software", "Excel", "Onboarding"], file: fromEmail("Rabia_Saleem_CV.pdf") },
+  "kamran.yousaf@example.com": { education: "MBA in Human Resources, University of Sindh, 2020", level: "master", skills: ["Recruitment", "Employee records", "Labour law", "Payroll"], file: fromEmail("Kamran_Yousaf_CV.pdf") },
+  "waleed.chaudhry@example.com": { education: "BBA, University of the Punjab, 2021", level: "bachelor", skills: ["Recruitment", "Interviewing", "Labour law", "Excel"], file: fromEmail("Waleed Chaudhry CV.docx", "word") },
+  "sobia.nadeem@example.com": { education: "BCom, University of Karachi, 2022", level: "bachelor", skills: ["Employee records", "Office admin", "HR software", "Excel"], file: fromEmail("Sobia_Nadeem_CV.pdf") },
+  "asad.butt@example.com": { education: "BBA, Karachi, in progress", level: "school", skills: ["Recruitment support", "Excel"], file: fromEmail("Asad_Butt_CV.pdf") },
+  "nimra.shafiq@example.com": { education: "BA, University of Karachi, 2023", level: "bachelor", skills: ["Customer service", "Excel"], file: fromEmail("Nimra_Shafiq_CV.pdf") },
+  "laiba.imtiaz@example.com": { education: "BCom (Hons), Islamabad, 2021", level: "bachelor", skills: ["Bookkeeping", "Bank reconciliations", "Sales tax", "QuickBooks", "Audit support"], file: fromEmail("Laiba_Imtiaz_CV.pdf") },
+  "junaid.aslam@example.com": { education: "BCom, Gordon College Rawalpindi, 2022", level: "bachelor", skills: ["Bookkeeping", "Bank reconciliations", "QuickBooks"], file: fromEmail("Junaid_Aslam_CV.pdf") },
+  "omer.farooq.malik@example.com": { education: "ACCA, 9 papers passed", level: "professional", skills: ["Bookkeeping", "Sales tax", "SAP Business One", "Audit support"], file: uploaded("Omer Farooq Malik CV.pdf") },
+  "mehwish.anjum@example.com": { education: "BCom, Allama Iqbal Open University, 2019", level: "bachelor", skills: ["Bookkeeping", "Bank reconciliations", "Tally"], file: fromEmail("Mehwish_Anjum_CV.docx", "word") },
+  "saad.hashmi@example.com": { education: "BCom, 2023. ACCA in progress", level: "bachelor", skills: ["Audit support", "Bank reconciliations", "Excel"], file: fromEmail("Saad_Hashmi_CV.pdf") },
+  "noor.ul.ain.sheikh@example.com": { education: "Intermediate in Commerce, Rawalpindi, 2022", level: "school", skills: ["Cash handling", "Excel"], file: fromEmail("Noor_ul_Ain_CV.pdf") },
+  "fatima.awan@example.com": { education: "BS Mass Communication, Kinnaird College, 2020", level: "bachelor", skills: ["Team leadership", "Zendesk", "English and Urdu writing", "Support KPIs", "Training"], file: fromEmail("Fatima_Awan_CV.pdf") },
+  "hamza.malik@example.com": { education: "BA, University of the Punjab, 2021", level: "bachelor", skills: ["Freshdesk", "Customer care", "Training"], file: fromEmail("Hamza_Malik_CV.pdf") },
+  "sara.imran@example.com": { education: "BBA, Lahore, 2023", level: "bachelor", skills: ["Ticketing", "Customer care", "English and Urdu writing"], file: fromEmail("Sara_Imran_CV.pdf") },
+  "bilal.anwar@example.com": { education: "Intermediate, Lahore, 2021", level: "school", skills: ["Phone support", "Freshdesk"], file: fromEmail("Bilal_Anwar_CV.pdf") },
+  "arsalan.khan@example.com": { education: "BCom, University of Karachi, 2016", level: "bachelor", skills: ["Stock control", "Team supervision", "Health and safety", "Forklift licence", "Cold chain"], file: uploaded("Arsalan_Khan_CV.pdf") },
+  "shahid.latif@example.com": { education: "Matric, Karachi, 2017", level: "school", skills: ["Stock keeping", "Excel"], file: fromEmail("Shahid_Latif_CV.pdf") },
+  "sana.ahmed@example.com": { education: "BBA, University of the Punjab, 2021", level: "bachelor", skills: ["Sales reports", "Excel", "Customer follow-up", "English and Urdu writing"], file: uploaded("Sana_Ahmed_Resume.docx", "word") },
+  "yasir.iqbal@example.com": { education: "BBA in Supply Chain, Karachi, 2019", level: "bachelor", skills: ["Stock control", "Excel stock reports", "Team supervision", "Cold chain"], file: uploaded("Yasir Iqbal CV.pdf") },
+};
+
+/** A CV kept in All CVs without being added to any job yet. */
+export type LibraryCv = Pick<
+  Application,
+  "id" | "name" | "email" | "currentRole" | "city" | "years" | "importedDaysAgo" | "scanned" | "cvCount"
+>;
+
+export const library: LibraryCv[] = [
+  { id: "l01", name: "Sana Ahmed", email: "sana.ahmed@example.com", currentRole: "Sales coordinator at Gulberg Traders", city: "Lahore", years: 3, importedDaysAgo: 12, cvCount: 1 },
+  { id: "l02", name: "Yasir Iqbal", email: "yasir.iqbal@example.com", currentRole: "Logistics coordinator at Port Qasim Movers", city: "Karachi", years: 5, importedDaysAgo: 26, cvCount: 1 },
+];
+
+// ---------------------------------------------------------------------------
+// Emails to candidates.
+
+export type TemplateKind = "shortlisted" | "rejected" | "saved" | "other";
+
+export type EmailTemplate = {
+  id: string;
+  name: string;
+  kind: TemplateKind;
+  subject: string;
+  body: string;
+  /** The three that come with every workspace. They can be edited, not deleted. */
+  builtIn: boolean;
+  editedDaysAgo: number;
+};
+
+export const emailTemplates: EmailTemplate[] = [
+  {
+    id: "t-shortlisted",
+    name: "Invite to interview",
+    kind: "shortlisted",
+    builtIn: true,
+    editedDaysAgo: 20,
+    subject: "Interview for {job_title} at {company}",
+    body: "Dear {first_name},\n\nThank you for applying for the {job_title} role at {company}. We enjoyed reading your CV and would like to invite you to an interview.\n\nPlease reply to this email with two or three times that suit you next week, and we will confirm one.\n\nKind regards,\n{your_name}\n{company}",
+  },
+  {
+    id: "t-rejected",
+    name: "Not going ahead",
+    kind: "rejected",
+    builtIn: true,
+    editedDaysAgo: 20,
+    subject: "Your application for {job_title}",
+    body: "Dear {first_name},\n\nThank you for your interest in the {job_title} role at {company}, and for the time you took to apply.\n\nAfter reviewing all applications, we have decided not to take your application further for this role. This was a difficult decision, as we received many strong CVs.\n\nWe wish you every success in your search.\n\nKind regards,\n{your_name}\n{company}",
+  },
+  {
+    id: "t-saved",
+    name: "Saved for a future role",
+    kind: "saved",
+    builtIn: true,
+    editedDaysAgo: 20,
+    subject: "Keeping your CV on file at {company}",
+    body: "Dear {first_name},\n\nThank you for applying for the {job_title} role. We are not moving ahead with your application for this position, but we were impressed by your experience and would like to keep your CV on file.\n\nWe will contact you if a suitable role opens up. If you would rather we did not keep your details, reply to this email and we will delete them.\n\nKind regards,\n{your_name}\n{company}",
+  },
+  {
+    id: "t-documents",
+    name: "Documents before joining",
+    kind: "other",
+    builtIn: false,
+    editedDaysAgo: 61,
+    subject: "Documents needed before you join {company}",
+    body: "Dear {first_name},\n\nCongratulations again on your offer for the {job_title} role. Before your first day, please send us:\n\n- A copy of your CNIC\n- Your last degree or certificate\n- Two passport-size photos\n\nYou can reply to this email with scans or photos.\n\nKind regards,\n{your_name}\n{company}",
+  },
+];
+
+export type SentStatus = "sending" | "sent" | "failed";
+export type EmailSource = "template" | "ai" | "own";
+
+export type SentEmail = {
+  id: string;
+  applicationId: string;
+  to: { name: string; email: string };
+  jobId: string;
+  templateId: string | null;
+  source: EmailSource;
+  subject: string;
+  body: string;
+  daysAgo: number;
+  time: string;
+  status: SentStatus;
+};
+
+/** Emails sent before "today". Template text is filled in by the store. */
+export const sentEmailSeeds: (Pick<SentEmail, "id" | "applicationId" | "templateId" | "source" | "daysAgo" | "time" | "status"> & {
+  subject?: string;
+  body?: string;
+})[] = [
+  { id: "s01", applicationId: "a03", templateId: "t-shortlisted", source: "template", daysAgo: 7, time: "10:14", status: "sent" },
+  { id: "s02", applicationId: "a12", templateId: "t-shortlisted", source: "template", daysAgo: 10, time: "15:40", status: "sent" },
+  { id: "s03", applicationId: "a16", templateId: "t-shortlisted", source: "template", daysAgo: 17, time: "09:05", status: "sent" },
+  {
+    id: "s04",
+    applicationId: "a04",
+    templateId: null,
+    source: "ai",
+    daysAgo: 19,
+    time: "12:30",
+    status: "sent",
+    subject: "{job_title}: a question about your Node.js work",
+    body: "Dear {first_name},\n\nThank you for applying for the {job_title} role at {company}. Before we decide on next steps, could you share a link to a Node.js project you are proud of, and tell us your notice period?\n\nA short reply to this email is all we need.\n\nKind regards,\n{your_name}\n{company}",
+  },
+  { id: "s05", applicationId: "a08", templateId: "t-rejected", source: "template", daysAgo: 21, time: "17:02", status: "sent" },
+  { id: "s06", applicationId: "a21", templateId: "t-rejected", source: "template", daysAgo: 34, time: "11:48", status: "failed" },
+  { id: "s07", applicationId: "a18", templateId: "t-saved", source: "template", daysAgo: 44, time: "14:15", status: "sent" },
+  { id: "s08", applicationId: "a27", templateId: "t-rejected", source: "template", daysAgo: 57, time: "10:00", status: "sent" },
+  { id: "s09", applicationId: "a26", templateId: "t-documents", source: "template", daysAgo: 59, time: "16:20", status: "sent" },
+];
+
+/** Bulk emails go out slowly, with a limit per day. */
+export const DAILY_EMAIL_LIMIT = 200;
+
+export const defaultSettings = {
+  /** Unused candidates are deleted after this many months. */
+  retentionMonths: 12,
+  twoStep: false,
+};
+
+export type Settings = typeof defaultSettings;
