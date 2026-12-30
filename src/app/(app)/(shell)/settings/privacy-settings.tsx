@@ -1,13 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useId, useState, useTransition } from "react";
 import { TrashIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { SelectField, TextField } from "@/components/ui/fields";
+import { FieldError, SelectField, TextField } from "@/components/ui/fields";
 import { useToast } from "@/components/ui/toast";
 import { useStore } from "@/lib/store";
+import { deleteWorkspace as deleteWorkspaceOnServer, saveRetention } from "./actions";
 import { SettingsPanel } from "./settings-panel";
 
 const retentionOptions = [
@@ -24,20 +25,43 @@ export function PrivacySettings() {
   const toast = useToast();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [typed, setTyped] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string>();
+  const [busy, startDeleting] = useTransition();
+  const [savingRetention, startSavingRetention] = useTransition();
   const noteId = useId();
   const matches = typed.trim().toLowerCase() === workspace.name.trim().toLowerCase();
 
   function deleteWorkspace() {
-    setBusy(true);
-    setTimeout(() => {
-      store.resetWorkspace();
-      setBusy(false);
+    if (busy) return;
+    setDeleteError(undefined);
+    startDeleting(async () => {
+      const result = await deleteWorkspaceOnServer({ typedName: typed });
+      if (!result.done) {
+        setDeleteError(result.error ?? "We couldn’t delete the workspace. Try again in a minute.");
+        return;
+      }
+      const name = workspace.name;
       setDeleteOpen(false);
       setTyped("");
+      store.resetWorkspace();
       router.push("/create-workspace");
-      toast({ message: `${workspace.name} was deleted, with every CV in it.` });
-    }, 900);
+      toast({ message: `${name} was deleted, with every CV in it.` });
+    });
+  }
+
+  function changeRetention(months: number) {
+    const before = settings.retentionMonths;
+    // Show the choice straight away, and put it back if saving fails.
+    setSettings({ ...settings, retentionMonths: months });
+    startSavingRetention(async () => {
+      const result = await saveRetention({ months });
+      if (result.error) {
+        setSettings({ ...settings, retentionMonths: before });
+        toast({ message: result.error });
+        return;
+      }
+      toast({ message: `CVs are now kept for ${months} months.` });
+    });
   }
 
   return (
@@ -50,11 +74,8 @@ export function PrivacySettings() {
           label="Keep CVs for"
           value={String(settings.retentionMonths)}
           aria-describedby={noteId}
-          onChange={(e) => {
-            const months = Number(e.target.value);
-            setSettings({ ...settings, retentionMonths: months });
-            toast({ message: `CVs are now kept for ${months} months.` });
-          }}
+          disabled={savingRetention}
+          onChange={(e) => changeRetention(Number(e.target.value))}
           className="sm:max-w-xs"
         >
           {retentionOptions.map((o) => (
@@ -97,8 +118,10 @@ export function PrivacySettings() {
         confirmDisabled={!matches}
         onConfirm={deleteWorkspace}
         onCancel={() => {
+          if (busy) return;
           setDeleteOpen(false);
           setTyped("");
+          setDeleteError(undefined);
         }}
       >
         <p>Every job, CV, score, email and template is deleted. Your login stays, so you can start a new workspace.</p>
@@ -106,7 +129,10 @@ export function PrivacySettings() {
           label={`Type ${workspace.name} to confirm`}
           autoComplete="off"
           value={typed}
-          onChange={(e) => setTyped(e.target.value)}
+          onChange={(e) => {
+            setTyped(e.target.value);
+            setDeleteError(undefined);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
@@ -114,6 +140,9 @@ export function PrivacySettings() {
             }
           }}
         />
+        <div role="alert" className="empty:hidden">
+          {deleteError ? <FieldError>{deleteError}</FieldError> : null}
+        </div>
       </ConfirmDialog>
     </div>
   );
