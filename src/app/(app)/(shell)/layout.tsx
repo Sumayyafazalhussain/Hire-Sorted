@@ -1,5 +1,6 @@
 import { PhoneHeader, PhoneTabs } from "@/components/app-shell/phone-nav";
 import { Sidebar } from "@/components/app-shell/sidebar";
+import { pageWidth } from "@/lib/page-width";
 
 // Every screen after login: a menu on the left on a laptop or tablet,
 // and a top bar with tabs along the bottom on a phone.
@@ -17,7 +18,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <PhoneHeader />
         <main
           id="content"
-          className="mx-auto w-full max-w-[1200px] flex-1 px-4 pb-28 pt-6 sm:px-6 md:px-8 md:pb-12 md:pt-8"
+          className={`${pageWidth} flex-1 pb-28 pt-6 md:pb-12 md:pt-8`}
         >
           {children}
         </main>
