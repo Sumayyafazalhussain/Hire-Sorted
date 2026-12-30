@@ -313,7 +313,7 @@ export function ScreeningView() {
               className={`min-w-0 ${phoneDetail ? "" : "hidden md:block"}`}
             >
               <div className="mb-3 flex items-center justify-between gap-2 md:hidden">
-                <Button variant="quiet" size="sm" className="-ml-3" onClick={backToList}>
+                <Button variant="quiet" size="sm" className="-ml-2 sm:-ml-3" onClick={backToList}>
                   <ArrowLeftIcon width={18} height={18} />
                   Back to list
                 </Button>
