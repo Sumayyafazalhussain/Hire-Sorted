@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type DragEvent } from "react";
+import { AiKeyNotice, useAiReady } from "@/components/ai-key-notice";
 import { AlertIcon, CheckIcon, CloseIcon, FileIcon, ImageFileIcon, UploadIcon } from "@/components/icons";
 import { ProgressBar } from "@/components/ui/bits";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -70,6 +71,7 @@ export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => 
 
 function UploadBody({ step, setStep, onDone }: { step: Step; setStep: (s: Step) => void; onDone: () => void }) {
   const store = useStore();
+  const aiReady = useAiReady();
   const openJobs = store.jobs.filter((j) => j.status === "open");
   const inputRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
@@ -100,6 +102,7 @@ function UploadBody({ step, setStep, onDone }: { step: Step; setStep: (s: Step) 
   }
 
   function upload() {
+    if (!aiReady) return;
     if (ready.length === 0) {
       setError(files.length ? "None of these files can be uploaded. Choose PDF, Word or image files up to 10 MB." : "Choose at least one CV to upload.");
       return;
@@ -187,6 +190,9 @@ function UploadBody({ step, setStep, onDone }: { step: Step; setStep: (s: Step) 
 
   return (
     <div className="flex flex-col gap-6">
+      {/* Every uploaded CV is read by the AI, so there must be a key. */}
+      {aiReady ? null : <AiKeyNotice>No AI key is added, so uploaded CVs can’t be read.</AiKeyNotice>}
+
       {/* Drop files here on a laptop; on a phone the button opens the files or camera roll. */}
       <div
         onDragEnter={(e) => {
@@ -286,7 +292,7 @@ function UploadBody({ step, setStep, onDone }: { step: Step; setStep: (s: Step) 
         <Button variant="secondary" onClick={onDone}>
           Cancel
         </Button>
-        <Button onClick={upload}>
+        <Button onClick={upload} disabled={!aiReady}>
           <UploadIcon width={18} height={18} />
           {ready.length ? `Upload ${ready.length} ${ready.length === 1 ? "CV" : "CVs"}` : "Upload CVs"}
         </Button>
