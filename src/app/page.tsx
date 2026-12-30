@@ -193,7 +193,7 @@ export default function HomePage() {
               <LockIcon width={28} height={28} className="text-pen" />
               <h2 className="mt-4 text-[30px] font-bold leading-tight md:text-[34px]">Your inbox and candidates stay private</h2>
               <ul className="mt-6 flex flex-col gap-4 text-[17px] leading-relaxed text-ink-soft">
-                <Point>Your inbox is read over an encrypted connection. Nothing in it is deleted, moved or marked.</Point>
+                <Point>Your inbox is read over an encrypted connection. Nothing in it is deleted, moved or marked, unless an admin lets HR move chosen emails to Trash.</Point>
                 <Point>The inbox password is stored encrypted, never shown again, and deleted when you disconnect.</Point>
                 <Point>Each company’s data is kept apart by database rules, so no other company can see your candidates.</Point>
                 <Point>CV files are stored privately and open through links that expire after a few minutes.</Point>
