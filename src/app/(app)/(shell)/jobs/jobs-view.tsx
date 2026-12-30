@@ -8,7 +8,7 @@ import { Button, ButtonLink, linkClass } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { SearchField } from "@/components/ui/fields";
 import { useToast } from "@/components/ui/toast";
-import { formatDaysAgoInSentence } from "@/lib/candidates";
+import { formatDaysAgoInSentence, yearsRange } from "@/lib/candidates";
 import { TODAY, type Job, type JobStatus } from "@/lib/fake-data";
 import { useStore } from "@/lib/store";
 import { JobDialog } from "./job-dialog";
@@ -239,10 +239,7 @@ function JobCard({
   const must = job.requirements.filter((r) => r.kind === "must");
   const nice = job.requirements.filter((r) => r.kind === "nice");
   const closed = job.status === "closed";
-  const years =
-    job.experience.min === job.experience.max
-      ? `${job.experience.min} years`
-      : `${job.experience.min} to ${job.experience.max} years`;
+  const years = yearsRange(job.experience.min, job.experience.max);
 
   return (
     <li className="flex flex-col gap-4 rounded-2xl border border-line bg-paper p-4 transition-colors hover:border-line-strong md:p-5">
