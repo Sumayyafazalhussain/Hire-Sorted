@@ -50,7 +50,8 @@ export function ScreeningView() {
 
   const openJobs = jobs.filter((j) => j.status === "open");
   const closedJobs = jobs.filter((j) => j.status === "closed");
-  const job: Job | undefined = jobs.find((j) => j.id === params.get("job")) ?? openJobs[0];
+  // With every job closed, show a closed one rather than saying there are none.
+  const job: Job | undefined = jobs.find((j) => j.id === params.get("job")) ?? openJobs[0] ?? closedJobs[0];
 
   const all = job
     ? applications
@@ -160,13 +161,15 @@ export function ScreeningView() {
           <p className="mt-1 text-muted">Best match first. The AI suggests; you decide.</p>
         </div>
         <SelectField label="Job" value={job.id} onChange={(e) => chooseJob(e.target.value)} className="lg:w-80">
-          <optgroup label="Open jobs">
-            {openJobs.map((j) => (
-              <option key={j.id} value={j.id}>
-                {j.title} ({j.code})
-              </option>
-            ))}
-          </optgroup>
+          {openJobs.length ? (
+            <optgroup label="Open jobs">
+              {openJobs.map((j) => (
+                <option key={j.id} value={j.id}>
+                  {j.title} ({j.code})
+                </option>
+              ))}
+            </optgroup>
+          ) : null}
           {closedJobs.length ? (
             <optgroup label="Closed jobs">
               {closedJobs.map((j) => (
