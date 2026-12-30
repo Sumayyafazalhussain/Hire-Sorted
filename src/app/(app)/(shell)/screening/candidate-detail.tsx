@@ -58,7 +58,7 @@ export function CandidateDetail({
           </span>
           {c.savedEarlier ? <Badge tone="saved">Saved earlier</Badge> : null}
           {c.scanned ? <Badge>Scanned CV, read with text recognition</Badge> : null}
-          {c.cvCount > 1 ? <Badge tone="info">Sent {c.cvCount} CVs. Both are stored</Badge> : null}
+          {c.cvCount > 1 ? <Badge tone="info">Sent {c.cvCount} CVs. {c.cvCount === 2 ? "Both are" : "All are"} stored</Badge> : null}
         </div>
         {!inFilteredList ? (
           <p className="text-sm text-muted">This candidate is hidden by the filters on the list.</p>
