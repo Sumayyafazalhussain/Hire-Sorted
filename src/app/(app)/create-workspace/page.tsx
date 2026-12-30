@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/ui/brand";
+import { pageWidth } from "@/lib/page-width";
 import { WorkspaceSetup } from "./workspace-setup";
 
 export const metadata: Metadata = { title: "Set up your workspace" };
@@ -10,12 +11,12 @@ export const metadata: Metadata = { title: "Set up your workspace" };
 export default function CreateWorkspacePage() {
   return (
     <div className="flex min-h-dvh flex-col bg-desk">
-      <header className="px-5 py-5 sm:px-10">
+      <header className={`${pageWidth} py-5`}>
         <Link href="/" className="inline-flex rounded-md" aria-label="HireSorted home">
           <Logo />
         </Link>
       </header>
-      <main className="flex flex-1 items-start justify-center px-0 pb-10 sm:px-6 sm:pt-4">
+      <main className={`${pageWidth} flex flex-1 items-start justify-center pb-10 sm:pt-4`}>
         <WorkspaceSetup />
       </main>
     </div>
