@@ -20,8 +20,9 @@ This file records everything built so far, screen by screen, with the exact word
 10. [Known gaps found while writing this](#known-gaps-found-while-writing-this)
 11. [Testing done](#testing-done)
 12. [Supabase](#supabase)
-13. [Not built yet](#not-built-yet)
-14. [Project history](#project-history)
+13. [Step 3: Database and login](#step-3-database-and-login)
+14. [Not built yet](#not-built-yet)
+15. [Project history](#project-history)
 
 ## Where the project is
 
@@ -29,8 +30,14 @@ This file records everything built so far, screen by screen, with the exact word
 
 **Step 2 of 10, Supabase setup, is done.** The online Supabase project now has the database: 15 tables with their access rules, the encrypted inbox password and AI key, and a private storage bucket for CV files. A test with two invented companies passed all 40 checks on the online project, and Supabase's security advisor found no errors or warnings. The app has its two Supabase connections and a check page, but the screens still use the invented data in the browser: they start using the database in step 3. See [Supabase](#supabase).
 
+**Step 3 of 10, Database and login, is done.** Accounts are real now. People sign up with a 6-digit code sent by email, log in, log out, and reset a forgotten password from a link. Each person sets up one workspace, saved in the database, and Settings saves the name, the company details, how long to keep CVs and a new password, and deletes the workspace. Every app page and action checks on the server who is signed in. A new workspace starts empty: the other screens (jobs, inbox, CVs, screening, candidates, emails) aren't connected yet, so in development a switch fills them with the invented data. A test with two invented companies passed, and the test accounts were deleted afterwards. See [Step 3: Database and login](#step-3-database-and-login).
+
 ### What works now
 
+- Real accounts: sign up with a 6-digit code, log in, log out, forgot password and choosing a new password (see [Step 3](#step-3-database-and-login)).
+- Workspace setup, saved in the database: one workspace per person.
+- In Settings: your name, the company details, how long to keep CVs, changing your password and deleting the workspace, all saved in the database.
+- Every app page is locked: signed-out visitors go to log in, and people without a workspace go to setup.
 - Every screen, menu and link, on every screen size.
 - Every form, with its checks and error messages.
 - Filters, search and sorting, with counts that follow the filters.
@@ -42,9 +49,8 @@ This file records everything built so far, screen by screen, with the exact word
 
 | What | What happens now |
 | --- | --- |
-| Logging in | Any email address and password are accepted. You are always Ayesha Siddiqui at Chenab Logistics. |
-| Signup code | Any 6 digits are accepted. No email is sent. |
-| Reset password | No email is sent, and there is no page for choosing a new password yet. |
+| Jobs, Inbox, All CVs, AI screening, Candidates, Emails, the inbox and AI key settings | Not connected yet (steps 4 to 8). A new workspace shows them empty. In development, the "Invented data" switch fills them with the invented company's data. |
+| Change email and two-step sign-in | Shown in Settings as "Coming later". Two-step sign-in is needed before launch (step 9). |
 | Inbox | 26 invented emails to careers@example.com. No real mailbox is read. |
 | Reading and scoring CVs | No AI is called. Scores are worked out from invented requirement results. |
 | Draft with AI (jobs and emails) | The draft is written from a fixed pattern, after a short pretend wait. |
@@ -52,14 +58,15 @@ This file records everything built so far, screen by screen, with the exact word
 | Sending emails | The email is added to the Sent list. Nothing is sent. |
 | Testing an AI key | A pretend check of about 1 second. A key ending in `0000` is turned down; any other well-formed key works. |
 | Moving emails to Trash | Nothing in a real mailbox is moved. |
-| Remembering | Everything is kept in the browser's memory only, and **resets when the page is reloaded**. |
+| Remembering | Accounts, workspaces and the Settings above are saved in the database. Everything else (and all the invented data) is kept in the browser's memory only, and **resets when the page is reloaded**. |
 
 ## How to try it
 
 1. Open a terminal in the project folder and run `npm run dev`.
 2. Open http://localhost:3000 in a browser.
-3. Click **Log in**, type any email address and any password, and the Dashboard opens. To see the whole sign-up flow, use **Sign up** instead: any 6-digit code works on the "Check your email" page.
-4. Reload the page at any time to put all the invented data back.
+3. Click **Sign up** and create an account with an email address you can open. Supabase emails a 6-digit code; type it on the "Check your email" page, then set up the workspace (skip the inbox step for now).
+4. The new workspace is empty. To see the other screens with the invented data, turn on **Invented data** at the bottom of the side menu (or of the phone menu). It works only with `npm run dev`. Reloading puts the invented data back to how it started.
+5. Try **Log out**, **Forgot password?** on the login page, and **Settings**. More checks are listed under [How to check step 3](#how-to-check-step-3).
 
 ## Screens at a glance
 
@@ -197,7 +204,7 @@ Files: src/app/page.tsx
 
 ### Login, sign-up and password pages: shared frame
 
-The login, sign-up, check-your-email and reset-password pages share one frame.
+The login, sign-up, check-your-email, forgot-password and choose-a-new-password pages share one frame. Someone who is already logged in and opens log in, sign up, check your email or forgot password goes straight to the dashboard instead.
 
 #### Left side (all screens)
 
@@ -255,10 +262,14 @@ Checked when "Log in" is pressed:
 - The cursor moves to the email box if it has a problem, otherwise to the password box.
 - On this page the messages stay until "Log in" is pressed again (they do not disappear while typing).
 
-#### What happens next (simulated)
+#### What happens next
 
-- There is no real login yet: any email address in the right form and any password are accepted.
-- The button greys out and changes to "Logging in…", and the dashboard opens. The dashboard shows the invented workspace (Chenab Logistics, signed in as Ayesha Siddiqui), whatever email was typed.
+- The button greys out and changes to "Logging in…" while the server checks the email and password with Supabase.
+- Right: the dashboard opens, or workspace setup if the person hasn't set up a workspace yet.
+- Wrong email, wrong password, or an email with no account: one message, always the same, so nobody can find out who has an account: "The email or password is wrong. Check them and try again." The password box is emptied.
+- Right password but the email was never confirmed with its code: a new code is sent and the "Check your email" page opens.
+- Too many tries: "Too many tries. Wait a few minutes and try again." (the same whether or not the account exists).
+- Supabase can't be reached: "Something went wrong on our side. Try again in a minute."
 - When you leave the page, the password is cleared and the button returns to normal, so they are not there if you come back.
 
 Files: src/app/(auth)/login/page.tsx, src/app/(auth)/login/login-form.tsx
@@ -298,11 +309,14 @@ Everything is checked when "Create account" is pressed:
 - Each message disappears as soon as you start changing that field.
 - Any email address in the right form is accepted; there is no check that it is really a work address.
 
-#### What happens next (simulated)
+#### What happens next
 
-- Nothing is saved: there is no database yet.
-- The button greys out and changes to "Creating account…", and the "Check your email" page opens with the typed email address passed along so it can be shown there.
-- The name and password typed here are not used anywhere afterwards. (The workspace setup page welcomes the invented user "Ayesha" instead.)
+- The button greys out and changes to "Creating account…". The server checks everything again, then asks Supabase to create the account. Supabase emails a 6-digit code, and the "Check your email" page opens.
+- The email address is kept for an hour in a cookie that only the server can read (`hs_signup_email`), not in the page address.
+- The name is kept with the account and used later: workspace setup greets the person by it, and it becomes their name in the workspace.
+- An email that already has a confirmed account carries on to "Check your email" just the same, so the page never says who has an account. (No code arrives for it.)
+- Passwords longer than 72 characters get "Use 72 characters or fewer." Once Supabase's leaked-password check is turned on (see step 9), a password that has appeared in a data leak gets "This password has appeared in a data leak elsewhere. Choose a different one."
+- Too many tries: "Too many tries. Wait a few minutes and try again."
 - When you leave the page, both password boxes are cleared and the button returns to normal.
 
 Files: src/app/(auth)/signup/page.tsx, src/app/(auth)/signup/signup-form.tsx
@@ -314,7 +328,8 @@ Browser tab title: "Check your email | HireSorted". Reached after pressing "Crea
 #### What you see
 
 - Heading: "Check your email".
-- Text: "We sent a 6-digit code to **[email]**. Enter it below to finish creating your account." The email is the one typed on the sign-up page, in bold (long addresses wrap onto the next line). If the page is opened without an email (for example by typing the address directly), it says "your email address" instead. For a split second while the page loads, it may show "your email address" before the real one appears.
+- Text: "We sent a 6-digit code to **[email]**. Enter it below to finish creating your account." The email is the one typed on the sign-up page (read by the server from its cookie), in bold. Long addresses wrap onto the next line.
+- If the page is opened without signing up first, or after more than an hour, it says instead: "This page has expired. Sign up again to get a new code. If you already finished signing up, log in instead.", with the buttons **"Sign up again"** and **"Log in"**.
 - Label "6-digit code" above **six separate boxes**, one per digit, in a row. Large bold digits, centred.
 - Under the boxes, a hint: "You can paste the whole code at once."
 - A large full-width blue **"Verify email"** button.
@@ -346,17 +361,19 @@ Checked when "Verify email" is pressed (or when the last box is filled):
 - The message replaces the hint under the boxes. The empty boxes get a red border and a light red background, and the cursor moves to the first empty box.
 - The message goes away as soon as a digit is typed or pasted.
 
-#### Sending a new code (simulated)
+#### Sending a new code
 
-- Pressing "send a new code" empties all six boxes, puts the cursor in the first box and shows the message "We sent a new code. It may take a minute to arrive." (announced to screen readers).
-- The link is then replaced by a countdown, "send a new code in 30s", which counts down every second. At zero the link comes back. The "We sent a new code" message stays on screen.
-- No email is actually sent.
+- The link starts as a countdown, "send a new code in 60s", because a code was just sent and Supabase allows one email a minute to the same address. At zero the link comes back.
+- Pressing "send a new code" asks Supabase for a new code, empties all six boxes, puts the cursor in the first box and shows the message "We sent a new code. It may take a minute to arrive." (announced to screen readers). The countdown starts again from 60.
+- The message is the same whether or not an email really went out. Only "Too many tries. Wait a few minutes and try again." is shown differently.
 
-#### What happens next (simulated)
+#### What happens next
 
-- There is no real code: **any six digits are accepted** (for example 123456).
-- The button shows a spinning ring and "Checking the code…", the six boxes grey out, and after about half a second the workspace setup page opens.
-- When you leave the page, everything is reset: empty boxes, no message, no countdown, button back to normal.
+- The button shows a spinning ring and "Checking the code…" and the six boxes grey out while Supabase checks the code.
+- Right code: the account is confirmed, the person is logged in, the email cookie is removed and workspace setup opens.
+- Wrong or old code: "That code is wrong or has expired. Check the newest email, or send a new code." The boxes are emptied and the cursor goes to the first one.
+- Too many tries: "Too many tries. Wait a few minutes and try again."
+- When you leave the page, everything is reset: empty boxes, no message, button back to normal.
 
 Files: src/app/(auth)/verify-email/page.tsx, src/app/(auth)/verify-email/verify-form.tsx
 
@@ -381,16 +398,52 @@ Browser tab title: "Reset password | HireSorted". Reached from the "Forgot passw
 
 - The cursor moves back to the email box. The message disappears as soon as you start typing again.
 
-#### After pressing "Send reset link" (simulated)
+#### After pressing "Send reset link"
 
-- The form is replaced straight away (no waiting) by:
+- The button shows "Sending the link…" while the server asks Supabase to email a reset link. The link opens the "Choose a new password" page below.
+- Then the form is replaced by:
   - Heading: "Check your email".
-  - Text: "If there's an account for **[email]**, we've sent it a link to set a new password." The email is shown in bold.
+  - Text: "If there's an account for **[email]**, we've sent it a link to set a new password. The link works once." The email is shown in bold.
+  - "Nothing there? Check your spam folder, or wait a minute and ask again."
   - A large full-width white **"Back to log in"** button, which goes to the login page.
-- No email is sent, and there is no page yet for choosing a new password.
+- The same message shows whether or not the email has an account. Only "Too many tries. Wait a few minutes and try again." is different.
 - Leaving and coming back shows the form again, not the "Check your email" message.
 
 Files: src/app/(auth)/forgot-password/page.tsx, src/app/(auth)/forgot-password/forgot-password-form.tsx
+
+### Choose a new password (/reset-password)
+
+Browser tab title: "Choose a new password | HireSorted". Opened from the link in the reset email (`/reset-password?token_hash=…`). The page tells the browser not to pass its address on to other sites.
+
+#### What you see
+
+- A "Back to log in" link with a left arrow.
+- Heading: "Choose a new password".
+- Text: "Use one you don’t use anywhere else. You’ll be logged out on your other devices."
+- **New password** (with the eye button and the same two rules as sign-up, ticking green as you type) and **Type the new password again**.
+- A large full-width blue **"Save new password"** button ("Saving…" while busy).
+
+#### The link is used only when you save
+
+Some email scanners open links to check them before the person does. So opening the page uses nothing up: the link is checked with Supabase only when "Save new password" is pressed. If Supabase turns the new password down (for example "Choose a password you haven’t used here before."), the person can try another one straight away without a new email, for up to 15 minutes, on the same device.
+
+#### Messages
+
+| Problem | Message |
+|---|---|
+| New password empty | "Choose a new password." |
+| New password breaks a rule | "Choose a password that meets both rules below." |
+| Second box empty | "Type your new password again." |
+| The two differ | "The passwords don’t match. Type the same password in both boxes." |
+| Same as the old password | "Choose a password you haven’t used here before." |
+
+#### After saving
+
+- Done: heading "Your password is changed", with a **"Go to the dashboard"** button. The person is logged in on this device, and every other device is logged out.
+- A used or old link: heading "This link has expired", text "Each reset link works once, and only for a limited time. This one was already used or is too old. Ask for a new link and use the newest email.", and the buttons **"Send a new link"** (goes to forgot password) and **"Back to log in"**.
+- A link with its code missing: heading "This link isn’t complete", text "Part of the link is missing. Open it again from the email, or ask for a new one. Ask for a new link and use the newest email.", with the same two buttons.
+
+Files: src/app/(auth)/reset-password/page.tsx, src/app/(auth)/reset-password/reset-password-form.tsx, src/app/(auth)/actions.ts
 
 ### Set up your workspace (/create-workspace)
 
@@ -398,20 +451,21 @@ Browser tab title: "Set up your workspace | HireSorted". Two steps: company deta
 
 #### When you see it
 
-- After entering a code on the "Check your email" page.
-- After deleting the workspace in Settings (that empties all the invented data first, then opens this page).
-- Nothing forces anyone through this page: logging in goes straight to the dashboard, and the dashboard can be opened without finishing setup.
+- After entering the right code on the "Check your email" page.
+- After logging in, for someone who hasn't set up a workspace yet. Every app page sends them here until they do.
+- After deleting the workspace in Settings.
+- Someone who already has a workspace and opens this page goes to the dashboard: each person has one workspace.
 
 #### Page layout
 
-- Grey background with the logo at the top left (goes to the home page). There is no side menu or bottom menu on this page.
+- Grey background with the logo at the top left (goes to the home page) and **"Log out"** at the top right. There is no side menu or bottom menu on this page.
 - A white card, at most 600 pixels wide, centred.
 - **Step indicator** at the top of the card: "Step 1 of 2" or "Step 2 of 2", then two bars labelled "Company details" and "Connect email". Bars up to the current step are blue, the rest grey, and the current step's label is bold. Screen readers hear, for example, "Step 1 of 2: Company details".
 
 #### Step 1: Company details
 
 - Heading: "Set up your workspace".
-- Text: "Welcome, Ayesha. Tell us about the company you hire for. You can change this later in Settings." The first name comes from the signed-in person in the app's invented data (Ayesha Siddiqui, unless the name was changed in Settings). It is not the name typed on the sign-up page.
+- Text: "Welcome, [first name]. Tell us about the company you hire for. You can change this later in Settings." The first name is the one typed at sign-up (or the newest one saved in Settings).
 - Fields:
 
 | Field | Type | Starts as | Required? |
@@ -441,53 +495,18 @@ Messages, checked when "Continue" is pressed:
 #### Step 2: Connect email
 
 - Heading: "Connect the inbox where CVs arrive".
-- Text: "HireSorted lists the emails with CVs so you can import them for a job. It reads your mail and leaves it as it is. Moving emails to Trash stays off unless you turn it on in Settings."
-- **Two choice cards** (pick one; works by click or keyboard). The chosen card has a blue border, a light blue background, a blue icon and a filled round marker on the right.
-  - **"Connect an inbox"** (inbox icon): "Gmail or company email." Chosen at the start.
-  - **"I'll upload CVs manually for now"** (upload icon): "Connect an inbox later in Settings."
+- Text: "HireSorted will list the emails with CVs so you can import them for a job. It reads your mail and leaves it as it is."
+- A grey box with an inbox icon: **"Connecting an inbox comes in a later update"**, "Skip this step for now. You’ll be able to connect the inbox later in Settings." No app password is asked for: connecting the inbox comes in step 5.
+- Bottom of the card: **"Back"** (returns to step 1 with everything kept) and a large blue **"Skip for now"** button.
+- "Skip for now" shows a spinning ring and "Setting up…" while the server creates the workspace, then the dashboard opens with the message "[Company name] is ready. Add a job to get started."
+- If it fails: "We couldn’t create the workspace. Try again in a minute." If the server finds a problem with the details, the page goes back to step 1 and shows it there.
 
-**If "Connect an inbox" is chosen**, a light grey panel shows:
+#### What is saved
 
-- **Inbox email address**, with the faint example "careers@yourcompany.com".
-- **App password**, with the show/hide eye button. Hint under it: "For Gmail, create an app password in your Google account settings. Your normal Gmail password won't work here."
-- **Server** (already filled in with "imap.gmail.com") and a narrow **Port** box (already filled in with "993", number keypad on phones), side by side.
-- A lock icon and the note: "The password is stored encrypted and is never shown again. Disconnecting the inbox deletes it."
-- A white **"Test and connect"** button.
-
-Messages, checked when "Test and connect" is pressed:
-
-| Field | Problem | Message |
-|---|---|---|
-| Inbox email address | empty | "Enter your email address." |
-| Inbox email address | wrong form | "Enter an email address like name@company.com." |
-| App password | empty | "Enter the app password for this inbox." |
-| Server | empty | "Enter the inbox server, such as imap.gmail.com." |
-| Port | empty or not only digits | "Enter the port as a number, such as 993." |
-
-- The cursor moves to the email box or the password box if one of them has a problem. Each message goes away as soon as that field is changed.
-
-The connection test (simulated):
-
-- No real inbox is contacted. The button shows a spinning ring and "Testing…" for just over a second, then the test always succeeds.
-- The button then reads "Connected" and is greyed out, and a green tick message appears next to it: "Connected to [email]" (announced to screen readers).
-- Changing any of the four fields afterwards undoes "Connected", and the test has to be run again.
-
-**If "I'll upload CVs manually for now" is chosen**, the grey panel is hidden and no inbox details are needed.
-
-Bottom of the card:
-
-- **"Back"** (quiet text-style button): returns to step 1, with everything typed so far kept.
-- **"Go to dashboard"** (large blue button).
-  - If "Connect an inbox" is chosen but the test has not been run (or a field was changed after it), a red message appears under the choice cards: "Test the connection first, or choose to upload CVs yourself for now." It goes away when you switch to the other choice card (clicking the card that is already chosen does not clear it).
-  - Otherwise the button shows a spinning ring and "Setting up…" for under half a second, then the dashboard opens with a message at the bottom of the screen: "[Company name] is ready. Add a job to get started."
-
-#### What is saved (simulated)
-
-- The company name, industry, size and country, and the inbox choice, are kept in the app's memory for this visit only. With "Connect an inbox", the inbox email address is kept and the inbox counts as connected; with "upload manually", no inbox address is kept. These show up elsewhere, for example the company name in the side menu and in Settings.
-- The app password is never kept: it is cleared when "Go to dashboard" is pressed.
-- Setup only replaces the company details and inbox choice. The invented jobs, candidates and emails are still there afterwards, unless the workspace was first deleted in Settings.
-- Everything resets when the browser page is reloaded.
-- When you leave this page, it starts again at step 1 next time, with the app password cleared and the connection needing a new test.
+- The server checks the details again (the same lists, a name of 1 to 100 characters), then calls `create_workspace` in the database. That creates the company, makes the person its admin with their sign-up name, and adds the 3 built-in email templates.
+- One workspace per person: a double click, a second tab or a repeat call returns the same workspace instead of making a second one. The database itself also refuses a second workspace made by the same person.
+- The new workspace starts empty: no jobs, candidates or emails.
+- When you leave this page, it starts again at step 1 next time.
 
 #### The message at the bottom of the screen (toast)
 
@@ -497,10 +516,10 @@ Bottom of the card:
 
 #### Phones and laptops
 
-- Under 640 pixels: Industry and Company size are stacked; the two choice cards are stacked; "Continue" and "Test and connect" stretch the full width; at the bottom of step 2, "Go to dashboard" is on top and "Back" is underneath, both full width.
-- From 640 pixels: Industry and Company size sit side by side; the choice cards sit side by side; "Continue" sits on the right; "Test and connect" has its normal width with the "Connected" message beside it; "Back" is on the left and "Go to dashboard" on the right.
+- Under 640 pixels: Industry and Company size are stacked; "Continue" stretches the full width; at the bottom of step 2, "Skip for now" is on top and "Back" is underneath, both full width.
+- From 640 pixels: Industry and Company size sit side by side; "Continue" sits on the right; "Back" is on the left and "Skip for now" on the right.
 
-Files: src/app/(app)/create-workspace/page.tsx, src/app/(app)/create-workspace/workspace-setup.tsx, src/lib/workspace-options.ts
+Files: src/app/(app)/create-workspace/page.tsx, src/app/(app)/create-workspace/workspace-setup.tsx, src/app/(app)/create-workspace/actions.ts, src/lib/workspace-options.ts
 
 ### Page not found
 
@@ -520,13 +539,14 @@ The same rules are used on every page above.
 - Spaces at the start and end are ignored.
 - Empty: "Enter your email address."
 - Must look like something@something.something with no spaces, otherwise: "Enter an email address like name@company.com."
-- Only the form is checked. No address is checked against real accounts.
+- The form is checked in the browser and again on the server. No page ever says whether an address has an account.
 
-#### Passwords (sign-up only)
+#### Passwords (sign-up, choosing a new password and changing it in Settings)
 
 - At least 10 characters.
 - At least one letter (a to z, either case) and at least one number.
-- Both rules must be met. Login does not check these rules, only that a password was typed.
+- At most 72 characters.
+- Both rules must be met. They are checked in the browser, on the server and by Supabase, which has the same rules. Supabase can also turn down passwords that have appeared in data leaks, but that check is off for now (it needs Supabase's Pro plan; see step 9). Login does not check these rules, only that a password was typed.
 
 #### Company choices
 
@@ -538,7 +558,9 @@ Files: src/lib/validation.ts, src/lib/workspace-options.ts
 
 ### App frame (the navigation around every screen)
 
-Every screen after login sits inside the same frame. All of these screens share one set of invented data, so a change on one screen (closing a job, for example) shows straight away on the others. Reloading the page puts all the data back to how it started. The "Create workspace" page uses the same data but has no frame around it.
+Every screen after login sits inside the same frame. Before any of it is shown, the server checks the sign-in with Supabase: signed-out visitors go to the login page, and people without a workspace go to workspace setup. While that check runs, a plain grey page with an empty side menu shows. Each screen checks again on the server, so no screen relies on the frame alone.
+
+The person's name and email, the company details and how long to keep CVs come from the database. The rest of the screens aren't connected yet: they share one set of data in the browser, empty for a new workspace, so a change on one screen (closing a job, for example) shows straight away on the others. Reloading the page puts that data back to how it started.
 
 The browser tab shows the screen name followed by "| HireSorted", for example "Dashboard | HireSorted" and "Jobs | HireSorted".
 
@@ -549,7 +571,7 @@ A white menu runs down the left side. It is 240px wide (256px from 1024px up) an
 - The HireSorted logo and name. Clicking it goes to the Dashboard.
 - "Workspace", with the workspace name under it in bold ("Chenab Logistics" to start with). It comes from the workspace settings, so a change there shows here at once.
 - The main menu: Dashboard, Jobs, Inbox, All CVs, AI screening, Candidates, Emails. Each has an icon.
-- At the bottom, under a thin line: Settings, then a round badge with the user's initials ("AS"), their name ("Ayesha Siddiqui") and email ("ayesha.siddiqui@example.com"), then "Log out".
+- At the bottom, under a thin line: Settings, then a round badge with the person's initials, their name and their login email, then "Log out". In development only, the "Invented data" switch sits under them (see below).
 
 The current screen is highlighted with a light blue background and bold blue text. It stays highlighted on any page under that screen's address. Long names and emails are cut short with "…" so they fit.
 
@@ -578,7 +600,15 @@ The menu can mark a screen that isn't built yet: it shows in grey with a small "
 
 #### Log out
 
-"Log out" (sidebar or phone menu) takes you to the login page. There is no real login yet, so it doesn't end any session.
+"Log out" (sidebar, phone menu, or the top of workspace setup) ends the sign-in on this device only and opens the login page. Other devices stay logged in. (Changing or resetting the password logs out the other devices.)
+
+#### "Invented data" switch (development only)
+
+At the bottom of the side menu and of the phone menu, in a dashed box: a switch labelled **"Invented data"**, with the text "Development only. Fills the screens that aren’t connected yet."
+
+- On: the screens that aren't connected yet (Jobs, Inbox, All CVs, AI screening, Candidates, Emails, the inbox and AI key settings) show the invented company's data, as built in step 1. The person's real name, email and company details stay. It stays on after a reload, for 30 days, in a cookie only the server can read.
+- Off: those screens are empty, as for any new workspace.
+- The switch, and the server action behind it, exist only with `npm run dev`. In the live app (`npm run build`) the switch isn't shown and the invented data can't be turned on.
 
 #### Skip link
 
@@ -601,7 +631,7 @@ Screens are kept in memory after you leave them. When you come back, filters, se
 - **Pop-up windows:** a larger window, such as the job form, fills the whole screen on screens narrower than 640px. From 640px up it is a centred window, at most 90% of the screen height, that scrolls inside. A small question window, such as "Delete…?", is always a small centred window, even on a phone. Every window closes with its cross ("Close"), with Escape, or with a click on the dark area around it. While a window is open, the keyboard stays inside it.
 - **Busy buttons:** while something is happening, a button shows a spinning ring and its busy text, and can't be clicked again.
 
-Files: `src/app/(app)/layout.tsx`, `src/app/(app)/(shell)/layout.tsx`, `src/components/app-shell/sidebar.tsx`, `src/components/app-shell/phone-nav.tsx`, `src/lib/nav.ts`, `src/lib/page-width.ts`
+Files: `src/app/(app)/layout.tsx`, `src/app/(app)/(shell)/layout.tsx`, `src/app/(app)/actions.ts`, `src/components/app-shell/sidebar.tsx`, `src/components/app-shell/phone-nav.tsx`, `src/components/app-shell/invented-data-switch.tsx`, `src/lib/invented-data.ts`, `src/lib/nav.ts`, `src/lib/page-width.ts`
 
 ### Dashboard
 
@@ -1726,25 +1756,19 @@ Links from other screens that open a section directly:
 - Pop-up windows: below 640px a normal window fills the whole screen; from 640px it is a window in the middle. Confirmation questions (such as "Turn off two-step sign-in?") are always a small window in the middle, even on a phone. Every window has a "Close" (X) button, and closes with the Escape key or a click on the dark area around it. On phones the buttons at the bottom of a window are stacked with the main action on top.
 - Confirmation messages (toasts) appear at the bottom of the screen: in the middle above the bottom tabs on phones, in the bottom right from 768px. They go away after 6 seconds.
 
-#### Invented starting values
+#### Where the values come from
 
-| Setting | Starting value |
+| Setting | Where it comes from now |
 |---|---|
-| Your name | Ayesha Siddiqui |
-| Login email | ayesha.siddiqui@example.com |
-| Password | Shows the fixed text "Last changed 3 months ago" |
-| Two-step sign-in | Off |
-| Company name | Chenab Logistics |
-| Industry | Logistics and transport |
-| People at the company | 51–200 |
-| Country | Pakistan |
-| Company inbox | Connected: careers@example.com |
-| Let HR move emails to Trash | Off |
-| Sent today | 0 of 200 |
-| AI key | Claude, by Anthropic, shown as "sk-ant-••••x7Qa", "Added 26 Nov" (34 days before the fake today of 30 Dec 2026) |
-| Keep CVs for | 12 months (suggested) |
+| Your name | The database (the person's name in this workspace) |
+| Login email | The login |
+| Password | Changed for real (see below) |
+| Change email, two-step sign-in | "Coming later" |
+| Company name, industry, people at the company, country | The database |
+| Keep CVs for | The database (12 months for a new workspace) |
+| Company inbox, Trash setting, sent today, AI key | Not connected yet. A new workspace shows no inbox and no AI key. With the development "Invented data" switch on, they show the invented values from step 1 (careers@example.com connected, a Claude key "sk-ant-••••x7Qa"), kept in the browser's memory only |
 
-Everything here is held in the browser's memory only. Reloading the page puts all values back to these.
+Every save goes through the server, which checks who is asking before the database rules check again. Only the workspace's admin (the person who made it) can change the company details or how long CVs are kept, or delete it; anyone else gets "Only the workspace owner can change this."
 
 Files: `src/app/(app)/(shell)/settings/page.tsx`, `settings-view.tsx`, `settings-panel.tsx`
 
@@ -1761,7 +1785,7 @@ Two white panels: "Your name" and "Sign-in".
   - "Save name" button. It is dimmed and can't be pressed until something has changed.
   - "Discard" appears only when there is a change. It puts the saved name back.
 - Saving an empty name shows "Enter your name. Candidates see it at the end of emails." and puts the cursor in the field. The error goes as soon as you type.
-- Saving works at once (no waiting), trims spaces from the ends and shows the toast "Name saved." The new name shows in the menu and in the Company section's Team panel.
+- "Save name" shows "Saving…" while the server saves it in the database (and with the login, so a workspace made later uses it too). It trims spaces from the ends and shows the toast "Name saved." The new name shows in the menu and in the Company section's Team panel, and stays after a reload.
 
 #### Sign-in
 
@@ -1769,40 +1793,11 @@ The panel has three rows, divided by thin lines:
 
 | Row | Shows | Action |
 |---|---|---|
-| Email | The login email (ayesha.siddiqui@example.com) | "Change email" button, opens the "Change your email" window |
-| Password | "Last changed 3 months ago" (fixed text; it does not change after a new password is set) | "Change password" button, opens the "Change your password" window |
-| Two-step sign-in | A switch, off at the start | Turns on at once; turning off asks first |
+| Email | The login email | "Change email" in grey with a "Coming later" tag (no button) |
+| Password | "Changing it logs you out on your other devices." | "Change password" button, opens the "Change your password" window |
+| Two-step sign-in | "When you log in on a new device, we’ll also email you a 6-digit code. Someone who learns your password still can’t get in." | A "Coming later" tag |
 
-Two-step sign-in switch text: "When you log in on a new device, we also email you a 6-digit code. Someone who learns your password still can’t get in."
-
-- Turning it on: no question, no code. It switches on and shows the toast "Two-step sign-in is on."
-- Turning it off opens the window "Turn off two-step sign-in?" with the text "Your password alone will be enough to log in. Candidates’ CVs are better protected with it on." Buttons: "Cancel" and the red "Turn it off". Confirming shows the toast "Two-step sign-in is off." Cancel (or closing the window) leaves it on.
-- The switch is only remembered. No code is ever sent and logging in does not change.
-
-#### Change your email window
-
-Title: "Change your email". It has two steps.
-
-Step 1, details:
-- Text: "You log in with this email, and HireSorted writes to you there. Your current email is ayesha.siddiqui@example.com."
-- Field "New email".
-- Field "Current password", with an eye button to show or hide what you typed ("Show password" / "Hide password"). Hint: "So nobody else can change it if you leave your computer unlocked."
-- Buttons: "Cancel" and "Send code".
-- Checks, all shown at once, with the cursor put in the first wrong field:
-  - New email empty: "Enter your email address."
-  - New email not shaped like an address: "Enter an email address like name@company.com."
-  - New email the same as the current one (capitals ignored): "This is already your email."
-  - Password empty: "Enter your current password."
-- Any password is accepted; it is not really checked.
-- "Send code" shows a spinner and "Sending the code…" for under a second, then moves to step 2. No email is really sent.
-
-Step 2, code:
-- Text: "We sent a 6-digit code to [new address]. Your email changes once you enter it."
-- Field "6-digit code": accepts numbers only (anything else is dropped as you type), at most 6, shown large and centred. On phones the number keypad opens.
-- Buttons: "Use a different email" (back to step 1, with what you typed still there) and "Confirm new email".
-- Fewer than 6 numbers: "Enter the 6 numbers from the email."
-- Any 6 numbers are accepted. The button shows "Checking…" for under a second, the window closes, the email changes everywhere it is shown, and the toast says "Your email is now [new address]."
-- Step 2 has no Cancel button; the X, Escape or a click outside closes it. Closing the window at any step throws away what was typed, and it starts again at step 1 next time.
+Changing the email and two-step sign-in come later. Two-step sign-in is on the list of things needed before launch (step 9).
 
 #### Change your password window
 
@@ -1820,9 +1815,10 @@ Title: "Change your password".
   - New password breaks a rule: "Choose a password that meets both rules below."
   - New password the same as the current one: "Choose a password you haven’t used here before."
   - The two new passwords differ: "The two new passwords are different. Type it again."
-- Any current password is accepted. The button shows "Changing…" for under a second, the window closes and the toast says "Password changed. You were logged out on your other devices." Nothing is really changed or stored, and no one is logged out.
+- The button shows "Changing…" while the server checks the current password with Supabase. A wrong one gets "That isn’t your current password. Check it and try again." Too many tries gets "Too many tries. Wait a few minutes and try again."
+- Then the new password is saved, every other device is logged out at once, and this device stays logged in. The window closes and the toast says "Password changed. You were logged out on your other devices."
 
-Files: `src/app/(app)/(shell)/settings/profile-settings.tsx`, `src/lib/validation.ts`
+Files: `src/app/(app)/(shell)/settings/profile-settings.tsx`, `src/app/(app)/(shell)/settings/actions.ts`, `src/lib/validation.ts`
 
 ### Company
 
@@ -1843,7 +1839,7 @@ Two panels: "Company details" and "Team".
 - From 640px the three dropdowns sit in two columns; on phones they are one under another.
 - Save bar, the same as for the name: "All changes saved." / "You have changes that aren’t saved.", a "Discard" button that appears only when something changed, and "Save changes", dimmed until something changed.
 - Saving with an empty company name shows "Enter your company name. Candidates see it in emails." and puts the cursor in the field.
-- "Save changes" shows a spinner and "Saving…" for half a second, then the toast "Company details saved." The new name shows under the "Settings" heading and in the "Delete workspace" texts.
+- "Save changes" shows a spinner and "Saving…" while the server checks the details against the same lists as setup and saves them in the database. Then the toast "Company details saved." The new name shows in the menu, under the "Settings" heading and in the "Delete workspace" texts, and stays after a reload. If the server finds a problem, it shows under the field, or "Check the details and try again."
 
 #### Team
 
@@ -2033,14 +2029,14 @@ Two panels: "How long to keep CVs" and "Delete workspace".
 
 - Panel text: "Candidates you didn’t hire are deleted this long after their last update. Keeping CVs only as long as you need them is required by data protection laws in many countries."
 - Dropdown "Keep CVs for" (limited width from 640px), with the choices "6 months", "12 months (suggested)", "18 months" and "24 months". It starts at 12 months.
-- A change takes effect at once, with no save button, and shows the toast "CVs are now kept for [number] months." (for example "CVs are now kept for 18 months.").
+- A change takes effect at once, with no save button: it is saved in the database and shows the toast "CVs are now kept for [number] months." (for example "CVs are now kept for 18 months."). If saving fails, the dropdown goes back to the old value and the error shows as a toast.
 - A grey box under it:
   - "When a candidate is deleted, HireSorted removes:"
     - "their CV files and the text read from them"
     - "their scores, statuses and notes for every job"
     - "the emails you sent them from HireSorted"
   - "Hired candidates are kept. The original emails stay in your company inbox. You can delete anyone sooner from All CVs." ("All CVs" is plain text, not a link.)
-- The choice is only remembered. Nothing is deleted automatically in this version.
+- The choice is saved. Nothing is deleted automatically yet: that comes with candidates (step 7).
 
 #### Delete workspace
 
@@ -2051,14 +2047,12 @@ Two panels: "How long to keep CVs" and "Delete workspace".
   - Field "Type Chenab Logistics to confirm".
   - Buttons "Cancel" and the red "Delete workspace". The delete button stays dimmed until the typed text matches the company name. Capitals and spaces at the start or end don't matter. Pressing Enter in the field also deletes once it matches.
   - Cancel (or closing the window) clears what was typed.
-- Deleting shows a spinner in the button for about a second. Then:
-  - Everything is emptied: no jobs, candidates, CVs (including CVs kept in All CVs without a job), inbox emails or sent emails. Only the built-in email templates remain; templates you made are gone.
-  - Settings go back to a new workspace's values: no AI key, no inbox connected, company name, industry and size empty, country Pakistan, Keep CVs for 12 months, two-step sign-in off, and moving emails to Trash off.
-  - Your name and login email are kept.
-  - You are taken to the Create workspace screen, and the toast says "Chenab Logistics was deleted, with every CV in it."
-- Like everything else, this is only in memory: reloading the page brings back all the invented data.
+- Deleting shows a spinner in the button while the server checks the typed name and that you are the admin, then deletes the workspace in the database. Everything in it goes with it: members, jobs, candidates, emails, templates, the inbox connection and its encrypted password, and the AI key.
+- Your login is kept. You are taken to workspace setup, which greets you by your latest name, and the toast says "[Company] was deleted, with every CV in it."
+- If it fails, the window stays open and says why, for example "Something went wrong on our side. Try again in a minute."
+- When CV files are stored (step 5), deleting a workspace must also delete its files through Supabase Storage.
 
-Files: `src/app/(app)/(shell)/settings/privacy-settings.tsx`
+Files: `src/app/(app)/(shell)/settings/privacy-settings.tsx`, `src/app/(app)/(shell)/settings/actions.ts`
 
 ## Part 6: Look and feel, building blocks, test data and technology
 
@@ -2263,6 +2257,8 @@ Files: src/components/ui/brand.tsx
 
 The code comment says: every person, company and email is invented, and every email address uses `example.com`, which can never reach a real person. This file will go away once the screens read from a database.
 
+Since step 3, this data shows only with the development "Invented data" switch on (see [App frame](#app-frame-the-navigation-around-every-screen)). The real person's name and email, and the real company details, replace the invented ones.
+
 **Fixed "today"**: the fake data always uses 30 December 2026 as today, so dates look the same every time. All dates are stored as "so many days ago".
 
 **Company, user and inbox**
@@ -2376,7 +2372,8 @@ Files: `src/lib/fake-data.ts`
 
 ### How the app remembers things
 
-- Everything is kept in the browser's memory only. Nothing is saved to a database or to the computer.
+- Since step 3, accounts, the workspace, the person's name and the Settings that save (company details, how long to keep CVs, password) are in the database. Everything below is still kept in the browser's memory only, until its step connects it.
+- When the app opens, the memory starts from the real person and workspace. It starts empty, or with the invented data when the development switch is on. It starts again when the person, the workspace or the switch changes.
 - The memory is shared by all the screens after login (Dashboard, Jobs, Inbox, All CVs, AI screening, Candidates, Emails, Settings), so a decision made on one screen shows on the others. The login and sign-up pages are outside it.
 - It **starts fresh when the page is reloaded**: every change is lost and the invented data comes back. The code comment says the database will replace this in a later step.
 
@@ -2541,7 +2538,7 @@ Files: `src/lib/candidates.ts`, `src/lib/people.ts`, `src/lib/emails.ts`, `src/l
 | @supabase/ssr | 0.12.7 (exact) | Keeps the Supabase sign-in in cookies, so the server and the browser see the same person |
 
 - The project is called `hire-sorted`, version 0.1.0, marked private.
-- The packages used by the running app are next, react, react-dom and the two Supabase packages. The Supabase packages are pinned to exact versions, as Supabase's security guide asks. No email or AI packages are installed yet, and there is no test tool.
+- The packages used by the running app are next, react, react-dom and the two Supabase packages. (Server-only files start with `import "server-only"`, which Next.js handles itself.) The Supabase packages are pinned to exact versions, as Supabase's security guide asks. No email or AI packages are installed yet, and there is no test tool.
 
 **Scripts**
 
@@ -2618,6 +2615,8 @@ Also changed at the same time: Google AI keys are accepted when they start with 
 14. **Sign-up and setup:** the name typed at sign-up is not used; setup always greets "Ayesha". Finishing setup keeps all the invented jobs and candidates, although the message says "Add a job to get started". The plan says the dashboard stays locked until setup is done, but nothing makes anyone finish setup first. This is expected until real accounts arrive in step 3.
 15. **Deleting the workspace** also turns two-step sign-in off, although the login itself is kept.
 
+Gaps 8, 14 and 15 were fixed in step 3: the password row now says "Changing it logs you out on your other devices."; setup greets the person by their sign-up name, a new workspace starts empty and every app page sends people without a workspace to setup; and two-step sign-in is now "Coming later", so deleting the workspace no longer touches it. Gap 7 (the inbox form) is left for step 5.
+
 ## Testing done
 
 Every change was checked in a real browser (Chrome, run automatically) against the app running on this computer. The test scripts click through the screens like a person would, read what appears and fail if anything is wrong. They are kept outside the project, in the session's scratch folder, so they are not in Git.
@@ -2631,9 +2630,10 @@ Every change was checked in a real browser (Chrome, run automatically) against t
 | Fifth set | 27 | The fixed gaps: the home page privacy line, AI keys typed by hand (sk-, sk-ant-, AQ., AIza, and a company you chose staying put), the saved key showing its real start, "1 year", the Draft with AI years, the empty Hired tab, deleting a candidate freeing their inbox email (and Undo), the same person twice in one upload, "All are stored" for three CVs, and AI screening with every job closed |
 | Screen sizes | 22 pages at 14 widths | Every page at 320, 360, 390, 430, 600, 768, 820, 1024, 1280, 1366, 1440, 1536, 1920 and 2560 pixels wide: nothing spills sideways, and the content stops at 1440 pixels on very wide screens |
 | Supabase check | 1 page, 4 cases | `/api/supabase-check` reaches the online project with the key in `.env.local`. Before the tables were made it said they weren't there yet; now it finds them and confirms that signed-out visitors are kept out. A made-up key and a made-up address are both reported as not connected |
+| Step 3: login and workspaces | 86 in the browser, 8 in the database | Tests A to D and `supabase/checks/one_workspace_each.sql`. See [Tests for step 3](#tests-for-step-3) |
 | Two companies (database) | 40 | `supabase/checks/two_companies.sql`, kept in Git. Two invented companies try to see and change each other's data, and each person tries what their role allows. Run on the online project and on a copy of Postgres in memory on this computer: all 40 passed on both. See [Checks](#checks) |
 
-Latest results: every check passes, every page fits at every width, there were no errors in the browser, and the production build (`next build`) works. Screenshots of the newest windows were also looked at on desktop and phone. The database test passes 40 of 40 on the online project, and Supabase's security advisor finds no errors or warnings.
+Since step 3 the earlier sets log in first and turn on the development "Invented data" switch; their pretend sign-up and Settings parts were left out. Latest results (31 Dec 2026, step 3): every check passes, every page fits at every width, there were no errors in the browser, and the production build (`next build`) works. Screenshots of the newest windows were also looked at on desktop and phone. The database test passes 40 of 40 on the online project, and Supabase's security advisor finds no errors or warnings.
 
 ## Supabase
 
@@ -2659,7 +2659,7 @@ What the check page can say:
 | "Supabase isn't set up. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY to .env.local, then restart npm run dev." | One of the two settings is missing. |
 
 - `.env.local` holds `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. It is kept out of Git. There is no secret (service role) key in it, and none is used anywhere in the app.
-- Signing in is not built yet. The proxy that keeps sign-ins fresh comes with login in step 3.
+- Since step 3, `src/proxy.ts` keeps sign-ins fresh before every page (see [Step 3](#step-3-database-and-login)). Login uses only the publishable key: the secret key is still not used anywhere.
 
 ### Database
 
@@ -2673,6 +2673,7 @@ The database was created on the online project on 31 Dec 2026, from six files in
 | `20261230185501_emails_and_activity.sql` | Email templates, sent emails, the activity log, and creating a workspace |
 | `20261230185549_secrets.sql` | The encrypted inbox password and AI key |
 | `20261230185604_cv_storage.sql` | The private storage bucket for CV files |
+| `20261230203134_one_workspace_per_person.sql` | Step 3: one workspace per person (see [Step 3](#step-3-database-and-login)). The six files above were not changed |
 
 #### The tables, in simple words
 
@@ -2722,28 +2723,153 @@ The database was created on the online project on 31 Dec 2026, from six files in
 
 - **Deleting stored files:** the database can't delete stored files itself, so the app must delete a company's or candidate's CV files through the Storage service when they are deleted.
 - **Scheduled work:** deleting unused candidates after the chosen months, and the daily email limit, come in later steps.
-- **The screens** still use the invented data in the browser. Step 3 connects login and workspaces to the database.
+- **The screens:** step 3 connected login, workspaces and Settings. Jobs, the inbox, CVs, screening, candidates and emails are connected in steps 4 to 8.
+
+## Step 3: Database and login
+
+Step 3 was done on 31 Dec 2026, following Supabase's current guide for logging in on the server with Next.js (`@supabase/ssr`). The custom email sender (SMTP), the password rules and the two email templates (the sign-up email with a 6-digit code, and the reset email linking to `/reset-password?token_hash=…`) were set up in Supabase by the owner beforehand. No secret key was used: everything goes through the publishable key and the database rules.
+
+### What was added
+
+| File | What it does |
+| --- | --- |
+| `src/proxy.ts`, `src/lib/supabase/proxy.ts` | Runs before every page. Keeps the sign-in fresh (renews it in the cookies when it runs out), sends signed-out visitors from app pages to log in, and sends logged-in people from the log in, sign up, code and forgot-password pages to the dashboard |
+| `src/lib/auth.ts` | The server's sign-in check. `requireUser` asks Supabase who is signed in (so a sign-in ended on another device is refused at once) and sends signed-out visitors to log in. `requireWorkspace` also finds the person's workspace and sends people without one to setup. Both checks run at the same time, to keep pages quick |
+| `src/app/(auth)/actions.ts` | Sign up, check the code, send a new code, log in, forgot password and choose a new password, all on the server |
+| `src/lib/auth-messages.ts` | The words for Supabase's errors, written so they never reveal whether an account exists |
+| `src/lib/auth-cookies.ts` | The names of the two short-lived cookies used while signing up and resetting a password |
+| `src/app/(auth)/reset-password/` | The new "Choose a new password" page |
+| `src/app/(app)/create-workspace/actions.ts` | Creates the workspace with `create_workspace` |
+| `src/app/(app)/actions.ts` | Log out, and the development-only "Invented data" switch |
+| `src/app/(app)/(shell)/settings/actions.ts` | Saving the name, the company details and how long to keep CVs, changing the password and deleting the workspace |
+| `src/lib/invented-data.ts`, `src/components/app-shell/invented-data-switch.tsx` | The "Invented data" switch, development only |
+| `supabase/migrations/20261230203134_one_workspace_per_person.sql` | One workspace per person |
+| `supabase/checks/one_workspace_each.sql` | The test for it |
+
+The forms, the side menu and phone menu, workspace setup, the Settings screens, the shared memory (`src/lib/store.tsx`) and the eight app pages were changed to use these.
+
+### Cookies
+
+| Cookie | What it holds | How long |
+| --- | --- | --- |
+| `sb-<project>-auth-token` | The Supabase sign-in, set and renewed by `@supabase/ssr` | Until logging out, or until Supabase ends the sign-in |
+| `hs_signup_email` | The email being confirmed with its code, so the address never goes in the page address | 1 hour, removed once the code is right |
+| `hs_recovery` | Which sign-in came from a reset link, so a turned-down new password can be tried again without a new email | 15 minutes, removed once the password is saved |
+| `hs_invented_data` | Whether the development switch is on | 30 days. Ignored outside development |
+
+The last three can't be read by the page's own code (httpOnly), only travel over https in the live app, and stay on this site (SameSite=Lax).
+
+### Every page and action is locked on the server
+
+- The proxy turns signed-out visitors away from every app page, but nothing relies on it alone.
+- The frame around the app pages, and each of the eight app pages itself (Dashboard, Jobs, Inbox, All CVs, AI screening, Candidates, Emails, Settings), checks on the server with `requireWorkspace` before showing anything. Workspace setup checks with `requireUser`.
+- Every server action that saves something checks first too: creating the workspace, every Settings action, log out and the invented-data switch. Then the database rules from step 2 check again, so even a request made straight to Supabase can only touch the person's own company.
+- Public pages: the home page, log in, sign up, check your email, forgot password, choose a new password, and page not found.
+
+### Never revealing whether an email has an account
+
+| Page | What everyone sees, account or not |
+| --- | --- |
+| Sign up | Goes on to "Check your email" |
+| Check your email, send a new code | "We sent a new code. It may take a minute to arrive." |
+| Log in | "The email or password is wrong. Check them and try again." |
+| Forgot password | "If there's an account for [email], we've sent it a link to set a new password." |
+| Any of them, too many tries | "Too many tries. Wait a few minutes and try again." |
+
+Supabase's "wait a minute before emailing this address again" error can only happen to an address with an account, so the pages never show it and carry on as normal. The one place an account shows is logging in with the right password before confirming the email: that sends a new code, which tells nobody anything they didn't know.
+
+### Logging out and other devices
+
+- **Log out** ends the sign-in on this device only.
+- **Changing the password** in Settings (after checking the current one) and **choosing a new password from a reset link** both log out every other device at once. The device that made the change stays logged in.
+- On our pages a logged-out device is turned away at once, because the server asks Supabase on every page. Its last pass can still read the database directly for up to an hour, until it runs out, and it can't be renewed. A shorter pass lifetime in Supabase would shorten that (see the step 9 list).
+
+### One workspace per person
+
+The new migration adds a unique rule on `workspaces.created_by` and changes `create_workspace` so a repeat call returns the person's existing workspace instead of making another. A double click, two tabs or a repeated request all end with one workspace, one member and three templates. The old migrations were not changed. It was applied to the online project, and the online copy matches the file exactly.
+
+### Limits on wrong passwords and codes
+
+What Supabase already limits (its defaults, counted per IP address):
+
+| What | Limit |
+| --- | --- |
+| Log in with a password (wrong ones count), and renewing sign-ins | 1,800 an hour, shared, bursts of up to 30 |
+| Checking a 6-digit code or a reset link | 360 an hour, bursts of up to 30 |
+| Sign up, send a new code, forgot password, changing the password | 360 an hour each, bursts of up to 30 |
+| Emails to one address | One a minute |
+| All emails from the project | 30 an hour with the custom email sender (can be raised in Supabase) |
+
+When Supabase says a limit was hit, every page shows "Too many tries. Wait a few minutes and try again.", worded the same whether or not the account exists.
+
+What is still missing:
+
+- **Our server is the one asking Supabase**, so Supabase sees our server's address, not each visitor's. All visitors share one set of limits until IP address forwarding is turned on. That needs the secret key, on the server only (step 9).
+- **No lock per account**: someone trying many passwords for one email is only slowed by the limits above. CAPTCHA (step 9) and two-step sign-in (step 9) close most of this gap.
+- **No limit per email on code guesses**, beyond the code running out and the limits above.
+- As agreed, HireSorted doesn't keep its own counter: without the secret key, signed-out visitors would have to be able to call it, so anyone could lock other people out, and requests made straight to Supabase would skip it anyway.
+
+### Tests for step 3
+
+All with invented people and companies, on the online project, against the app running on this computer. The test accounts and their data were deleted afterwards.
+
+| Test | Checks | Result |
+| --- | --- | --- |
+| One workspace each (`supabase/checks/one_workspace_each.sql`), in memory on this computer | 8 | All passed. A repeat call gives the same workspace, no second workspace, member or templates, a direct insert is refused, the database refuses a second workspace even for its owner, and after deleting one a new one can be made |
+| Two companies (`supabase/checks/two_companies.sql`), in memory, after the new migration | 40 | All passed |
+| A: log in, setup, Settings, password change, log out, two companies | 39 | Wrong password and an unknown email give the same message; setup greets by the sign-up name and offers only "Skip for now"; a double click makes one workspace; the new workspace is empty; refresh keeps you logged in; name, company and CV keeping period save; a wrong current password is refused; changing the password logs the other device out at once and it can't renew; log out works; the old password stops working; Bilal (Ravi Textiles) and Ayesha (Chenab Logistics) can't read, rename or delete each other's company or change each other's name, in the browser or straight through Supabase; signed-out visitors can't open app pages |
+| B: the code page, forgot password, reset link messages | 17 | The code page without signing up says it has expired; a wrong code gets the clear message and empties the boxes; the right code logs in and opens setup; the email cookie goes; log out from setup; forgot password gives the neutral message for an unknown email; a made-up or incomplete reset link gets the clear message; the reset page doesn't pass its address on |
+| C: resetting a password with a link | 14 | Opening the link twice uses nothing up; the same password is turned down and a second try works without a new link; the other device is logged out; the used link then says it has expired; the old password stops working and the new one works; logging out on one device leaves the other logged in |
+| D: the switch, deleting the workspace, phone menu | 16 | Jobs start empty; the switch fills the screens and keeps the real name and company; it stays on after a refresh; deleting the workspace needs the typed name, goes to setup and keeps the login; a new workspace can be made; log out from the phone menu |
+| Earlier test sets 2 to 5, signed in with the switch on | 258 (73, 70, 88 and 27) | The screens built in step 1 still work with a real login. Their old pretend sign-up and Settings parts were left out, because tests A to D cover the real ones |
+| Screen sizes | 24 pages at 14 widths | Every page, signed out (8, including both reset-link screens), during setup (1) and signed in (15), at 14 widths from 320 to 2560 pixels: nothing spills sideways |
+
+Every test passed, with no errors in the browser. Tests A and B ran just before a small speed-up to the server check (the sign-in check and the workspace lookup now run at the same time). Tests C and D, the earlier sets and the screen sizes ran after it. The first earlier set tested the pretend login pages, so tests A and B replace it.
+
+Also run: the type check (`tsc`), lint (`eslint`), the production build (`next build`), and Supabase's security and performance advisors (see below). On the production build, signed-out visitors opening app pages are sent to log in by the server, and the "Invented data" switch is missing and its cookie does nothing. Afterwards, the project had no users, sessions, codes, workspaces, rows, secrets or files left.
+
+Supabase's security advisor shows one warning: **leaked-password protection is off**. It is a Supabase setting that needs the Pro plan, so it is on the step 9 list. The only other note is the one from step 2 (the secrets table has no rules, on purpose). The performance advisor only notes indexes that haven't been used yet.
+
+### How to check step 3
+
+1. Run `npm run dev` and open http://localhost:3000.
+2. **Sign up** with an email address you can open. The email from Supabase has a 6-digit code: type it, and workspace setup opens with your first name.
+3. Fill in the company and press **Skip for now** on the inbox step. The dashboard opens, empty.
+4. Reload the page: you stay logged in. Open **Settings**, change your name, the company details and "Keep CVs for", and reload: they stay.
+5. **Log out**, then open http://localhost:3000/dashboard: it sends you to log in.
+6. On the login page, type a wrong password, then an email with no account: the message is the same.
+7. Use **Forgot password?**, open the link in the email, and choose a new password. Open the same link again and save: it says the link has expired.
+8. Log in on a second browser, then change the password in Settings on the first: the second browser goes to the login page on its next page.
+9. Turn on **Invented data** at the bottom of the side menu to see the other screens filled in.
+10. In Supabase, under Authentication, Users, your test account is listed. Delete it afterwards if you like; deleting the workspace in Settings keeps the login.
+
+### Notes for later steps
+
+- **Step 5:** people can currently set `scan_status` themselves when adding a row to `cv_files`. Only the server should set it.
+- **Step 5:** refuse private or internal addresses for the inbox servers, and require encrypted connections.
+- **Step 5:** deleting a workspace must also delete its CV files through Supabase Storage.
+- **Step 7:** deleting a candidate must also delete their CV files, and the sender, subject and text of their emails in `inbox_messages`.
+- **Launch (step 10):** set the Site URL and the allowed redirect addresses in Supabase to the live address, so reset links point at the live app.
 
 ## Not built yet
 
-Steps 1 (design) and 2 (Supabase setup) are done. These steps from CLAUDE.md are still to come, in this order, each only after the owner's OK:
+Steps 1 (design), 2 (Supabase setup) and 3 (database and login) are done. These steps from CLAUDE.md are still to come, in this order, each only after the owner's OK:
 
 | Step | What it adds |
 | --- | --- |
-| 3. Database and login | Real accounts and verification codes by email, real workspaces, and the screens reading and saving through the database rules made in step 2 |
 | 4. Jobs | Jobs saved in the database instead of in memory |
 | 5. Inbox and import | A real inbox connection (IMAP), real emails, real CV files and uploads |
 | 6. AI screening | Real CV reading and scoring with the company's own AI key (OpenAI, Claude or Gemini), with the key stored encrypted |
 | 7. Candidates | Statuses, notes and saved candidates kept in the database |
 | 8. Emails | Real sending (SMTP), slowly and with a daily limit |
-| 9. Testing | The 25 sample emails in PLAN.md, a test Gmail account, and the security checks |
+| 9. Testing | The 25 sample emails in PLAN.md, a test Gmail account, and the security checks. **Required before launch:** turn on CAPTCHA (Cloudflare Turnstile) in Supabase for sign up, log in and forgot password; turn on Supabase's IP address forwarding, so limits count each visitor and not our server (this needs the secret key, on the server only); add two-step sign-in. Also: turn on leaked-password protection (Supabase Pro plan), and consider a shorter sign-in pass lifetime |
 | 10. Launch | Putting it online (Vercel), installing it as an app on phones (PWA), the activity log and backups |
 
-Also still to do from PLAN.md: an email sending service for the signup codes, deleting unused candidates automatically after the chosen months, deleting stored CV files along with a company or candidate, and the version 2 items (team invites and roles, Google and Microsoft sign-in for inboxes, interview scheduling, Google Drive import, billing).
+Also still to do from PLAN.md: deleting unused candidates automatically after the chosen months, deleting stored CV files along with a company or candidate, and the version 2 items (team invites and roles, Google and Microsoft sign-in for inboxes, interview scheduling, Google Drive import, billing).
 
 ## Project history
 
-- 159 commits so far (150 on 30 Dec 2026 and 9 on 31 Dec 2026), one file per commit, all by sumayya, with no co-authors.
+- 200 commits so far (150 on 30 Dec 2026 and 50 on 31 Dec 2026), one file per commit, all by sumayya, with no co-authors.
 - The work went in this order:
   1. The plan and working rules, then colours and fonts.
   2. The invented data, score labels and form checks.
@@ -2757,5 +2883,6 @@ Also still to do from PLAN.md: an email sending service for the signup codes, de
   10. AI keys, deleting emails, CVs and jobs, the sticky home header, and asking before deleting an email.
   11. This file, then the fixes to the known gaps, the Supabase packages and the Supabase connection.
   12. The database: a rule that keeps the Supabase tool's scratch files out of Git, the six database files, the two-companies test, and this update.
-- GitHub (`Sumayyafazalhussain/Hire-Sorted`, branch `main`) has every commit, this update included. Before the push, every change going up was checked for keys: neither value from `.env.local` and no secret key is in Git. The only key-like strings are the test's invented ones.
+  13. Step 3, login: the one-workspace-per-person database file and its test, the server's sign-in check and the proxy, the login actions and messages, the new reset page, the login forms, workspace setup, the app frame and the invented-data switch, the Settings actions and screens, the eight app pages, and this update.
+- GitHub (`Sumayyafazalhussain/Hire-Sorted`, branch `main`) has every commit, this update included (pushed at the end of step 3). Before the push, every change going up was checked for keys: neither value from `.env.local` and no secret key is in Git. The only key-like strings are the test's invented ones.
 - The approved design boards (colours, fonts and layouts) are on the design canvas: https://claude.ai/artifact/VntoTx2hAwzHfQBbFmETBi
