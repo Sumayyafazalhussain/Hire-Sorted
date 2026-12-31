@@ -150,7 +150,7 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-start gap-4 rounded-2xl border border-dashed border-line-strong bg-paper p-5 md:p-6">
-      <div>
+      <div className="max-w-full">
         <p className="font-bold">{title}</p>
         {children ? <div className="mt-1 text-[15px] text-muted">{children}</div> : null}
       </div>
