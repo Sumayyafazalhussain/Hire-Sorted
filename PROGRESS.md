@@ -22,8 +22,9 @@ This file records everything built so far, screen by screen, with the exact word
 12. [Supabase](#supabase)
 13. [Step 3: Database and login](#step-3-database-and-login)
 14. [Login fix and new password rules](#login-fix-and-new-password-rules)
-15. [Not built yet](#not-built-yet)
-16. [Project history](#project-history)
+15. [Step 4: Jobs](#step-4-jobs)
+16. [Not built yet](#not-built-yet)
+17. [Project history](#project-history)
 
 ## Where the project is
 
@@ -33,41 +34,45 @@ This file records everything built so far, screen by screen, with the exact word
 
 **Step 3 of 10, Database and login, is done.** Accounts are real now. People sign up with their name and email, then type a 6-digit code from the email and choose a password, log in, log out, and reset a forgotten password from a link. Each person sets up one workspace, saved in the database, and Settings saves the name, the company details, how long to keep CVs and a new password, and deletes the workspace. Every app page and action checks on the server who is signed in. A new workspace starts empty: the other screens (jobs, inbox, CVs, screening, candidates, emails) aren't connected yet, so in development a switch fills them with the invented data. A test with two invented companies passed, and the test accounts were deleted afterwards. After step 3, a sign-up weakness was fixed and stronger password rules were added: see [Login fix and new password rules](#login-fix-and-new-password-rules). See also [Step 3: Database and login](#step-3-database-and-login).
 
+**Step 4 of 10, Jobs, is done.** Jobs are saved in the database: add, edit, close, reopen and delete. The server checks the person, the workspace and every field. A job and its requirements are saved together or not at all. The Dashboard and the job lists on the other screens show the real jobs. Two invented companies couldn't see, change or delete each other's jobs, and the test accounts were deleted afterwards. See [Step 4: Jobs](#step-4-jobs).
+
 ### What works now
 
 - Real accounts: sign up with a 6-digit code, log in, log out, forgot password and choosing a new password (see [Step 3](#step-3-database-and-login)).
 - Workspace setup, saved in the database: one workspace per person.
 - In Settings: your name, the company details, how long to keep CVs, changing your password and deleting the workspace, all saved in the database.
+- Jobs, saved in the database: add, edit, close, reopen and delete, with the real jobs on the Dashboard and in the job lists of the other screens (see [Step 4](#step-4-jobs)).
 - Every app page is locked: signed-out visitors go to log in, and people without a workspace go to setup.
 - Every screen, menu and link, on every screen size.
 - Every form, with its checks and error messages.
 - Filters, search and sorting, with counts that follow the filters.
-- Importing CVs, scoring, statuses and decisions, which show up on every screen straight away.
-- Windows that ask before anything is deleted, and Undo messages.
+- With the invented data on: importing CVs, scoring, statuses and decisions, which show up on every screen straight away.
+- Windows that ask before anything is deleted, and Undo messages (deleting a job is permanent, so it has no Undo).
 - The AI key form and its checks, and the notices that appear when no key is added.
 
 ### What is pretend for now
 
 | What | What happens now |
 | --- | --- |
-| Jobs, Inbox, All CVs, AI screening, Candidates, Emails, the inbox and AI key settings | Not connected yet (steps 4 to 8). A new workspace shows them empty. In development, the "Invented data" switch fills them with the invented company's data. |
+| Inbox, All CVs, AI screening, Candidates, Emails, the inbox and AI key settings | Not connected yet (steps 5 to 8). A new workspace shows them empty, apart from the real jobs in their job lists. In development, the "Invented data" switch fills them with the invented company's data. |
 | Change email and two-step sign-in | Shown in Settings as "Coming later". Two-step sign-in is needed before launch (step 9). |
 | Inbox | 26 invented emails to careers@example.com. No real mailbox is read. |
 | Reading and scoring CVs | No AI is called. Scores are worked out from invented requirement results. |
-| Draft with AI (jobs and emails) | The draft is written from a fixed pattern, after a short pretend wait. |
-| Uploading CVs | Only the file name is used. Nothing inside the file is read. |
+| Draft with AI for jobs | Marked "Coming later" until step 6. The pretend draft was removed. |
+| Draft with AI for emails | The draft is written from a fixed pattern, after a short pretend wait. |
+| Uploading CVs | Marked "Coming later" until step 5, so nobody thinks a CV was saved. It opens only with the invented data on, where just the file name is used. |
 | Sending emails | The email is added to the Sent list. Nothing is sent. |
 | Testing an AI key | A pretend check of about 1 second. A key ending in `0000` is turned down; any other well-formed key works. |
 | Moving emails to Trash | Nothing in a real mailbox is moved. |
-| Remembering | Accounts, workspaces and the Settings above are saved in the database. Everything else (and all the invented data) is kept in the browser's memory only, and **resets when the page is reloaded**. |
+| Remembering | Accounts, workspaces, jobs and the Settings above are saved in the database. Everything else (and all the invented data) is kept in the browser's memory only, and **resets when the page is reloaded**. |
 
 ## How to try it
 
 1. Open a terminal in the project folder and run `npm run dev`.
 2. Open http://localhost:3000 in a browser.
 3. Click **Sign up** and create an account with an email address you can open. Supabase emails a 6-digit code; type it on the "Check your email" page and choose a password there, then set up the workspace (skip the inbox step for now).
-4. The new workspace is empty. To see the other screens with the invented data, turn on **Invented data** at the bottom of the side menu (or of the phone menu). It works only with `npm run dev`. Reloading puts the invented data back to how it started.
-5. Try **Log out**, **Forgot password?** on the login page, and **Settings**. More checks are listed under [How to check step 3](#how-to-check-step-3).
+4. The new workspace is empty. Open **Jobs** and add one: it is saved, and still there after a refresh. To see the other screens with the invented data, turn on **Invented data** at the bottom of the side menu (or of the phone menu). It works only with `npm run dev`. Reloading puts the invented data back to how it started.
+5. Try **Log out**, **Forgot password?** on the login page, and **Settings**. More checks are listed under [How to check step 3](#how-to-check-step-3) and [How to check step 4](#how-to-check-step-4).
 
 ## Screens at a glance
 
@@ -80,7 +85,7 @@ This file records everything built so far, screen by screen, with the exact word
 | `/forgot-password` | Reset password | Asks for a reset link |
 | `/create-workspace` | Set up your workspace | Adds company details, then connects an inbox or chooses to upload CVs |
 | `/dashboard` | Dashboard | Sees open jobs, new CVs and what needs a decision |
-| `/jobs` | Jobs | Adds, edits, closes, reopens and deletes jobs; drafts a job with AI |
+| `/jobs` | Jobs | Adds, edits, closes, reopens and deletes jobs |
 | `/inbox` | Inbox | Filters emails by job, imports CVs and deletes emails |
 | `/cvs` | All CVs | Searches every CV, uploads more, opens a person, adds them to a job, deletes one or many |
 | `/screening` | AI screening | Sees one job's candidates, best match first, with the CV lines that prove each score, and decides |
@@ -578,7 +583,7 @@ Files: src/lib/validation.ts, src/components/password-rules.tsx, src/lib/workspa
 
 Every screen after login sits inside the same frame. Before any of it is shown, the server checks the sign-in with Supabase: signed-out visitors go to the login page, and people without a workspace go to workspace setup. While that check runs, a plain grey page with an empty side menu shows. Each screen checks again on the server, so no screen relies on the frame alone.
 
-The person's name and email, the company details and how long to keep CVs come from the database. The rest of the screens aren't connected yet: they share one set of data in the browser, empty for a new workspace, so a change on one screen (closing a job, for example) shows straight away on the others. Reloading the page puts that data back to how it started.
+The person's name and email, the company details and how long to keep CVs come from the database. The jobs come from the database too, so closing one shows straight away on every screen. The rest isn't connected yet: those screens share one set of data in the browser, empty for a new workspace, and reloading the page puts it back to how it started.
 
 The browser tab shows the screen name followed by "| HireSorted", for example "Dashboard | HireSorted" and "Jobs | HireSorted".
 
@@ -624,8 +629,9 @@ The menu can mark a screen that isn't built yet: it shows in grey with a small "
 
 At the bottom of the side menu and of the phone menu, in a dashed box: a switch labelled **"Invented data"**, with the text "Development only. Fills the screens that aren’t connected yet."
 
-- On: the screens that aren't connected yet (Jobs, Inbox, All CVs, AI screening, Candidates, Emails, the inbox and AI key settings) show the invented company's data, as built in step 1. The person's real name, email and company details stay. It stays on after a reload, for 30 days, in a cookie only the server can read.
-- Off: those screens are empty, as for any new workspace.
+- On: Jobs and the screens that aren't connected yet (Inbox, All CVs, AI screening, Candidates, Emails, the inbox and AI key settings) show the invented company's data, as built in step 1. The person's real name, email and company details stay. It stays on after a reload, for 30 days, in a cookie only the server can read.
+- With it on, only invented jobs show. Changes to them stay in the browser, and the server refuses to save, change or delete a real job.
+- Off: the real jobs show, and the screens that aren't connected are empty.
 - The switch, and the server action behind it, exist only with `npm run dev`. In the live app (`npm run build`) the switch isn't shown and the invented data can't be turned on.
 
 #### Skip link
@@ -645,7 +651,7 @@ Screens are kept in memory after you leave them. When you come back, filters, se
 
 #### Messages, pop-up windows and buttons (used across the Dashboard and Jobs)
 
-- **Messages (toasts):** a short dark message with a tick, at the bottom centre of a phone (just above the tabs) and the bottom right on larger screens. It goes away after 6 seconds, but waits while the pointer is over it or it has keyboard focus. It can carry an "Undo" button or a link. Choosing either closes the message. A cross ("Dismiss") closes it at once. At most three show at a time, and the oldest goes first.
+- **Messages (toasts):** a short dark message with a tick (or a warning sign when something didn't work), at the bottom centre of a phone (just above the tabs) and the bottom right on larger screens. It goes away after 6 seconds, but waits while the pointer is over it or it has keyboard focus. It can carry an "Undo" button or a link. Choosing either closes the message. A cross ("Dismiss") closes it at once. At most three show at a time, and the oldest goes first.
 - **Pop-up windows:** a larger window, such as the job form, fills the whole screen on screens narrower than 640px. From 640px up it is a centred window, at most 90% of the screen height, that scrolls inside. A small question window, such as "Delete…?", is always a small centred window, even on a phone. Every window closes with its cross ("Close"), with Escape, or with a click on the dark area around it. While a window is open, the keyboard stays inside it.
 - **Busy buttons:** while something is happening, a button shows a spinning ring and its busy text, and can't be clicked again.
 
@@ -692,7 +698,7 @@ The heading "Open jobs" with a count on the right, such as "4 of 4" (jobs shown 
 - "Best match": the name and AI score of the best candidate in the filter. Rejected candidates are skipped. The best is chosen by label first (Strong, then Good, Partial, Weak), then by the higher number, then by name. If the job has no CVs in the time range, this shows "No CVs imported in the last 30 days." (or "in the last 7 days" or "at any time").
 - A **"Review"** button that goes to AI screening for that job.
 
-If there are no open jobs, the box is empty and no message is shown.
+With no jobs at all, a box says "No jobs yet." and "Add a job first. Candidates are ranked against its requirements.", with "Add a job". When every job is closed, it says "No open jobs." and "Reopen a job or add a new one. Open jobs show here with their best match.", with "See jobs". If the chosen job is closed or deleted, the filter goes back to "All open jobs".
 
 #### Recently imported CVs
 
@@ -772,7 +778,7 @@ Each job is a white card:
 
 - **Title.** For an open job it is a link to AI screening for that job. For a closed job it is plain text.
 - **Details line:** the job code in bold with a copy button next to it ("Copy job code MERN-01"). After copying, the icon turns into a green tick for about 1.6 seconds and is labelled "Copied". If the browser refuses to copy, nothing happens. Then the city, the years ("2 to 4 years", or "3 years" when the fewest and most are the same, and "1 year" when both are 1) and when it was added ("Added today", "Added yesterday" or "Added 6 Dec").
-- **Three numbers:** "candidates" ("candidate" when there is one), "not reviewed" (status New) and "shortlisted". They count every candidate in the job, from any date.
+- **Three numbers:** "candidates" ("candidate" when there is one), "not reviewed" (status New) and "shortlisted". They count every candidate in the job, from any date. For real jobs the database counts them, so they are 0 until CVs are imported (step 5).
 - **"Must-haves"**: shown as filled, bold tags. **"Nice-to-haves"**: shown as outlined tags. This row is left out when the job has none.
 - **Buttons:** "Review candidates" (open jobs only; it opens AI screening for the job), "Edit" (pencil icon), "Close job" or "Reopen job", and a red "Delete" (bin icon). From 640px, "Close job" or "Reopen job" sits on the right, apart from the others.
 - The job description is not shown on the card. It is only in the Edit window.
@@ -780,7 +786,9 @@ Each job is a white card:
 
 New jobs go to the top of the list.
 
-#### Jobs the screen starts with
+#### The invented jobs (development switch on)
+
+A real workspace starts with no jobs. With the invented data on, the screen shows these:
 
 | Job | Code | City | Years | Added | Status | Candidates | Not reviewed | Shortlisted |
 |---|---|---|---|---|---|---|---|---|
@@ -804,8 +812,9 @@ Each job also has a short description, which you only see in the Edit window.
 
 #### Closing and reopening a job
 
-- "Close job" or "Reopen job" works at once, with no question first.
+- "Close job" or "Reopen job" asks no question first. The button is busy until the database has answered.
 - A message says "MERN Stack Developer closed." or "… reopened.", with "Undo". Undo puts the job back to how it was.
+- If it fails, a message with a warning sign says "That didn’t work, so nothing changed. Try again in a minute." and the job stays where it was. A job that someone else deleted says "This job was already deleted."
 - The job moves to the other tab. You stay on the tab you were on, so the card disappears from view.
 - A closed job is left out of the Dashboard and out of the job choices in the Inbox. Its title is no longer a link and it has no "Review candidates" button. Its candidates, scores and requirements are all kept.
 
@@ -815,6 +824,7 @@ Each job also has a short description, which you only see in the Edit window.
 
 - If the job has candidates: "The job and its requirements are deleted, with the scores and statuses of its 9 candidates. Their CVs stay in All CVs." ("candidate" when there is one.)
 - If it has none: "The job and its requirements are deleted. It has no candidates yet."
+- Then always, in bold: "This can’t be undone."
 - If emails were sent about the job: "The 3 emails you sent about this job stay in Emails." ("email" when there is one). This counts every email linked to the job, failed ones included. To start with: MERN Stack Developer 3, HR Officer 1, Accounts Assistant 3 (one of them failed), Customer Support Lead none (so the line is left out), Warehouse Supervisor 2.
 - For an open job only: "Only want to stop new CVs? **Close the job instead**. You can reopen it at any time." The link closes the window and closes the job, with the usual "closed" message and Undo.
 
@@ -825,9 +835,10 @@ After "Delete job":
 - The job, its requirements and every candidate's score and status for it are removed.
 - Nobody's CV is lost. Anyone who was only in this job, and not already in All CVs, moves to All CVs as a CV that isn't in any job. With the starting data nobody is in two jobs, so all of a deleted job's candidates move there.
 - Emails already sent about the job stay in Emails. Inbox emails are not changed.
-- A message says "MERN Stack Developer deleted." with "Undo". Undo puts the job back in the same place in the list, with its requirements and all its candidates with their scores and statuses, and takes the moved people back out of the "not in any job" CVs.
+- A message says "MERN Stack Developer deleted." There is no Undo.
+- If it fails, the question stays open and says "That didn’t work, so nothing changed. Try again in a minute."
 
-Files: `src/app/(app)/(shell)/jobs/page.tsx`, `src/app/(app)/(shell)/jobs/jobs-view.tsx`
+Files: `src/app/(app)/(shell)/jobs/page.tsx`, `src/app/(app)/(shell)/jobs/jobs-view.tsx`, `src/app/(app)/(shell)/jobs/actions.ts`, `src/lib/jobs.ts`
 
 ### The "Add a job" and "Edit job" window
 
@@ -836,7 +847,7 @@ Files: `src/app/(app)/(shell)/jobs/page.tsx`, `src/app/(app)/(shell)/jobs/jobs-v
 - "Add job" (on the Jobs screen or in its empty state) opens "Add a job", with the line "Candidates for this job are ranked against the requirements you add here."
 - "Edit" on a card opens "Edit job", with the line "Changes to the requirements update every candidate’s score for this job." The form is filled with that job's details.
 - It is a large window: full screen under 640px, a centred window up to 768px wide from 640px.
-- The form starts fresh every time the window opens. Closing it with "Cancel", the cross, Escape or a click outside throws away anything typed, with no warning.
+- The form starts fresh every time the window opens. Closing it with "Cancel", the cross, Escape or a click outside throws away anything typed, with no warning. While a job is being saved, the window can't be closed.
 - The "Cancel" and "Add job" (or "Save changes") buttons stay fixed at the bottom of the window while the form scrolls. On a phone they are stacked with the main button on top. From 640px they sit side by side on the right.
 
 #### Fields, in order
@@ -844,13 +855,13 @@ Files: `src/app/(app)/(shell)/jobs/page.tsx`, `src/app/(app)/(shell)/jobs/jobs-v
 | Field | What it is |
 |---|---|
 | "Job title" | Placeholder "For example, Graphic Designer". |
-| Draft with AI | Shows only once a title is typed (see below). |
+| Draft with AI | Grey text with a "Coming later" tag, until step 6. It can't be pressed. |
 | "City" | Placeholder "For example, Lahore". As you type it suggests Lahore, Karachi, Islamabad, Rawalpindi, Faisalabad, Multan, Peshawar and Remote, but you can type any city. |
 | "Job code" | Hint: "Ask applicants to put it in the email subject. It makes matching more reliable." Always shown in capitals, and letters you type become capitals. |
-| "Years of experience" | Two small boxes, "Fewest years" "to" "Most years" "years". Each takes only digits, at most two (0 to 99). The placeholder is "0". |
+| "Years of experience" | Two small boxes, "Fewest years" "to" "Most years" "years". Each takes only digits, at most two. 50 is the most, as in the database. The placeholder is "0". |
 | "Description" | A five-line text box. |
-| "Must-haves" | Hint: "A candidate missing one can’t be labelled higher than Partial." |
-| "Nice-to-haves" | Hint: "These raise the score but are not required." Optional. |
+| "Must-haves" | Hint: "A candidate missing one can’t be labelled higher than Partial." At most 20. |
+| "Nice-to-haves" | Hint: "These raise the score but are not required." Optional, at most 20. |
 
 City and Job code sit side by side from 640px.
 
@@ -860,10 +871,10 @@ City and Job code sit side by side from 640px.
   - With two or more words, it uses the first letter of each of the first three words: "Graphic Designer" gives "GD" and "Customer Support Lead" gives "CSL".
   - With one word, it uses the first three letters: "Driver" gives "DRI".
   - Only letters are kept. If none are left, it uses "JOB".
-  - Then comes a dash and a two-digit number: the number of jobs plus one. With the five starting jobs, "Graphic Designer" gives "GD-06".
+  - Then comes a dash and the next free number for those letters: "GD-01" for the first, "GD-02" when GD-01 is in use.
 - Clearing the title also clears a code that filled itself in.
 - When editing, the code never changes on its own.
-- Two jobs can't have the same code (capitals don't matter). An edited job can keep its own code.
+- Two jobs in a workspace can't have the same code (capitals don't matter). An edited job can keep its own code. The form checks first and the database has the final say. The message comes with a button for the next free code, such as "Use MERN-02". Another company can use the same code.
 
 #### Must-haves and nice-to-haves
 
@@ -872,7 +883,7 @@ City and Job code sit side by side from 640px.
 - If the item is already in that list (capitals don't matter), you see "That’s already in the list." The same item can still go in both lists.
 - Each item shows as a tag with a cross ("Remove React", for example) that takes it out.
 - Tags can't be renamed. To change one, remove it and add a new one.
-- There is no limit on how many items you add.
+- Each list takes at most 20 items of up to 200 characters. A 21st isn't added: "You can add up to 20. Remove one to add another."
 - Text typed in the box but not added is ignored when you save.
 
 #### Checks when you press "Add job" or "Save changes"
@@ -888,18 +899,25 @@ All the checks run at once. Each problem shows in red under its field, and the c
 | Either years box empty | "Enter the fewest and the most years of experience." |
 | Years not whole numbers | "Enter the years as whole numbers, such as 2 and 4." (The boxes only accept digits, so this is a safety net.) |
 | Most years less than fewest | "The most years can’t be less than the fewest." |
-| Description empty | "Write a short description, or use Draft with AI." (or just "Write a short description." when there is no AI key) |
+| Years over 50 | "Use 50 years or fewer." |
+| Description empty | "Write a short description." |
 | No must-haves | "Add at least one must-have, so candidates can be ranked." |
+| Too long | "Use 200 characters or fewer." (title), 20 (code), 100 (city), 20,000 (description) |
+
+The server runs the same checks again (`src/lib/job-rules.ts` is used by both), and the database has its own limits behind them.
 
 A message goes away as soon as you change that field. Spaces at the start and end of the title, city, code and description are trimmed.
 
 #### Saving
 
-- The button shows a spinner and "Saving…" for about half a second (simulated), then the window closes.
+- The button shows a spinner and "Saving…" until the database has answered, then the window closes. Pressing twice saves once.
+- **If it fails**, the window stays open with everything you typed, and says "The job wasn’t saved. Nothing you typed is lost. Try again in a minute." Without internet: "We couldn’t reach HireSorted. Check your internet connection and try again." If you were logged out: "You’ve been logged out, so the job wasn’t saved. Log in again in another tab, then save it here."
 - **New job:** the message "Graphic Designer added." with an "Import CVs" link to the Inbox. The new job goes to the top of the Open tab with "Added today" and 0 candidates. The screen switches to the Open tab and clears the search so you can see it.
 - **Edited job:** the message "Graphic Designer saved." Its status and "Added" date don't change.
 
 #### What editing a job does to candidates
+
+In the database, requirements that didn't change keep their id, because candidate results will point to them. The rest of this part is about the invented data; real results come in steps 5 and 6.
 
 - Requirements you keep keep each candidate's result (met, partly met or missing). Moving one between must-have and nice-to-have keeps the result but changes how much it counts.
 - Removed requirements drop out of every candidate's score.
@@ -909,29 +927,9 @@ A message goes away as soon as you change that field. Spaces at the start and en
 
 #### Draft with AI
 
-There is no real AI yet. The draft is built from a fixed pattern after a short pause.
+Marked "Coming later" until step 6. The pretend version from step 1 was removed.
 
-- It only appears once there is a job title.
-- **Without an AI key** in Settings, there is a small note instead: "To draft the job with AI, add a key first. Add an AI key". The link goes to the AI section of Settings. The starting workspace has a key (Anthropic, ending x7Qa), so the button shows to begin with.
-- **With a key**, a "Draft with AI" button (pencil icon) opens a grey panel titled "Draft with AI", with a cross ("Close Draft with AI"). The cursor goes to the Key skills box if the fewest years are already filled in, otherwise to the fewest years box. The panel says: "Tell the AI the years of experience and the key skills, so the draft fits this job. Nothing changes in the form until you choose to use the draft."
-- The panel asks for:
-  - **Years of experience** ("Fewest years" to "Most years"). They start with the years already in the job form, if any. Changing them here doesn't change the form: they are copied into the form only when you choose "Use this draft", which also clears any years error in the form.
-  - **"Key skills"** (placeholder "For example, Figma, branding, social media"; hint "Separate skills with commas. The first three become must-haves.").
-- **"Write draft"** (or Enter in the skills box). While it works the button shows "Writing the draft…" for about one second. After a draft has been written the button says "Write it again".
-- Checks before writing, both shown at once:
-  - "Enter the fewest and the most years of experience."
-  - "The most years can’t be less than the fewest."
-  - "Add at least one key skill, such as React or bookkeeping."
-  The cursor goes to the years if they are wrong, otherwise to the skills.
-- **The draft** shows in a white box headed "AI draft. Check it before you use it.":
-  - A description: "We are hiring a [title] to join our team in [city]. You will take ownership of day-to-day work in [first skill and second skill], work closely with the rest of the team and help us improve how we do things. We are looking for someone with [2 to 4 years] of relevant experience who explains their work clearly and likes to learn." If the city is empty or "Remote", it says "join our team" with no city. When the fewest and most years are the same, it says, for example, "3 years".
-  - Must-haves: the first three skills, each starting with a capital letter.
-  - Nice-to-haves: any skills after the third, then "Clear written English" and "Experience at a company of a similar size", three at most.
-- **"Use this draft"** replaces the description and both requirement lists in the form (any tags already there are removed) and clears their error messages. The panel closes and a line says "The draft is in the form below. Change anything you like before you save." The "Draft with AI" button comes back so you can draft again. Nothing is saved until you press "Add job" or "Save changes".
-- **"Discard"** throws the draft away and keeps the panel open. The cross closes the panel and throws away any draft. The skills you typed stay until the window closes.
-- The draft is also offered when editing a job. Using it there replaces all the requirements, so every candidate gets new made-up results when you save.
-
-Files: `src/app/(app)/(shell)/jobs/job-dialog.tsx`
+Files: `src/app/(app)/(shell)/jobs/job-dialog.tsx`, `src/lib/job-rules.ts`
 
 ## Part 3: Inbox and All CVs
 
@@ -951,7 +949,8 @@ If the workspace chose to upload CVs by hand (or the inbox was disconnected in S
 
 - "No inbox connected yet."
 - "You chose to upload CVs yourself for now. Connect your company inbox and CVs arrive here by themselves."
-- Buttons: "Upload CVs" (opens All CVs with the upload window already open) and "Connect your inbox" (opens Settings at the email section). On a phone the two buttons are stacked. From 640px wide they sit side by side.
+- With the invented data off: "Connect your company inbox and CVs arrive here by themselves. Uploading CVs yourself is coming later." and only the "Connect your inbox" button.
+- Buttons: "Upload CVs" (invented data only; opens All CVs with the upload window already open) and "Connect your inbox" (opens Settings at the email section). On a phone the two buttons are stacked. From 640px wide they sit side by side.
 
 #### Top of the screen
 
@@ -1132,8 +1131,8 @@ All CVs lists every person whose CV is in HireSorted, whether it came from the i
 #### Top of the screen
 
 - Title "All CVs" and "Every CV from your inbox or uploaded here, across all jobs."
-- "Upload CVs" button (with an upload icon) opens the upload window.
-- If there are no CVs at all: "No CVs yet." and "Import CVs from your inbox, or upload them here. Every CV you add shows up in this list.", with "Upload CVs" and "Open inbox" buttons. The filters and list are hidden.
+- "Upload CVs" is grey with a "Coming later" tag until step 5, and `/cvs?upload=1` opens nothing. With the invented data on it is a button that opens the upload window.
+- If there are no CVs at all: "No CVs yet." and "Import CVs from your inbox, or upload them here. Every CV you add shows up in this list.", with "Upload CVs" and "Open inbox" buttons. With the invented data off: "Every CV from your inbox will show up in this list. Uploading CVs is coming later.", with "Open inbox" only. The filters and list are hidden.
 
 #### One row per person
 
@@ -1240,6 +1239,8 @@ Clicking a row in All CVs opens a large window about that person. On a phone it 
 Files: `src/app/(app)/(shell)/cvs/person-dialog.tsx`; store actions addToJob, deletePerson and restorePerson in `src/lib/store.tsx`.
 
 ### All CVs: upload window
+
+Only with the invented data on, until step 5.
 
 For CVs that didn't come through the inbox. It opens from "Upload CVs" on All CVs, or from any link to `/cvs?upload=1`. On a phone it fills the screen.
 
@@ -1916,7 +1917,7 @@ Deleting emails panel:
 
 #### When no inbox is connected
 
-- A note at the top: "No inbox is connected, so CVs don’t arrive by themselves and you can’t email candidates. You can still upload CVs." The words "upload CVs" are a link that opens the All CVs page with the upload window open.
+- A note at the top: "No inbox is connected, so CVs don’t arrive by themselves and you can’t email candidates. You can still upload CVs." The words "upload CVs" are a link that opens the All CVs page with the upload window open. With the invented data off, the note ends "Uploading CVs yourself is coming later." instead.
 - Panel "Connect your inbox", with the text "Use the inbox that receives job applications, such as careers@yourcompany.com. HireSorted reads only emails that have CVs attached."
 
 Connect form:
@@ -2041,9 +2042,8 @@ When no AI key is saved, these screens show a notice ending in the link "Add an 
 | Inbox page, under the heading | Full | No key, and an inbox is connected | "No AI key is added, so CVs can’t be read, scored or imported. Add an AI key" | "Import all filtered" and "Import selected" buttons are dimmed |
 | "Upload CVs" window (All CVs page) | Full | No key | "No AI key is added, so uploaded CVs can’t be read. Add an AI key" | The upload button at the bottom ("Upload CVs" or "Upload [number] CVs") is dimmed |
 | "Write email" window (Emails page) | Small | No key | "To draft emails with AI, add a key first. Add an AI key" | The "Draft with AI" button is hidden |
-| "Add a job" and "Edit job" windows (Jobs page), under "Job title" | Small | No key, and a job title has been typed | "To draft the job with AI, add a key first. Add an AI key" | The "Draft with AI" button is hidden; saving with an empty description shows "Write a short description." instead of "Write a short description, or use Draft with AI." |
 
-Files: `src/components/ai-key-notice.tsx` (used in `inbox/inbox-view.tsx`, `cvs/upload-dialog.tsx`, `emails/compose-dialog.tsx`, `jobs/job-dialog.tsx`)
+Files: `src/components/ai-key-notice.tsx` (used in `inbox/inbox-view.tsx`, `cvs/upload-dialog.tsx`, `emails/compose-dialog.tsx`)
 
 ### Privacy and data
 
@@ -2396,7 +2396,7 @@ Files: `src/lib/fake-data.ts`
 
 ### How the app remembers things
 
-- Since step 3, accounts, the workspace, the person's name and the Settings that save (company details, how long to keep CVs, password) are in the database. Everything below is still kept in the browser's memory only, until its step connects it.
+- Since step 3, accounts, the workspace, the person's name and the Settings that save (company details, how long to keep CVs, password) are in the database. Since step 4, so are the jobs: the server hands them to the screens each time a page loads and after each change. The rest below is still kept in the browser's memory only, until its step connects it.
 - When the app opens, the memory starts from the real person and workspace. It starts empty, or with the invented data when the development switch is on. It starts again when the person, the workspace or the switch changes.
 - The memory is shared by all the screens after login (Dashboard, Jobs, Inbox, All CVs, AI screening, Candidates, Emails, Settings), so a decision made on one screen shows on the others. The login and sign-up pages are outside it.
 - It **starts fresh when the page is reloaded**: every change is lost and the invented data comes back. The code comment says the database will replace this in a later step.
@@ -2408,7 +2408,7 @@ Files: `src/lib/fake-data.ts`
 | User | The logged-in person's name and email |
 | Settings | Deletion period, two-step sign-in, moving emails to Trash, the AI key |
 | Workspace | Company name, industry, size, country, inbox mode and address |
-| Jobs | All jobs and their requirements |
+| Jobs | The real jobs, as the server gave them. With the switch on, the invented jobs instead |
 | Applications | Each person's place in each job, with results and status |
 | Emails | Inbox emails, with whether and how each was imported |
 | Library | CVs in All CVs that are not in any job yet |
@@ -2423,10 +2423,9 @@ At the start, the already-imported inbox emails are marked "imported", and the s
 | Action | What happens |
 |---|---|
 | Change status | Sets a new status for one or more candidates at once |
-| Save job | A new job is added at the top of the list. When a job is edited, each candidate's results stay lined up with the requirements: kept requirements keep their result, removed ones are dropped, and a new requirement gets a made-up result "as if the AI had read the CV again" |
-| Open or close a job | Changes the job's status |
-| Delete job | Removes the job and everyone's scores for it. People who are in no other job and not already in All CVs are moved to All CVs, so nobody's CV is lost. Sent emails for that job are left alone. It hands back what was deleted, so the screen can offer Undo |
-| Restore job | Puts the job back in its old place in the list, brings back its candidates, and takes back out of All CVs the people who were moved there |
+| Save job (invented jobs only) | A new job is added at the top of the list. When a job is edited, each candidate's results stay lined up with the requirements: kept requirements keep their result, removed ones are dropped, and a new requirement gets a made-up result "as if the AI had read the CV again" |
+| Open or close a job (invented jobs only) | Changes the job's status |
+| Delete job (invented jobs only) | Removes the job and everyone's scores for it. People who are in no other job and not already in All CVs are moved to All CVs, so nobody's CV is lost. Sent emails for that job are left alone |
 | Plan an import | Works out what importing chosen emails into a job would do, before anything changes (rules below) |
 | Import | Adds the new candidates at the top, adds one to the CV count of people who sent another CV, and marks each handled email as imported with its outcome |
 | Remove emails | Removes emails from HireSorted's list only. Candidates imported from them stay. It hands back the removed emails, for Undo |
@@ -2639,7 +2638,7 @@ Also changed at the same time: Google AI keys are accepted when they start with 
 14. **Sign-up and setup:** the name typed at sign-up is not used; setup always greets "Ayesha". Finishing setup keeps all the invented jobs and candidates, although the message says "Add a job to get started". The plan says the dashboard stays locked until setup is done, but nothing makes anyone finish setup first. This is expected until real accounts arrive in step 3.
 15. **Deleting the workspace** also turns two-step sign-in off, although the login itself is kept.
 
-Gaps 8, 14 and 15 were fixed in step 3: the password row now says "Changing it logs you out on your other devices."; setup greets the person by their sign-up name, a new workspace starts empty and every app page sends people without a workspace to setup; and two-step sign-in is now "Coming later", so deleting the workspace no longer touches it. Gap 7 (the inbox form) is left for step 5.
+Gaps 8, 14 and 15 were fixed in step 3: the password row now says "Changing it logs you out on your other devices."; setup greets the person by their sign-up name, a new workspace starts empty and every app page sends people without a workspace to setup; and two-step sign-in is now "Coming later", so deleting the workspace no longer touches it. Gap 7 (the inbox form) is left for step 5. In step 4 the pretend Draft with AI from gap 2 was removed.
 
 ## Testing done
 
@@ -2656,7 +2655,10 @@ Every change was checked in a real browser (Chrome, run automatically) against t
 | Supabase check | 1 page, 4 cases | `/api/supabase-check` reaches the online project with the key in `.env.local`. Before the tables were made it said they weren't there yet; now it finds them and confirms that signed-out visitors are kept out. A made-up key and a made-up address are both reported as not connected |
 | Step 3: login and workspaces | 86 in the browser, 8 in the database | Tests A to D and `supabase/checks/one_workspace_each.sql`. See [Tests for step 3](#tests-for-step-3) |
 | Login fix and password rules | 84 in the browser, 8 in the database | Six test parts and `supabase/checks/first_password.sql`. See [Tests for the login fix and the rules](#tests-for-the-login-fix-and-the-rules) |
-| Two companies (database) | 40 | `supabase/checks/two_companies.sql`, kept in Git. Two invented companies try to see and change each other's data, and each person tries what their role allows. Run on the online project and on a copy of Postgres in memory on this computer: all 40 passed on both. See [Checks](#checks) |
+| Step 4: jobs | 130 in the browser, 65 in the database | See [Tests for step 4](#tests-for-step-4) |
+| Two companies (database), as run in step 2 | 40 | `supabase/checks/two_companies.sql`, kept in Git. Two invented companies try to see and change each other's data, and each person tries what their role allows. Run on the online project and on a copy of Postgres in memory on this computer: all 40 passed on both. See [Checks](#checks) |
+
+The second to fifth sets and the screen sizes were run again in step 4, on the invented data, with their jobs parts updated (no Undo after deleting a job, "Draft with AI" coming later): all pass.
 
 Since step 3 the earlier sets log in first and turn on the development "Invented data" switch; their pretend sign-up and Settings parts were left out. Latest results (31 Dec 2026, step 3): every check passes, every page fits at every width, there were no errors in the browser, and the production build (`next build`) works. Screenshots of the newest windows were also looked at on desktop and phone. The database test passes 40 of 40 on the online project, and Supabase's security advisor finds no errors or warnings.
 
@@ -2688,7 +2690,7 @@ What the check page can say:
 
 ### Database
 
-The database was created on the online project on 31 Dec 2026, from six files in `supabase/migrations`, after the owner's OK and after checking that the project had no tables or data of its own. The files run in the order below. The online project's migration history has the same names and numbers, so the files and the project match.
+The database was created on the online project on 31 Dec 2026, from six files in `supabase/migrations` (three more were added later), after the owner's OK and after checking that the project had no tables or data of its own. The files run in the order below. The online project's migration history has the same names and numbers, so the files and the project match.
 
 | File | What it adds |
 | --- | --- |
@@ -2700,6 +2702,7 @@ The database was created on the online project on 31 Dec 2026, from six files in
 | `20261230185604_cv_storage.sql` | The private storage bucket for CV files |
 | `20261230203134_one_workspace_per_person.sql` | Step 3: one workspace per person (see [Step 3](#step-3-database-and-login)). The six files above were not changed |
 | `20261231084925_forget_unproven_passwords.sql` | Confirming an email erases any earlier password (see [Login fix](#login-fix-and-new-password-rules)). The files above were not changed |
+| `20261231102013_save_jobs.sql` | Step 4: saving a job with its requirements in one go, and counting candidates (see [Step 4](#step-4-jobs)). The files above were not changed |
 
 #### The tables, in simple words
 
@@ -2743,13 +2746,13 @@ The database was created on the online project on 31 Dec 2026, from six files in
 - **Two-companies test** (`supabase/checks/two_companies.sql`): it makes two invented companies, Chenab Logistics (Ayesha Siddiqui, admin, and Hina Javed, recruiter) and Ravi Textiles (Bilal Chaudhry, admin). It tries what each person should and shouldn't be able to do, then undoes everything. All 40 checks passed on the online project, and afterwards the project had no users, rows, secrets or files left. To run it again, paste the file into the Supabase SQL editor. It always ends with an error that lists the results, which is how it undoes its changes.
 - **Deleting files in the test:** Supabase refuses file deletes typed straight into the database, so files must be deleted through its Storage service. The test switches that guard off the way the Storage service does, so only the company rules decide. Bilal deleted 0 of Chenab Logistics' files, and Ayesha could delete her own.
 - **Tried in memory first:** before anything ran online, the six files and the test were run on a copy of Postgres in memory on this computer (not Docker, not the online project). There, one rule was weakened on purpose, and the test caught it.
-- **Access after the test:** signed-out visitors can reach 0 tables and 0 functions, and signed-in people can call only the 11 functions they need (10 from step 2, and `has_password` from the login fix).
+- **Access after the test:** signed-out visitors can reach 0 tables and 0 functions, and signed-in people can call only the 13 functions they need (10 from step 2, `has_password` from the login fix, and `save_job` and `job_counts` from step 4).
 
 #### Still to do for the database
 
 - **Deleting stored files:** the database can't delete stored files itself, so the app must delete a company's or candidate's CV files through the Storage service when they are deleted.
 - **Scheduled work:** deleting unused candidates after the chosen months, and the daily email limit, come in later steps.
-- **The screens:** step 3 connected login, workspaces and Settings. Jobs, the inbox, CVs, screening, candidates and emails are connected in steps 4 to 8.
+- **The screens:** step 3 connected login, workspaces and Settings, and step 4 the jobs. The inbox, CVs, screening, candidates and emails are connected in steps 5 to 8.
 
 ## Step 3: Database and login
 
@@ -2929,13 +2932,77 @@ No real sign-up email was sent in these tests, because invented addresses can't 
 5. In **Settings**, press **Change password**: the same five rules are under "New password" and not under "Current password".
 6. Log out and log in with your existing password: it still works, even if it is older and simpler.
 
+## Step 4: Jobs
+
+Done on 31 Dec 2026. The design stayed the same.
+
+### What was added
+
+- **The Jobs screen reads and saves real jobs:** add, edit, close, reopen and delete.
+- **Three checks on every save:** the form helps while you type, the server checks the person, the workspace and every field again, and the database has its own limits. The form and the server use the same rules, and they match the database: 50 years, 20 must-haves, 20 nice-to-haves, and a length for each text.
+- **All or nothing:** the database function `save_job` saves a job and its requirements in one go, so a failure never leaves half a job. Requirements that didn't change keep their id.
+- **One job per press:** the form makes the new job's id once, so a double click, or a second try after a lost answer, can't add it twice.
+- **Codes:** two jobs in a workspace can't share one. The form suggests the next free code.
+- **Deleting is permanent.** The question says so, and there is no Undo. Close and reopen keep their Undo.
+- **Counts** come from the database (`job_counts`), so they are 0 until step 5.
+- **Other screens:** the Dashboard and the job lists show the real jobs. Nothing else on them was connected.
+- **"Coming later":** Draft with AI (step 6) and Upload CVs (step 5).
+- **Invented data on:** only invented jobs show, and the server refuses to touch real ones.
+
+### Who can do what
+
+`save_job` and `job_counts` run with the signed-in person's own rights, so the access rules from step 2 decide every row. Signed-out visitors can't call them. Sending the id of another company's job makes the save fail and changes nothing: "This job isn't in your workspace."
+
+### An older fault, found and fixed
+
+Pressing a button on an open page after being logged out (in another tab, for example) showed "Check your internet connection". The proxy sent the button's request to the login page, which the open page couldn't read. It affected Settings since step 3. Now the action itself decides: most buttons take you to log in, and saving a job says you were logged out and keeps what you typed. (`src/lib/supabase/proxy.ts`)
+
+### Tests for step 4
+
+All with invented people, deleted afterwards. The owner's own account and workspace were not touched.
+
+| Test | Checks | Result |
+| --- | --- | --- |
+| 1: add, edit, close, reopen, delete, refresh, double clicks, duplicate codes, every limit, and the jobs on the other screens | 51 | All passed |
+| 2: two companies, in the browser and straight to the online database: neither can see, change or delete the other's jobs | 41 | All passed |
+| 3: failed saves, closes and deletes, a lost connection and a lost answer, on the production build | 16 | All passed. Nothing is half saved, and what was typed stays |
+| 4: 13 widths from 320 to 2560 pixels with very long words, and the invented data switch | 22 | All passed |
+| `supabase/checks/saving_jobs.sql`, in memory | 18 | All passed |
+| `supabase/checks/two_companies.sql`, in memory, with 7 new checks for `save_job`, `job_counts` and signed-out visitors | 47 | All passed |
+| `one_workspace_each.sql` and `first_password.sql`, in memory | 8 and 8 | All passed |
+| Step 3 tests A to D, run again. B was updated for choosing the password with the code | 39, 18, 14 and 16 | All passed |
+
+The two database files were run in memory only this time. Online, test 2 tried the same things as real signed-in people, and the online function is the same text as the file.
+
+Test 1 also found one small fault, now fixed: two clicks in the same instant sent the job twice. Only one was added, but the late second answer could close a window opened since.
+
+The type check, lint and production build pass. Supabase's security advisor shows nothing new: the leaked-password warning (step 9) and the note about the secrets table.
+
+### How to check step 4
+
+Use `npm run dev`, log in, and keep **Invented data** off.
+
+1. **Add:** open **Jobs**, press **Add job**, and fill it in. It appears at the top with 0 candidates. Refresh: it's still there.
+2. **Same code:** add another job and type the first one's code. You see "Another job already uses this code. Choose a different one." and a button with a free code.
+3. **Edit:** change the city, remove one requirement and add another. Save and refresh.
+4. **Close:** press **Close job**, then **Undo**. Close it again and find it under **Closed**, then reopen it.
+5. **Dashboard:** your open jobs are listed there, and in the job lists of AI screening, Candidates and Emails.
+6. **Delete:** the question says it can't be undone. After deleting there is no Undo, and the job stays gone after a refresh.
+7. **Coming later:** "Draft with AI" in the job window and "Upload CVs" in All CVs can't be pressed.
+8. **Invented data on:** only the invented jobs show. Switch it off: your own jobs are back, unchanged.
+
+### Notes for step 5
+
+- Turn "Upload CVs" back on when files are really saved.
+- Connecting an inbox in Settings is still pretend.
+- The list on All CVs has no job filter until there are CVs, so real jobs show there from step 5.
+
 ## Not built yet
 
-Steps 1 (design), 2 (Supabase setup) and 3 (database and login, with the login fix) are done. These steps from CLAUDE.md are still to come, in this order, each only after the owner's OK:
+Steps 1 (design), 2 (Supabase setup), 3 (database and login, with the login fix) and 4 (jobs) are done. These steps from CLAUDE.md are still to come, in this order, each only after the owner's OK:
 
 | Step | What it adds |
 | --- | --- |
-| 4. Jobs | Jobs saved in the database instead of in memory |
 | 5. Inbox and import | A real inbox connection (IMAP), real emails, real CV files and uploads |
 | 6. AI screening | Real CV reading and scoring with the company's own AI key (OpenAI, Claude or Gemini), with the key stored encrypted |
 | 7. Candidates | Statuses, notes and saved candidates kept in the database |
@@ -2947,7 +3014,7 @@ Also still to do from PLAN.md: deleting unused candidates automatically after th
 
 ## Project history
 
-- 222 commits so far (150 on 30 Dec 2026 and 72 on 31 Dec 2026), one file per commit, all by sumayya, with no co-authors.
+- 243 commits so far (150 on 30 Dec 2026 and 93 on 31 Dec 2026), one file per commit, all by sumayya, with no co-authors.
 - The work went in this order:
   1. The plan and working rules, then colours and fonts.
   2. The invented data, score labels and form checks.
@@ -2963,5 +3030,6 @@ Also still to do from PLAN.md: deleting unused candidates automatically after th
   12. The database: a rule that keeps the Supabase tool's scratch files out of Git, the six database files, the two-companies test, and this update.
   13. Step 3, login: the one-workspace-per-person database file and its test, the server's sign-in check and the proxy, the login actions and messages, the new reset page, the login forms, workspace setup, the app frame and the invented-data switch, the Settings actions and screens, the eight app pages, and this update.
   14. The login fix and the new password rules: the database rule and its test, the shared rules and their checklist, sign up without a password, the code page with the password, the reset and Settings forms, and this update.
-- GitHub (`Sumayyafazalhussain/Hire-Sorted`, branch `main`) has every commit, this update included (pushed after the login fix). Before the push, every change going up was checked for keys: neither value from `.env.local` and no secret key is in Git. The only key-like strings are the test's invented ones.
+  15. Step 4, jobs: the database file and its checks, the shared job rules, the server's job list and actions, the Jobs screen and its window, the Dashboard, "Coming later" for uploads, the logged-out fix, and this update.
+- GitHub (`Sumayyafazalhussain/Hire-Sorted`, branch `main`) has every commit, this update included (pushed after step 4). Before the push, every change going up was checked for keys: neither value from `.env.local` and no secret key is in Git. The only key-like strings are the test's invented ones.
 - The approved design boards (colours, fonts and layouts) are on the design canvas: https://claude.ai/artifact/VntoTx2hAwzHfQBbFmETBi
