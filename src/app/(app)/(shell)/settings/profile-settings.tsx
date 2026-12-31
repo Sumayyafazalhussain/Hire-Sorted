@@ -1,14 +1,14 @@
 "use client";
 
 import { useRef, useState, useTransition, type FormEvent } from "react";
-import { CheckIcon, CircleIcon } from "@/components/icons";
+import { PasswordRules } from "@/components/password-rules";
 import { Badge } from "@/components/ui/bits";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { FieldError, PasswordField, TextField } from "@/components/ui/fields";
 import { useToast } from "@/components/ui/toast";
 import { useStore } from "@/lib/store";
-import { passwordIsStrong, passwordRules } from "@/lib/validation";
+import { checkConfirmation, checkNewPassword } from "@/lib/validation";
 import { changePassword, saveName } from "./actions";
 import { SaveBar, SettingRow, SettingsPanel } from "./settings-panel";
 
@@ -139,12 +139,11 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
     if (busy) return;
     const found = {
       current: values.current ? undefined : "Enter your current password.",
-      next: passwordIsStrong(values.next)
-        ? values.next === values.current
-          ? "Choose a password you haven’t used here before."
-          : undefined
-        : "Choose a password that meets both rules below.",
-      confirm: values.confirm === values.next ? undefined : "The two new passwords are different. Type it again.",
+      next: !values.next
+        ? "Choose a new password."
+        : (checkNewPassword(values.next) ??
+          (values.next === values.current ? "Choose a password you haven’t used here before." : undefined)),
+      confirm: checkConfirmation(values.next, values.confirm),
     };
     setErrors(found);
     setFormError(undefined);
@@ -186,24 +185,7 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
         value={values.next}
         onChange={(e) => update("next", e.target.value)}
         error={errors.next}
-        hint={
-          <ul className="flex flex-col gap-1 pt-0.5">
-            {passwordRules.map((rule) => {
-              const met = rule.test(values.next);
-              return (
-                <li key={rule.id} className="flex items-center gap-2">
-                  {met ? (
-                    <CheckIcon width={16} height={16} className="text-status-hired" />
-                  ) : (
-                    <CircleIcon width={16} height={16} className="text-pencil" />
-                  )}
-                  <span className={met ? "text-ink" : undefined}>{rule.label}</span>
-                  <span className="sr-only">{met ? "(done)" : "(not yet)"}</span>
-                </li>
-              );
-            })}
-          </ul>
-        }
+        hint={<PasswordRules password={values.next} />}
       />
       <PasswordField
         ref={confirmRef}
