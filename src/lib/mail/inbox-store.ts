@@ -1,17 +1,12 @@
 import "server-only";
 
-import { createClient as createSupabase } from "@supabase/supabase-js";
-import { getMembership, getUser } from "@/lib/auth";
+import { openForMyWorkspace } from "@/lib/supabase/secret";
 import { createClient } from "@/lib/supabase/server";
 import { MailError, type MailProblem } from "./problems";
 
-// The only file that uses SUPABASE_SECRET_KEY, the key that passes every
-// database rule. It can do just what's listed here: read the inbox password,
-// save emails and their jobs, and note how a check went.
-//
-// There's one way in, openInboxStore(). It checks who is signed in and which
-// workspace is theirs, on every request, and everything it gives back only
-// works on that workspace. A workspace id sent by the browser is never used.
+// What the server's secret key is used for with the inbox: read its password,
+// save emails and their jobs, and note how a check went. Everything here only
+// works on the workspace of the person who is signed in (see supabase/secret.ts).
 
 export type StoredEmail = {
   fingerprint: string;
@@ -58,15 +53,9 @@ function refused(name: string, code: string): never {
 
 /** Null when nobody is signed in, or they have no workspace. */
 export async function openInboxStore() {
-  const [user, membership] = await Promise.all([getUser(), getMembership()]);
-  if (!user || !membership || membership.userId !== user.id) return null;
-
-  const key = process.env.SUPABASE_SECRET_KEY;
-  if (!key) throw new Error("SUPABASE_SECRET_KEY is missing from .env.local.");
-  const supabase = createSupabase(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-  const workspaceId = membership.workspace.id;
+  const mine = await openForMyWorkspace();
+  if (!mine) return null;
+  const { supabase, workspaceId, isAdmin } = mine;
 
   async function call<T>(name: string, values: Record<string, unknown>): Promise<T> {
     const { data, error } = await supabase.rpc(name, { p_workspace: workspaceId, ...values });
@@ -76,7 +65,7 @@ export async function openInboxStore() {
 
   return {
     workspaceId,
-    isAdmin: membership.role === "admin",
+    isAdmin,
 
     /** The inbox's app password. Never send it to the browser or write it to a log. */
     async readPassword(): Promise<string | null> {
