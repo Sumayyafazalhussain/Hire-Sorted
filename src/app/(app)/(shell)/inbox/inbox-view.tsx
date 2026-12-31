@@ -4,6 +4,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { AiKeyNotice, useAiReady } from "@/components/ai-key-notice";
+import { ImportPanel, NoScannerNote } from "@/components/import-panel";
+import { useImports } from "@/components/imports";
 import {
   AlertIcon,
   CheckIcon,
@@ -20,13 +22,14 @@ import { Dialog } from "@/components/ui/dialog";
 import { SearchField, SelectField } from "@/components/ui/fields";
 import { useToast } from "@/components/ui/toast";
 import { formatDaysAgo, formatDaysAgoInSentence } from "@/lib/candidates";
+import { OUTCOME_LABEL, problemText } from "@/lib/cv/outcomes";
 import type { FileType, InboxDetails } from "@/lib/fake-data";
 import { askInbox } from "@/lib/inbox-api";
 import { useClock } from "@/lib/local-day";
 import { checkProblem } from "@/lib/mail/problems";
 import type { SkippedResult } from "@/lib/mail/load-emails";
 import { phoneBleed } from "@/lib/page-width";
-import { useStore, type ImportPlan, type StoredEmail } from "@/lib/store";
+import { canBeImported, useStore, type ImportPlan, type StoredEmail } from "@/lib/store";
 import * as server from "./actions";
 import { SkippedDialog, type SkippedState } from "./skipped-dialog";
 import { useInboxCheck } from "./use-inbox-check";
@@ -56,9 +59,6 @@ const defaults: Filters = {
   imported: "no",
 };
 
-/** Only emails with a file can be imported. A CV sent as a link can't. */
-const importable = (e: StoredEmail) => !e.imported && e.attachments.length > 0;
-
 type Progress = { done: number; total: number; jobTitle: string };
 type ResultSummary = { plan: ImportPlan; jobTitle: string; mergedNames: string[] };
 
@@ -77,6 +77,7 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
   /** Only for a real inbox. With invented data on, it's never checked or changed. */
   const details = invented ? undefined : workspace.inbox.details;
   const aiReady = useAiReady();
+  const imports = useImports();
   const toast = useToast();
   const router = useRouter();
   const [filters, setFilters] = useState<Filters>(() => ({
@@ -86,9 +87,13 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
   }));
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // These two are for the pretend import of invented data.
   const [progress, setProgress] = useState<Progress | null>(null);
   const [result, setResult] = useState<ResultSummary | null>(null);
   const [pretending, setPretending] = useState(false);
+  // Two clicks in the same instant both come before the button is off.
+  const startSent = useRef(false);
+  const [starting, setStarting] = useState(false);
   const { checking, check } = useInboxCheck(details !== undefined);
   const [skipped, setSkipped] = useState<SkippedState | null>(null);
   const skippedAsk = useRef(0);
@@ -139,10 +144,12 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
     })
     .sort((a, b) => a.daysAgo - b.daysAgo || b.time.localeCompare(a.time));
 
-  const canImport = filtered.filter(importable);
+  /** Real imports save people without an AI key. They're off until there's a virus scanner. */
+  const importOn = details ? imports.canImport : aiReady;
+  const canImport = filtered.filter(canBeImported);
   // Any email can be chosen, to delete it. Only those with a CV can be imported.
   const selectedShown = filtered.filter((e) => selected.has(e.id));
-  const selectedImportable = selectedShown.filter(importable);
+  const selectedImportable = selectedShown.filter(canBeImported);
   const groups = chosenJob
     ? [
         {
@@ -267,12 +274,29 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
   }
 
   function startImport(ids: string[]) {
-    if (ids.length === 0 || progress || !aiReady) return;
+    if (ids.length === 0 || progress || !importOn) return;
     if (!chosenJob) {
       setAskJobFor(ids);
       return;
     }
-    runImport(ids, chosenJob.id);
+    if (details) void startRealImport(ids, chosenJob.id);
+    else runImport(ids, chosenJob.id);
+  }
+
+  /** Puts the emails on the import list. The rest happens in the background, on every screen. */
+  async function startRealImport(ids: string[], jobId: string) {
+    if (startSent.current) return;
+    startSent.current = true;
+    setStarting(true);
+    const { error, nothing } = await imports.startImport(jobId, ids);
+    startSent.current = false;
+    setStarting(false);
+    if (error) return toast({ message: error, problem: true });
+    setSelected(new Set());
+    if (nothing) {
+      toast({ message: ids.length === 1 ? "This email is already imported, or on its way." : "These emails are already imported, or on their way." });
+      router.refresh();
+    }
   }
 
   function runImport(ids: string[], jobId: string) {
@@ -315,16 +339,16 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
           title="No inbox connected yet."
           action={
             <div className="flex flex-col gap-2 sm:flex-row">
-              {store.invented ? <ButtonLink href="/cvs?upload=1">Upload CVs</ButtonLink> : null}
+              {invented || imports.canImport ? <ButtonLink href="/cvs?upload=1">Upload CVs</ButtonLink> : null}
               <ButtonLink href="/settings?section=email" variant="secondary">
                 Connect your inbox
               </ButtonLink>
             </div>
           }
         >
-          {store.invented
+          {invented
             ? "You chose to upload CVs yourself for now. Connect your company inbox and CVs arrive here by themselves."
-            : "Connect your company inbox and CVs arrive here by themselves. Uploading CVs yourself is coming later."}
+            : "Connect your company inbox and job applications show up here. You can also upload CVs yourself in All CVs."}
         </EmptyState>
       </div>
     );
@@ -358,6 +382,7 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
       {aiReady || details ? null : (
         <AiKeyNotice>No AI key is added, so CVs can’t be read, scored or imported.</AiKeyNotice>
       )}
+      {details && !imports.canImport ? <NoScannerNote /> : null}
 
       {/* Filters: always shown on a laptop, behind a button on a phone. */}
       <section aria-label="Filters" className="flex flex-col gap-3">
@@ -425,7 +450,7 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
             {filtered.length} {filtered.length === 1 ? "email" : "emails"}
             {chosenJob ? ` for ${chosenJob.title}` : ""}
             {canImport.length !== filtered.length
-              ? `, ${canImport.length} with a ${details ? "file" : "CV to import"}`
+              ? `, ${canImport.length} with a CV to import`
               : ""}
             .
           </p>
@@ -448,6 +473,7 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
       ) : null}
 
       {result ? <ImportResult result={result} onClose={() => setResult(null)} /> : null}
+      <ImportPanel />
 
       {filtered.length === 0 ? (
         <EmptyState
@@ -501,34 +527,21 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
                 <TrashIcon width={16} height={16} />
                 Delete{selectedShown.length ? ` (${selectedShown.length})` : ""}
               </Button>
-              {details ? (
-                <span className="flex items-center gap-2">
-                  <Button size="sm" disabled aria-describedby="import-later">
-                    Import
-                  </Button>
-                  <span id="import-later">
-                    <Badge>Coming later</Badge>
-                  </span>
-                </span>
-              ) : (
-                <>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={canImport.length === 0 || Boolean(progress) || !aiReady}
-                    onClick={() => startImport(canImport.map((e) => e.id))}
-                  >
-                    Import all filtered ({canImport.length})
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={selectedImportable.length === 0 || Boolean(progress) || !aiReady}
-                    onClick={() => startImport(selectedImportable.map((e) => e.id))}
-                  >
-                    Import selected{selectedImportable.length ? ` (${selectedImportable.length})` : ""}
-                  </Button>
-                </>
-              )}
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={canImport.length === 0 || Boolean(progress) || starting || !importOn}
+                onClick={() => startImport(canImport.map((e) => e.id))}
+              >
+                Import all filtered ({canImport.length})
+              </Button>
+              <Button
+                size="sm"
+                disabled={selectedImportable.length === 0 || Boolean(progress) || starting || !importOn}
+                onClick={() => startImport(selectedImportable.map((e) => e.id))}
+              >
+                Import selected{selectedImportable.length ? ` (${selectedImportable.length})` : ""}
+              </Button>
             </div>
           </div>
 
@@ -563,6 +576,7 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
       )}
 
       <ChooseJobDialog
+        real={Boolean(details)}
         ids={askJobFor}
         jobs={openJobs}
         suggested={(() => {
@@ -575,7 +589,8 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
         onChoose={(jobId) => {
           const ids = askJobFor ?? [];
           setAskJobFor(null);
-          runImport(ids, jobId);
+          if (details) void startRealImport(ids, jobId);
+          else runImport(ids, jobId);
         }}
       />
 
@@ -710,6 +725,7 @@ function EmailRow({
           ) : email.attachments.length === 0 ? (
             <span className="text-[13px] text-muted">No attachment</span>
           ) : null}
+          {email.waiting ? <Badge tone="info">Waiting to be imported</Badge> : null}
           {email.scanned && !email.imported ? <Badge>Scanned. Text recognition is used</Badge> : null}
           {email.duplicateOf && !email.imported ? <Badge tone="info">Already a candidate</Badge> : null}
           {email.match === "possible" && !email.imported && !jobCode ? <Badge>No clear job</Badge> : null}
@@ -718,9 +734,26 @@ function EmailRow({
         {email.problem === "link" ? (
           <p className="text-sm text-muted">
             {email.receivedAt
-              ? "Open this email in your mailbox to see the CV. HireSorted doesn’t open links."
+              ? "HireSorted doesn’t open links. Open this email in your mailbox, download the CV and upload it in All CVs."
               : "Open the link in your email, download the CV and upload it."}
           </p>
+        ) : null}
+        {email.problemFiles?.length ? (
+          <ul className="flex flex-col gap-0.5 text-sm text-muted" aria-label="Files that weren’t kept">
+            {email.problemFiles.map((file, i) => (
+              <li key={i} className="wrap-anywhere">
+                {email.attachments.length > 1 ? (
+                  <>
+                    <bdi>{file.name}</bdi>:{" "}
+                  </>
+                ) : null}
+                {problemText(file)}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {email.outcome === "failed" || email.outcome === "not-cv" || email.outcome === "gone" ? (
+          email.receivedAt ? <p className="text-sm text-muted">{OUTCOME_HELP[email.outcome]}</p> : null
         ) : null}
       </div>
       <button
@@ -853,18 +886,26 @@ function DeleteEmailsDialog({
   );
 }
 
+const OUTCOME_HELP = {
+  failed: "It didn’t work after 3 tries. You can import it again.",
+  "not-cv": "None of its files looks like a CV, so nobody was added.",
+  gone: "It was deleted or moved in your mailbox, so its CV can’t be downloaded.",
+};
+
 function Outcome({ email }: { email: StoredEmail }) {
   switch (email.outcome) {
+    case undefined:
+      return null;
     case "imported":
       return <Badge tone="neutral">Imported</Badge>;
     case "merged":
       return <Badge tone="info">Added to the existing candidate</Badge>;
-    case "unreadable":
-      return <Badge tone="danger">Could not read</Badge>;
     case "not-cv":
       return <Badge>Not a CV. Skipped</Badge>;
+    case "gone":
+      return <Badge>{OUTCOME_LABEL.gone}</Badge>;
     default:
-      return null;
+      return <Badge tone="danger">{OUTCOME_LABEL[email.outcome]}</Badge>;
   }
 }
 
@@ -915,12 +956,14 @@ function ImportResult({ result, onClose }: { result: ResultSummary; onClose: () 
 }
 
 function ChooseJobDialog({
+  real,
   ids,
   jobs,
   suggested,
   onClose,
   onChoose,
 }: {
+  real: boolean;
   ids: string[] | null;
   jobs: { id: string; title: string; code: string }[];
   suggested: string;
@@ -933,9 +976,18 @@ function ChooseJobDialog({
       open={open}
       onClose={onClose}
       title={`Import ${ids?.length ?? 0} ${ids?.length === 1 ? "email" : "emails"}`}
-      description="Each CV is read and scored against the job you choose."
+      description={
+        real
+          ? "Each person is added to the job you choose, with the status New. Their CVs aren’t scored yet."
+          : "Each CV is read and scored against the job you choose."
+      }
     >
-      {open ? <ChooseJobForm key={ids.join()} jobs={jobs} suggested={suggested} onCancel={onClose} onChoose={onChoose} /> : null}
+      {open && jobs.length === 0 ? (
+        <div className="flex flex-col items-start gap-4">
+          <p>There are no open jobs. Add a job first, then import the CVs for it.</p>
+          <ButtonLink href="/jobs">Add a job</ButtonLink>
+        </div>
+      ) : open ? <ChooseJobForm key={ids.join()} jobs={jobs} suggested={suggested} onCancel={onClose} onChoose={onChoose} /> : null}
     </Dialog>
   );
 }
