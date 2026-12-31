@@ -11,6 +11,9 @@ const nextConfig: NextConfig = {
   // While developing, Next.js prints what each server action was sent, which
   // would put typed passwords in the terminal and its log. Keep that off.
   logging: { serverFunctions: false },
+  // The packages that talk to mail servers use Node's own network code, so
+  // they run as they are instead of being bundled.
+  serverExternalPackages: ["imapflow", "nodemailer"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
