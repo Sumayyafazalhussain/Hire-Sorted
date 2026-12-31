@@ -127,8 +127,9 @@ begin
   perform pg_temp.record('The database refuses a second workspace from the same person', v_state = 'refused', v_state);
 
   -- After deleting her workspace, Ayesha can start again.
+  execute 'set local role service_role';
+  perform public.delete_workspace(v_first, ayesha);
   perform pg_temp.act_as(ayesha);
-  delete from public.workspaces where id = v_first;
   v_new := public.create_workspace('Chenab Logistics', 'Logistics and transport', '51–200', 'Pakistan', 'Ayesha Siddiqui');
   perform pg_temp.act_as_test();
   select count(*) into v_count from public.workspaces where created_by = ayesha;
