@@ -21,8 +21,9 @@ This file records everything built so far, screen by screen, with the exact word
 11. [Testing done](#testing-done)
 12. [Supabase](#supabase)
 13. [Step 3: Database and login](#step-3-database-and-login)
-14. [Not built yet](#not-built-yet)
-15. [Project history](#project-history)
+14. [Login fix and new password rules](#login-fix-and-new-password-rules)
+15. [Not built yet](#not-built-yet)
+16. [Project history](#project-history)
 
 ## Where the project is
 
@@ -30,7 +31,7 @@ This file records everything built so far, screen by screen, with the exact word
 
 **Step 2 of 10, Supabase setup, is done.** The online Supabase project now has the database: 15 tables with their access rules, the encrypted inbox password and AI key, and a private storage bucket for CV files. A test with two invented companies passed all 40 checks on the online project, and Supabase's security advisor found no errors or warnings. The app has its two Supabase connections and a check page, but the screens still use the invented data in the browser: they start using the database in step 3. See [Supabase](#supabase).
 
-**Step 3 of 10, Database and login, is done.** Accounts are real now. People sign up with a 6-digit code sent by email, log in, log out, and reset a forgotten password from a link. Each person sets up one workspace, saved in the database, and Settings saves the name, the company details, how long to keep CVs and a new password, and deletes the workspace. Every app page and action checks on the server who is signed in. A new workspace starts empty: the other screens (jobs, inbox, CVs, screening, candidates, emails) aren't connected yet, so in development a switch fills them with the invented data. A test with two invented companies passed, and the test accounts were deleted afterwards. See [Step 3: Database and login](#step-3-database-and-login).
+**Step 3 of 10, Database and login, is done.** Accounts are real now. People sign up with their name and email, then type a 6-digit code from the email and choose a password, log in, log out, and reset a forgotten password from a link. Each person sets up one workspace, saved in the database, and Settings saves the name, the company details, how long to keep CVs and a new password, and deletes the workspace. Every app page and action checks on the server who is signed in. A new workspace starts empty: the other screens (jobs, inbox, CVs, screening, candidates, emails) aren't connected yet, so in development a switch fills them with the invented data. A test with two invented companies passed, and the test accounts were deleted afterwards. After step 3, a sign-up weakness was fixed and stronger password rules were added: see [Login fix and new password rules](#login-fix-and-new-password-rules). See also [Step 3: Database and login](#step-3-database-and-login).
 
 ### What works now
 
@@ -64,7 +65,7 @@ This file records everything built so far, screen by screen, with the exact word
 
 1. Open a terminal in the project folder and run `npm run dev`.
 2. Open http://localhost:3000 in a browser.
-3. Click **Sign up** and create an account with an email address you can open. Supabase emails a 6-digit code; type it on the "Check your email" page, then set up the workspace (skip the inbox step for now).
+3. Click **Sign up** and create an account with an email address you can open. Supabase emails a 6-digit code; type it on the "Check your email" page and choose a password there, then set up the workspace (skip the inbox step for now).
 4. The new workspace is empty. To see the other screens with the invented data, turn on **Invented data** at the bottom of the side menu (or of the phone menu). It works only with `npm run dev`. Reloading puts the invented data back to how it started.
 5. Try **Log out**, **Forgot password?** on the login page, and **Settings**. More checks are listed under [How to check step 3](#how-to-check-step-3).
 
@@ -74,8 +75,8 @@ This file records everything built so far, screen by screen, with the exact word
 | --- | --- | --- |
 | `/` | Home page | Reads what HireSorted does, then logs in or signs up |
 | `/login` | Log in | Signs in |
-| `/signup` | Create account | Creates an account with password rules |
-| `/verify-email` | Check your email | Types the 6-digit code |
+| `/signup` | Create account | Starts an account with a name and email |
+| `/verify-email` | Check your email | Types the 6-digit code and chooses a password |
 | `/forgot-password` | Reset password | Asks for a reset link |
 | `/create-workspace` | Set up your workspace | Adds company details, then connects an inbox or chooses to upload CVs |
 | `/dashboard` | Dashboard | Sees open jobs, new CVs and what needs a decision |
@@ -266,8 +267,9 @@ Checked when "Log in" is pressed:
 
 - The button greys out and changes to "Logging in…" while the server checks the email and password with Supabase.
 - Right: the dashboard opens, or workspace setup if the person hasn't set up a workspace yet.
-- Wrong email, wrong password, or an email with no account: one message, always the same, so nobody can find out who has an account: "The email or password is wrong. Check them and try again." The password box is emptied.
-- Right password but the email was never confirmed with its code: a new code is sent and the "Check your email" page opens.
+- Wrong email, wrong password, or an email with no account: one message, always the same, so nobody can find out who has an account: "The email or password is wrong. Check them and try again." Under it, also for everyone: "If you didn’t finish signing up, use “Forgot password?” to choose a password." The password box is emptied.
+- The new password rules are not checked here, so people with older passwords can still log in.
+- Right password but the email was never confirmed with its code: a new code is sent and the "Check your email" page opens. That earlier password isn't trusted. The person must type the code, their name and a new password.
 - Too many tries: "Too many tries. Wait a few minutes and try again." (the same whether or not the account exists).
 - Supabase can't be reached: "Something went wrong on our side. Try again in a minute."
 - When you leave the page, the password is cleared and the button returns to normal, so they are not there if you come back.
@@ -284,12 +286,8 @@ Browser tab title: "Create account | HireSorted". This is the first of four scre
 - "Already have an account? Log in", where "Log in" goes to the login page.
 - **Full name** field.
 - **Work email** field.
-- **Password** field (with the show/hide eye button). Under it, a live checklist of the two password rules. Each rule has a grey circle while not met; as soon as the typed password meets it, the circle becomes a green tick and the text turns dark. Screen readers hear "(done)" or "(not yet)" after each rule.
-  - "At least 10 characters"
-  - "At least one letter and one number"
-- **Confirm password** field (with its own show/hide eye button).
 - A large full-width blue **"Create account"** button.
-- Under the button: "Next, we'll email you a 6-digit code to check the address is yours."
+- Under the button: "Next, we’ll email you a 6-digit code. You choose your password after that."
 
 #### Rules and messages
 
@@ -300,39 +298,43 @@ Everything is checked when "Create account" is pressed:
 | Full name | empty (or only spaces) | "Enter your full name." |
 | Work email | empty | "Enter your email address." |
 | Work email | not in the form name@company.com | "Enter an email address like name@company.com." |
-| Password | empty | "Choose a password." |
-| Password | does not meet both rules | "Choose a password that meets both rules below." |
-| Confirm password | empty | "Type your password again." |
-| Confirm password | different from the password | "The passwords don't match. Type the same password in both boxes." |
+| Full name | over 100 characters | "Use 100 characters or fewer." |
 
-- All problems show at once, and the cursor moves to the first field with a problem (in the order name, email, password, confirm).
+- All problems show at once, and the cursor moves to the first field with a problem (name, then email).
 - Each message disappears as soon as you start changing that field.
 - Any email address in the right form is accepted; there is no check that it is really a work address.
 
 #### What happens next
 
 - The button greys out and changes to "Creating account…". The server checks everything again, then asks Supabase to create the account. Supabase emails a 6-digit code, and the "Check your email" page opens.
-- The email address is kept for an hour in a cookie that only the server can read (`hs_signup_email`), not in the page address.
-- The name is kept with the account and used later: workspace setup greets the person by it, and it becomes their name in the workspace.
+- Sign up asks for no password. Supabase needs one, so the server gives it a long random one that nobody ever sees or keeps.
+- The email address and name are kept for an hour in a cookie that only the server can read (`hs_signup`), not in the page address. The name is saved with the account only after the code is accepted.
 - An email that already has a confirmed account carries on to "Check your email" just the same, so the page never says who has an account. (No code arrives for it.)
-- Passwords longer than 72 characters get "Use 72 characters or fewer." Once Supabase's leaked-password check is turned on (see step 9), a password that has appeared in a data leak gets "This password has appeared in a data leak elsewhere. Choose a different one."
 - Too many tries: "Too many tries. Wait a few minutes and try again."
-- When you leave the page, both password boxes are cleared and the button returns to normal.
+- When you leave the page, the button returns to normal.
 
 Files: src/app/(auth)/signup/page.tsx, src/app/(auth)/signup/signup-form.tsx
 
 ### Check your email (/verify-email)
 
-Browser tab title: "Check your email | HireSorted". Reached after pressing "Create account".
+Browser tab title: "Check your email | HireSorted". Reached after pressing "Create account". The code and the password are on the same page, so only someone who can read the email can choose the password.
 
 #### What you see
 
 - Heading: "Check your email".
-- Text: "We sent a 6-digit code to **[email]**. Enter it below to finish creating your account." The email is the one typed on the sign-up page (read by the server from its cookie), in bold. Long addresses wrap onto the next line.
+- Text: "We sent a 6-digit code to **[email]**. Enter it below and choose a password to finish creating your account." The email is the one typed on the sign-up page (read by the server from its cookie), in bold. Long addresses wrap onto the next line.
 - If the page is opened without signing up first, or after more than an hour, it says instead: "This page has expired. Sign up again to get a new code. If you already finished signing up, log in instead.", with the buttons **"Sign up again"** and **"Log in"**.
 - Label "6-digit code" above **six separate boxes**, one per digit, in a row. Large bold digits, centred.
 - Under the boxes, a hint: "You can paste the whole code at once."
-- A large full-width blue **"Verify email"** button.
+- **Full name**, only when this browser doesn't have it from the sign-up page (for example after coming from the log in page).
+- **Password** (with the show/hide eye button). Under it, a live checklist of the five password rules. Each rule has a grey circle while not met; as soon as the typed password meets it, the circle becomes a green tick and the text turns dark. Screen readers hear "(done)" or "(not yet)" after each rule.
+  - "At least 10 characters"
+  - "An uppercase letter (A to Z)"
+  - "A lowercase letter (a to z)"
+  - "A number"
+  - "A special character, such as ! @ # $"
+- **Confirm password** (with its own eye button).
+- A large full-width blue **"Finish creating account"** button.
 - "Didn't get it? Check your spam folder, or send a new code." where "send a new code" is a link-style button.
 - A "Use a different email" link, which goes back to the sign-up page.
 
@@ -346,19 +348,25 @@ Browser tab title: "Check your email | HireSorted". Reached after pressing "Crea
 - **Left and right arrow keys** move between boxes; **Home** goes to the first box and **End** to the last.
 - Clicking or moving into a box selects its digit, so typing replaces it.
 - **Pasting**: a whole code (6 or more digits) always fills the boxes from the first one. A shorter paste fills from the box you are in.
-- As soon as all six boxes are filled (by typing, pasting or autofill), the code is checked straight away, without pressing the button.
+- When all six boxes are filled (by typing, pasting or autofill), the cursor moves on to the next field. Nothing is sent until the button is pressed.
 - Screen readers hear each box as "Digit 1 of 6", "Digit 2 of 6" and so on.
 
 #### Rules and messages
 
-Checked when "Verify email" is pressed (or when the last box is filled):
+Checked when "Finish creating account" is pressed:
 
 | Problem | Message |
 |---|---|
 | All boxes empty | "Enter the 6 digits from the email." |
 | Some boxes empty | "Enter all 6 digits. 3 are still empty." (the number changes; with one left it says "1 is still empty.") |
+| Full name empty (when asked) | "Enter your full name." |
+| Password empty | "Choose a password." |
+| Password breaks a rule | "Choose a password that meets all five rules." |
+| Password over 72 characters | "This password is too long. Use 72 characters or fewer." |
+| Confirm password empty | "Type your password again." |
+| The two passwords differ | "The passwords don’t match. Type the same password in both boxes." |
 
-- The message replaces the hint under the boxes. The empty boxes get a red border and a light red background, and the cursor moves to the first empty box.
+- The code's message replaces the hint under the boxes. The empty boxes get a red border and a light red background, and the cursor moves to the first empty box.
 - The message goes away as soon as a digit is typed or pasted.
 
 #### Sending a new code
@@ -369,11 +377,13 @@ Checked when "Verify email" is pressed (or when the last box is filled):
 
 #### What happens next
 
-- The button shows a spinning ring and "Checking the code…" and the six boxes grey out while Supabase checks the code.
-- Right code: the account is confirmed, the person is logged in, the email cookie is removed and workspace setup opens.
-- Wrong or old code: "That code is wrong or has expired. Check the newest email, or send a new code." The boxes are emptied and the cursor goes to the first one.
+- The button shows a spinning ring and "Checking the code…". The server checks the password rules first, then the code, then saves the password and name together, then logs out every other device. A password that breaks a rule never uses up the code.
+- All right: the person is logged in, the sign-up cookie is removed and workspace setup opens.
+- Wrong or old code: "That code is wrong or has expired. Check the newest email, or send a new code." The six boxes are emptied and the cursor goes to the first one. The typed password stays.
+- The code is right but the password can't be saved: "Your email is confirmed, but we couldn’t save your password. Try again in a minute." The heading changes to **"Choose your password"** and the code boxes go away, because no new code is needed. Until a password is saved, no password works for the account, and the dashboard, workspace setup and every app page lead back here. A **"Log out"** link is under the button.
 - Too many tries: "Too many tries. Wait a few minutes and try again."
-- When you leave the page, everything is reset: empty boxes, no message, button back to normal.
+- When you leave the page, everything is reset: empty boxes and passwords, no message, button back to normal.
+- Someone who is logged in and already has a password goes to the dashboard instead.
 
 Files: src/app/(auth)/verify-email/page.tsx, src/app/(auth)/verify-email/verify-form.tsx
 
@@ -420,7 +430,7 @@ Browser tab title: "Choose a new password | HireSorted". Opened from the link in
 - A "Back to log in" link with a left arrow.
 - Heading: "Choose a new password".
 - Text: "Use one you don’t use anywhere else. You’ll be logged out on your other devices."
-- **New password** (with the eye button and the same two rules as sign-up, ticking green as you type) and **Type the new password again**.
+- **New password** (with the eye button and the same five rules as sign-up, ticking green as you type) and **Type the new password again**.
 - A large full-width blue **"Save new password"** button ("Saving…" while busy).
 
 #### The link is used only when you save
@@ -432,14 +442,15 @@ Some email scanners open links to check them before the person does. So opening 
 | Problem | Message |
 |---|---|
 | New password empty | "Choose a new password." |
-| New password breaks a rule | "Choose a password that meets both rules below." |
-| Second box empty | "Type your new password again." |
+| New password breaks a rule | "Choose a password that meets all five rules." |
+| Second box empty | "Type your password again." |
 | The two differ | "The passwords don’t match. Type the same password in both boxes." |
 | Same as the old password | "Choose a password you haven’t used here before." |
 
 #### After saving
 
 - Done: heading "Your password is changed", with a **"Go to the dashboard"** button. The person is logged in on this device, and every other device is logged out.
+- If the email had never been confirmed, the reset link confirms it. Any password and name saved before that are thrown away, and workspace setup asks for the name.
 - A used or old link: heading "This link has expired", text "Each reset link works once, and only for a limited time. This one was already used or is too old. Ask for a new link and use the newest email.", and the buttons **"Send a new link"** (goes to forgot password) and **"Back to log in"**.
 - A link with its code missing: heading "This link isn’t complete", text "Part of the link is missing. Open it again from the email, or ask for a new one. Ask for a new link and use the newest email.", with the same two buttons.
 
@@ -451,7 +462,7 @@ Browser tab title: "Set up your workspace | HireSorted". Two steps: company deta
 
 #### When you see it
 
-- After entering the right code on the "Check your email" page.
+- After entering the right code and choosing a password on the "Check your email" page. Without a password, this page and its save action send the person back there.
 - After logging in, for someone who hasn't set up a workspace yet. Every app page sends them here until they do.
 - After deleting the workspace in Settings.
 - Someone who already has a workspace and opens this page goes to the dashboard: each person has one workspace.
@@ -470,6 +481,7 @@ Browser tab title: "Set up your workspace | HireSorted". Two steps: company deta
 
 | Field | Type | Starts as | Required? |
 |---|---|---|---|
+| Your full name (only when we don't have it, after a password reset on an unfinished sign-up) | text, with the hint "Candidates see it at the end of emails." | empty | yes |
 | Company name | text, with the faint example "For example, Chenab Logistics" | empty | yes |
 | Industry | dropdown | "Choose an industry" (cannot be picked) | yes |
 | Company size | dropdown | "Number of people" (cannot be picked) | yes |
@@ -485,6 +497,7 @@ Messages, checked when "Continue" is pressed:
 
 | Field | Message |
 |---|---|
+| Your full name empty (when asked) | "Enter your full name." |
 | Company name empty (or only spaces) | "Enter your company name." |
 | No industry chosen | "Choose an industry." |
 | No size chosen | "Choose how many people work at the company." |
@@ -544,15 +557,20 @@ The same rules are used on every page above.
 #### Passwords (sign-up, choosing a new password and changing it in Settings)
 
 - At least 10 characters.
-- At least one letter (a to z, either case) and at least one number.
-- At most 72 characters.
-- Both rules must be met. They are checked in the browser, on the server and by Supabase, which has the same rules. Supabase can also turn down passwords that have appeared in data leaks, but that check is off for now (it needs Supabase's Pro plan; see step 9). Login does not check these rules, only that a password was typed.
+- An uppercase letter (A to Z).
+- A lowercase letter (a to z).
+- A number (0 to 9).
+- A special character. Exactly these 32 count, the same list Supabase uses: `` !@#$%^&*()_+-=[]{};'\:"|<>?,./`~ ``. A space, £ or an emoji is allowed in a password but doesn't count as special.
+- At most 72 characters. (Supabase counts bytes, so letters outside A to Z, such as Urdu, count as more than one.)
+- The rules are kept in one place, `src/lib/validation.ts`, and shown by one component, `src/components/password-rules.tsx`. They are checked in the browser, on the server and by Supabase, which has the same rules in its dashboard: change both together.
+- They are for new passwords only. Log in and "Current password" never check them.
+- Supabase can also turn down passwords that have appeared in data leaks ("This password has appeared in a data leak elsewhere. Choose a different one."), but that check is off for now (it needs Supabase's Pro plan; see step 9).
 
 #### Company choices
 
 - The industry, company size and country lists shown in step 1 of workspace setup. The same lists are used again in Settings.
 
-Files: src/lib/validation.ts, src/lib/workspace-options.ts
+Files: src/lib/validation.ts, src/components/password-rules.tsx, src/lib/workspace-options.ts
 
 ## Part 2: Moving around the app, Dashboard and Jobs
 
@@ -1805,16 +1823,22 @@ Title: "Change your password".
 
 - Fields, each with the show/hide eye button:
   - "Current password"
-  - "New password", with two rules listed under it that tick themselves green as you type (an empty circle until met):
+  - "New password", with the five rules listed under it that tick themselves green as you type (an empty circle until met):
     - "At least 10 characters"
-    - "At least one letter and one number"
+    - "An uppercase letter (A to Z)"
+    - "A lowercase letter (a to z)"
+    - "A number"
+    - "A special character, such as ! @ # $"
   - "Type the new password again"
 - Buttons: "Cancel" and "Change password".
 - Checks, all shown at once, with the cursor put in the first wrong field:
   - Current password empty: "Enter your current password."
-  - New password breaks a rule: "Choose a password that meets both rules below."
+  - New password empty: "Choose a new password."
+  - New password breaks a rule: "Choose a password that meets all five rules."
   - New password the same as the current one: "Choose a password you haven’t used here before."
-  - The two new passwords differ: "The two new passwords are different. Type it again."
+  - Second box empty: "Type your password again."
+  - The two new passwords differ: "The passwords don’t match. Type the same password in both boxes."
+  - The current password is only checked for being right, not against the rules, so an older password works here
 - The button shows "Changing…" while the server checks the current password with Supabase. A wrong one gets "That isn’t your current password. Check it and try again." Too many tries gets "Too many tries. Wait a few minutes and try again."
 - Then the new password is saved, every other device is logged out at once, and this device stays logged in. The window closes and the toast says "Password changed. You were logged out on your other devices."
 
@@ -2631,6 +2655,7 @@ Every change was checked in a real browser (Chrome, run automatically) against t
 | Screen sizes | 22 pages at 14 widths | Every page at 320, 360, 390, 430, 600, 768, 820, 1024, 1280, 1366, 1440, 1536, 1920 and 2560 pixels wide: nothing spills sideways, and the content stops at 1440 pixels on very wide screens |
 | Supabase check | 1 page, 4 cases | `/api/supabase-check` reaches the online project with the key in `.env.local`. Before the tables were made it said they weren't there yet; now it finds them and confirms that signed-out visitors are kept out. A made-up key and a made-up address are both reported as not connected |
 | Step 3: login and workspaces | 86 in the browser, 8 in the database | Tests A to D and `supabase/checks/one_workspace_each.sql`. See [Tests for step 3](#tests-for-step-3) |
+| Login fix and password rules | 84 in the browser, 8 in the database | Six test parts and `supabase/checks/first_password.sql`. See [Tests for the login fix and the rules](#tests-for-the-login-fix-and-the-rules) |
 | Two companies (database) | 40 | `supabase/checks/two_companies.sql`, kept in Git. Two invented companies try to see and change each other's data, and each person tries what their role allows. Run on the online project and on a copy of Postgres in memory on this computer: all 40 passed on both. See [Checks](#checks) |
 
 Since step 3 the earlier sets log in first and turn on the development "Invented data" switch; their pretend sign-up and Settings parts were left out. Latest results (31 Dec 2026, step 3): every check passes, every page fits at every width, there were no errors in the browser, and the production build (`next build`) works. Screenshots of the newest windows were also looked at on desktop and phone. The database test passes 40 of 40 on the online project, and Supabase's security advisor finds no errors or warnings.
@@ -2674,6 +2699,7 @@ The database was created on the online project on 31 Dec 2026, from six files in
 | `20261230185549_secrets.sql` | The encrypted inbox password and AI key |
 | `20261230185604_cv_storage.sql` | The private storage bucket for CV files |
 | `20261230203134_one_workspace_per_person.sql` | Step 3: one workspace per person (see [Step 3](#step-3-database-and-login)). The six files above were not changed |
+| `20261231084925_forget_unproven_passwords.sql` | Confirming an email erases any earlier password (see [Login fix](#login-fix-and-new-password-rules)). The files above were not changed |
 
 #### The tables, in simple words
 
@@ -2717,7 +2743,7 @@ The database was created on the online project on 31 Dec 2026, from six files in
 - **Two-companies test** (`supabase/checks/two_companies.sql`): it makes two invented companies, Chenab Logistics (Ayesha Siddiqui, admin, and Hina Javed, recruiter) and Ravi Textiles (Bilal Chaudhry, admin). It tries what each person should and shouldn't be able to do, then undoes everything. All 40 checks passed on the online project, and afterwards the project had no users, rows, secrets or files left. To run it again, paste the file into the Supabase SQL editor. It always ends with an error that lists the results, which is how it undoes its changes.
 - **Deleting files in the test:** Supabase refuses file deletes typed straight into the database, so files must be deleted through its Storage service. The test switches that guard off the way the Storage service does, so only the company rules decide. Bilal deleted 0 of Chenab Logistics' files, and Ayesha could delete her own.
 - **Tried in memory first:** before anything ran online, the six files and the test were run on a copy of Postgres in memory on this computer (not Docker, not the online project). There, one rule was weakened on purpose, and the test caught it.
-- **Access after the test:** signed-out visitors can reach 0 tables and 0 functions, and signed-in people can call only the 10 functions they need.
+- **Access after the test:** signed-out visitors can reach 0 tables and 0 functions, and signed-in people can call only the 11 functions they need (10 from step 2, and `has_password` from the login fix).
 
 #### Still to do for the database
 
@@ -2733,7 +2759,7 @@ Step 3 was done on 31 Dec 2026, following Supabase's current guide for logging i
 
 | File | What it does |
 | --- | --- |
-| `src/proxy.ts`, `src/lib/supabase/proxy.ts` | Runs before every page. Keeps the sign-in fresh (renews it in the cookies when it runs out), sends signed-out visitors from app pages to log in, and sends logged-in people from the log in, sign up, code and forgot-password pages to the dashboard |
+| `src/proxy.ts`, `src/lib/supabase/proxy.ts` | Runs before every page. Keeps the sign-in fresh (renews it in the cookies when it runs out), sends signed-out visitors from app pages to log in, and sends logged-in people from the log in, sign up and forgot-password pages to the dashboard. The code page checks for itself |
 | `src/lib/auth.ts` | The server's sign-in check. `requireUser` asks Supabase who is signed in (so a sign-in ended on another device is refused at once) and sends signed-out visitors to log in. `requireWorkspace` also finds the person's workspace and sends people without one to setup. Both checks run at the same time, to keep pages quick |
 | `src/app/(auth)/actions.ts` | Sign up, check the code, send a new code, log in, forgot password and choose a new password, all on the server |
 | `src/lib/auth-messages.ts` | The words for Supabase's errors, written so they never reveal whether an account exists |
@@ -2753,7 +2779,7 @@ The forms, the side menu and phone menu, workspace setup, the Settings screens, 
 | Cookie | What it holds | How long |
 | --- | --- | --- |
 | `sb-<project>-auth-token` | The Supabase sign-in, set and renewed by `@supabase/ssr` | Until logging out, or until Supabase ends the sign-in |
-| `hs_signup_email` | The email being confirmed with its code, so the address never goes in the page address | 1 hour, removed once the code is right |
+| `hs_signup` | The email being confirmed and the name typed at sign up, so neither goes in the page address. Never a password | 1 hour, removed once the password is saved |
 | `hs_recovery` | Which sign-in came from a reset link, so a turned-down new password can be tried again without a new email | 15 minutes, removed once the password is saved |
 | `hs_invented_data` | Whether the development switch is on | 30 days. Ignored outside development |
 
@@ -2833,7 +2859,7 @@ Supabase's security advisor shows one warning: **leaked-password protection is o
 ### How to check step 3
 
 1. Run `npm run dev` and open http://localhost:3000.
-2. **Sign up** with an email address you can open. The email from Supabase has a 6-digit code: type it, and workspace setup opens with your first name.
+2. **Sign up** with your name and an email address you can open. The email from Supabase has a 6-digit code: type it, choose a password, and workspace setup opens with your first name.
 3. Fill in the company and press **Skip for now** on the inbox step. The dashboard opens, empty.
 4. Reload the page: you stay logged in. Open **Settings**, change your name, the company details and "Keep CVs for", and reload: they stay.
 5. **Log out**, then open http://localhost:3000/dashboard: it sends you to log in.
@@ -2851,9 +2877,61 @@ Supabase's security advisor shows one warning: **leaked-password protection is o
 - **Step 7:** deleting a candidate must also delete their CV files, and the sender, subject and text of their emails in `inbox_messages`.
 - **Launch (step 10):** set the Site URL and the allowed redirect addresses in Supabase to the live address, so reset links point at the live app.
 
+## Login fix and new password rules
+
+Done on 31 Dec 2026, after step 3 and before step 4.
+
+### The problem
+
+Anyone can sign up with someone else's email. Supabase keeps the first password and name it is given and ignores later ones until the email is confirmed. So a stranger could sign up with a person's email first, and after the real owner typed the code, the stranger's password worked and the owner's didn't. A test showed exactly that: the stranger's password logged in, the owner's was refused, and setup said "Welcome, Stranger."
+
+### The fix
+
+1. **Sign up asks for the name and email only.** The password is chosen on the "Check your email" page, together with the code, so only someone who can read the email can choose it.
+2. **The server works in a fixed order:** password rules, code, save the password and name together, log out every other device.
+3. **A database rule** (`supabase/migrations/20261231084925_forget_unproven_passwords.sql`): in the same instant an email is confirmed, by a code or by a reset link, any earlier password is erased. Without it, the stranger's password would still work between the code being accepted and the new one being saved. It also covers someone calling Supabase directly.
+4. **No going on without a password.** If saving fails after the code was accepted, the page says so and asks again without a new code. The database function `has_password` answers yes or no for the signed-in person only. Workspace setup, its save action and every app page lead back to choosing a password until it is saved.
+5. **Unverified accounts:** logging in with the earlier password opens the code page and never the app. "Forgot password?" also finishes an unverified account, and throws away the name saved before.
+6. **Typed passwords are never kept.** They are not in any cookie. Next.js prints what each action was sent while developing, so that is switched off in `next.config.ts` (`logging.serverFunctions`).
+
+Accounts that were already confirmed are not affected. One side effect: an account added by hand in the Supabase dashboard starts without a password, so its owner uses "Forgot password?" first.
+
+### The password rules
+
+A new password needs at least 10 characters, an uppercase letter, a lowercase letter, a number and a special character. See [Passwords](#passwords-sign-up-choosing-a-new-password-and-changing-it-in-settings). The live Supabase project was asked with an invented account and has the same rules: 10 characters, the same four kinds, and the same 32 special characters, compared one by one.
+
+### Tests for the login fix and the rules
+
+All with invented people, deleted afterwards. The owner's own account was not touched.
+
+| Test | Checks | Result |
+| --- | --- | --- |
+| The problem, before the fix | 3 | All 3 failed, as expected: this is the proof of the problem |
+| 1: a stranger signed up first, then the owner signs up through the pages | 24 | 23 passed. One failed because the test pressed the button before the page had taken in the pasted code; part 6 repeats that check properly |
+| 2: logging in with an unverified account | 11 | 10 passed. One failed because the test counted a harmless Supabase helper cookie as a sign-in; part 6 repeats it with the exact cookie name |
+| 3: Forgot password on an unverified account, and a code accepted with no password saved | 22 | All passed |
+| 4: an older password logs in, and Change password in Settings | 11 | All passed |
+| 5: saving the password fails twice after the code (an error, then a lost connection), on the production build | 9 | All passed. No password works in the meantime, and the next try works without a new code |
+| 6: a changed page sends a weak password with the right code, and the two repeats | 4 | All passed. The server refuses it and the code still works |
+| `supabase/checks/first_password.sql`, in memory and on the online project | 8 | All passed on both |
+| `one_workspace_each.sql` and `two_companies.sql`, in memory, with the new rule | 8 and 40 | All passed |
+
+The type check, lint and production build pass. The typed test passwords were not in the server's output or the development log. Supabase's security advisor shows nothing new: the leaked-password warning (step 9) and the note about the secrets table.
+
+No real sign-up email was sent in these tests, because invented addresses can't receive one. That Supabase ignores the second password when it does send a new code comes from reading its published source code.
+
+### How to check it
+
+1. Open http://localhost:3000/signup. It asks for your name and email only. Use an email you can open that has no account yet.
+2. On "Check your email", type a password slowly and watch the five rules tick one by one.
+3. Type a wrong code with a good password: the message is about the code, and your password stays.
+4. Type the right code: setup opens with your first name.
+5. In **Settings**, press **Change password**: the same five rules are under "New password" and not under "Current password".
+6. Log out and log in with your existing password: it still works, even if it is older and simpler.
+
 ## Not built yet
 
-Steps 1 (design), 2 (Supabase setup) and 3 (database and login) are done. These steps from CLAUDE.md are still to come, in this order, each only after the owner's OK:
+Steps 1 (design), 2 (Supabase setup) and 3 (database and login, with the login fix) are done. These steps from CLAUDE.md are still to come, in this order, each only after the owner's OK:
 
 | Step | What it adds |
 | --- | --- |
@@ -2869,7 +2947,7 @@ Also still to do from PLAN.md: deleting unused candidates automatically after th
 
 ## Project history
 
-- 200 commits so far (150 on 30 Dec 2026 and 50 on 31 Dec 2026), one file per commit, all by sumayya, with no co-authors.
+- 222 commits so far (150 on 30 Dec 2026 and 72 on 31 Dec 2026), one file per commit, all by sumayya, with no co-authors.
 - The work went in this order:
   1. The plan and working rules, then colours and fonts.
   2. The invented data, score labels and form checks.
@@ -2884,5 +2962,6 @@ Also still to do from PLAN.md: deleting unused candidates automatically after th
   11. This file, then the fixes to the known gaps, the Supabase packages and the Supabase connection.
   12. The database: a rule that keeps the Supabase tool's scratch files out of Git, the six database files, the two-companies test, and this update.
   13. Step 3, login: the one-workspace-per-person database file and its test, the server's sign-in check and the proxy, the login actions and messages, the new reset page, the login forms, workspace setup, the app frame and the invented-data switch, the Settings actions and screens, the eight app pages, and this update.
-- GitHub (`Sumayyafazalhussain/Hire-Sorted`, branch `main`) has every commit, this update included (pushed at the end of step 3). Before the push, every change going up was checked for keys: neither value from `.env.local` and no secret key is in Git. The only key-like strings are the test's invented ones.
+  14. The login fix and the new password rules: the database rule and its test, the shared rules and their checklist, sign up without a password, the code page with the password, the reset and Settings forms, and this update.
+- GitHub (`Sumayyafazalhussain/Hire-Sorted`, branch `main`) has every commit, this update included (pushed after the login fix). Before the push, every change going up was checked for keys: neither value from `.env.local` and no secret key is in Git. The only key-like strings are the test's invented ones.
 - The approved design boards (colours, fonts and layouts) are on the design canvas: https://claude.ai/artifact/VntoTx2hAwzHfQBbFmETBi
