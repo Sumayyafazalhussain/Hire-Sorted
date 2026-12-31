@@ -63,6 +63,9 @@ export function CandidatesView() {
   const filtersOn = jobId !== "any" || score !== "any" || date !== "all";
   const jobName = jobId === "any" ? "all jobs" : jobById.get(jobId)?.title;
 
+  // Real people, counted by the database. Working with their statuses comes later.
+  const waiting = invented ? 0 : jobs.reduce((sum, j) => sum + (j.counts?.total ?? 0), 0);
+
   function move(a: Assessed, status: CandidateStatus) {
     const before = a.status;
     setStatus({ [a.id]: status });
@@ -72,14 +75,30 @@ export function CandidatesView() {
     });
   }
 
+  const heading = (
+    <div>
+      <h1 className="text-[30px] font-bold leading-tight">Candidates</h1>
+      <p className="mt-1 text-muted">Work through each status. A status belongs to a candidate and a job together.</p>
+    </div>
+  );
+
+  if (waiting) {
+    return (
+      <div className="flex flex-col gap-6">
+        {heading}
+        <EmptyState
+          title={`${waiting} ${waiting === 1 ? "candidate is" : "candidates are"} waiting to be scored.`}
+          action={<ButtonLink href="/cvs">See their CVs</ButtonLink>}
+        >
+          Working through candidates and changing their status is coming later. Until then, everyone is in All CVs.
+        </EmptyState>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-[30px] font-bold leading-tight">Candidates</h1>
-        <p className="mt-1 text-muted">
-          Work through each status. A status belongs to a candidate and a job together.
-        </p>
-      </div>
+      {heading}
 
       <div className="grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
         <SelectField label="Job" value={jobId} onChange={(e) => setJobId(e.target.value)} className="col-span-2 sm:w-64">
