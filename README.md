@@ -15,18 +15,19 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:3000. The screens use invented data that resets when the page is reloaded.
+Then open http://localhost:3000 and sign up. The "Invented data" switch at the bottom of the menu fills every screen with invented people. It works only on your own computer, and resets when the page is reloaded.
 
 ## Keys
 
-The Supabase project address and publishable key go in `.env.local`, which is never committed:
+The Supabase project address and its two keys go in `.env.local`, which is never committed:
 
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+SUPABASE_SECRET_KEY=
 ```
 
-Never put a secret key in this file under a `NEXT_PUBLIC_` name: anything named that way is sent to the browser.
+`SUPABASE_SECRET_KEY` is for the server only. It is needed to read the inbox and to import, upload and open CVs. Never put a secret key in this file under a `NEXT_PUBLIC_` name: anything named that way is sent to the browser.
 
 ## Checks
 
