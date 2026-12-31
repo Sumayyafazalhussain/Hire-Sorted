@@ -2,13 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState, useTransition, type FormEvent } from "react";
-import { InboxIcon } from "@/components/icons";
+import { ConnectInboxForm } from "@/components/connect-inbox-form";
 import { Button } from "@/components/ui/button";
 import { FieldError, SelectField, TextField } from "@/components/ui/fields";
 import { useToast } from "@/components/ui/toast";
+import type { Failed } from "@/lib/inbox-api";
+import type { InboxForm } from "@/lib/inbox-rules";
 import { checkFullName } from "@/lib/validation";
 import { countries, industries, sizes } from "@/lib/workspace-options";
-import { createWorkspace, type SetupErrors } from "./actions";
+import { createWorkspace, type SetupErrors, type SetupResult } from "./actions";
 
 type Company = { fullName: string; name: string; industry: string; size: string; country: string };
 
@@ -29,6 +31,7 @@ export function WorkspaceSetup({ firstName, askName }: { firstName: string; askN
   const [companyErrors, setCompanyErrors] = useState<SetupErrors>({});
   const [formError, setFormError] = useState<string>();
   const [finishing, startTransition] = useTransition();
+  const [connecting, setConnecting] = useState(false);
 
   const fullNameRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -75,25 +78,61 @@ export function WorkspaceSetup({ firstName, askName }: { firstName: string; askN
     goTo(2);
   }
 
-  function finish() {
-    if (finishing) return;
+  /** Shows what went wrong, or opens the dashboard. True when the workspace is ready. */
+  function handle(result: SetupResult): boolean {
+    if (result.fieldErrors) {
+      setCompanyErrors(result.fieldErrors);
+      setStep(1);
+      requestAnimationFrame(() => focusFirstProblem(result.fieldErrors ?? {}));
+      return false;
+    }
+    if (result.error || !result.name) {
+      setFormError(result.error ?? "We couldn’t create the workspace. Try again in a minute.");
+      return false;
+    }
+    const { name, connected } = result;
+    // With an inbox, the emails are the first thing to see.
+    router.push(connected && connected !== "not saved" ? "/inbox" : "/dashboard");
+    toast(
+      connected === "not saved"
+        ? {
+            message: `${name} is ready, but the inbox wasn’t saved. Connect it in Settings.`,
+            problem: true,
+            link: { label: "Open Settings", href: "/settings?section=email" },
+          }
+        : {
+            message:
+              connected === "yes"
+                ? `${name} is ready and the inbox is connected.`
+                : connected === "reading only"
+                  ? `${name} is ready. The inbox can be read, but signing in to send didn’t work. You can fix that later in Settings.`
+                  : `${name} is ready. Add a job to get started.`,
+          },
+    );
+    return true;
+  }
+
+  function skip() {
+    if (finishing || connecting) return;
     setFormError(undefined);
     // The server saves the workspace. Pressing twice still makes only one.
     startTransition(async () => {
-      const result = await createWorkspace(company);
-      if (result.fieldErrors) {
-        setCompanyErrors(result.fieldErrors);
-        setStep(1);
-        requestAnimationFrame(() => focusFirstProblem(result.fieldErrors ?? {}));
-        return;
-      }
-      if (result.error || !result.name) {
-        setFormError(result.error ?? "We couldn’t create the workspace. Try again in a minute.");
-        return;
-      }
-      router.push("/dashboard");
-      toast({ message: `${result.name} is ready. Add a job to get started.` });
+      handle(await createWorkspace(company));
     });
+  }
+
+  async function connect(form: InboxForm): Promise<Failed | null> {
+    setFormError(undefined);
+    setConnecting(true);
+    try {
+      const result = await createWorkspace(company, form);
+      if (result.inbox) return result.inbox;
+      return handle(result) ? null : {};
+    } catch {
+      return { error: "That didn’t work. Check your internet connection and try again." };
+    } finally {
+      setConnecting(false);
+    }
   }
 
   return (
@@ -191,30 +230,29 @@ export function WorkspaceSetup({ firstName, askName }: { firstName: string; askN
               Connect the inbox where CVs arrive
             </h1>
             <p className="mt-2 text-muted">
-              HireSorted will list the emails with CVs so you can import them for a job. It reads
-              your mail and leaves it as it is.
+              HireSorted finds the job applications in it and lists them for you. It only reads your
+              mail. Nothing in the mailbox is changed.
             </p>
           </div>
 
-          <div className="flex items-start gap-3 rounded-xl border border-line-soft bg-mist p-4 sm:p-5">
-            <InboxIcon className="mt-0.5 shrink-0 text-muted" />
-            <div className="flex flex-col gap-1">
-              <p className="font-bold">Connecting an inbox comes in a later update</p>
-              <p className="text-[15px] text-muted">
-                Skip this step for now. You’ll be able to connect the inbox later in Settings.
-              </p>
-            </div>
-          </div>
+          <ConnectInboxForm
+            submitLabel="Test and connect"
+            onSubmit={connect}
+            disabled={finishing}
+            other={
+              <Button variant="quiet" onClick={() => goTo(1)} disabled={finishing || connecting}>
+                Back
+              </Button>
+            }
+          />
 
           <div role="alert" className="empty:hidden">
             {formError ? <FieldError>{formError}</FieldError> : null}
           </div>
 
-          <div className="flex flex-col-reverse gap-3 border-t border-line-soft pt-6 sm:flex-row sm:justify-between">
-            <Button variant="quiet" onClick={() => goTo(1)} disabled={finishing}>
-              Back
-            </Button>
-            <Button size="lg" onClick={finish} busy={finishing} busyLabel="Setting up…">
+          <div className="flex flex-col gap-3 border-t border-line-soft pt-6 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[15px] text-muted">You can also connect it later in Settings.</p>
+            <Button variant="secondary" onClick={skip} busy={finishing} busyLabel="Setting up…" disabled={connecting}>
               Skip for now
             </Button>
           </div>
