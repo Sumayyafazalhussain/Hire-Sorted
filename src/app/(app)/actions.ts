@@ -21,9 +21,9 @@ export async function logOut() {
 }
 
 /**
- * Development only: fills the screens with invented jobs and candidates, so
- * the screens not yet connected to the database can still be viewed. Does
- * nothing in the live app.
+ * Development and demo only: fills the screens with invented jobs and
+ * candidates, so the screens not yet connected to the database can still be
+ * viewed. Does nothing in the live app.
  */
 export async function setInventedData(on: boolean) {
   if (!inventedDataAllowed) return;
