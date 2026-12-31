@@ -30,12 +30,14 @@ const DEFAULT_RANGE: RangeValue = "30";
 
 export function DashboardView() {
   const { jobs, applications, emails } = useStore();
-  const [jobId, setJobId] = useState(DEFAULT_JOB);
+  const [chosenJob, setJobId] = useState(DEFAULT_JOB);
   const [rangeValue, setRangeValue] = useState<RangeValue>(DEFAULT_RANGE);
   const range = ranges.find((r) => r.value === rangeValue) ?? ranges[1];
 
   const openJobs = jobs.filter((job) => job.status === "open");
   const openJobIds = new Set(openJobs.map((job) => job.id));
+  // The chosen job may have been closed or deleted since.
+  const jobId = openJobIds.has(chosenJob) ? chosenJob : DEFAULT_JOB;
   const jobTitle = (id: string) => jobs.find((job) => job.id === id)?.title ?? "";
   const assessed = useMemo(() => assessAll(applications, jobs), [applications, jobs]);
 
@@ -160,52 +162,63 @@ export function DashboardView() {
             {shownJobs.length} of {openJobs.length}
           </span>
         </div>
-        <ul className="flex flex-col divide-y divide-line-soft rounded-2xl border border-line bg-paper">
-          {jobRows.map(({ job, notReviewed, pending, best }) => (
-            <li
-              key={job.id}
-              className="flex flex-col gap-4 p-4 md:grid md:grid-cols-[minmax(0,1.5fr)_5.5rem_5.5rem_minmax(0,1.4fr)_auto] md:items-center md:gap-5 md:px-5"
-            >
-              <div className="min-w-0">
-                <Link
-                  href={`/screening?job=${job.id}`}
-                  className="font-bold hover:text-pen hover:underline decoration-2 underline-offset-[3px]"
-                >
-                  {job.title}
-                </Link>
-                <p className="text-sm text-muted">
-                  <span className="font-bold text-ink">{job.code}</span>
-                  <span className="ml-2">{job.city}</span>
-                </p>
-              </div>
-              <div className="flex gap-8 md:contents">
-                <Count value={notReviewed} label="Not reviewed" />
-                <Count value={pending} label="Pending" />
-              </div>
-              <div className="min-w-0">
-                {best ? (
-                  <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-                    <p className="flex min-w-0 flex-col">
-                      <span className="text-sm text-muted">Best match</span>
-                      <span className="truncate font-bold">{best.name}</span>
-                    </p>
-                    <Score score={best.score} label={best.label} size="sm" />
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted">No CVs imported {range.phrase}.</p>
-                )}
-              </div>
-              <ButtonLink
-                href={`/screening?job=${job.id}`}
-                variant="secondary"
-                className="shrink-0"
-                aria-label={`Review ${job.title}`}
+        {openJobs.length === 0 ? (
+          <EmptyState
+            title={jobs.length ? "No open jobs." : "No jobs yet."}
+            action={<ButtonLink href="/jobs">{jobs.length ? "See jobs" : "Add a job"}</ButtonLink>}
+          >
+            {jobs.length
+              ? "Reopen a job or add a new one. Open jobs show here with their best match."
+              : "Add a job first. Candidates are ranked against its requirements."}
+          </EmptyState>
+        ) : (
+          <ul className="flex flex-col divide-y divide-line-soft rounded-2xl border border-line bg-paper">
+            {jobRows.map(({ job, notReviewed, pending, best }) => (
+              <li
+                key={job.id}
+                className="flex flex-col gap-4 p-4 md:grid md:grid-cols-[minmax(0,1.5fr)_5.5rem_5.5rem_minmax(0,1.4fr)_auto] md:items-center md:gap-5 md:px-5"
               >
-                Review
-              </ButtonLink>
-            </li>
-          ))}
-        </ul>
+                <div className="min-w-0">
+                  <Link
+                    href={`/screening?job=${job.id}`}
+                    className="font-bold hover:text-pen hover:underline decoration-2 underline-offset-[3px]"
+                  >
+                    {job.title}
+                  </Link>
+                  <p className="text-sm text-muted">
+                    <span className="font-bold text-ink">{job.code}</span>{" "}
+                    <span className="ml-1">{job.city}</span>
+                  </p>
+                </div>
+                <div className="flex gap-8 md:contents">
+                  <Count value={notReviewed} label="Not reviewed" />
+                  <Count value={pending} label="Pending" />
+                </div>
+                <div className="min-w-0">
+                  {best ? (
+                    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+                      <p className="flex min-w-0 flex-col">
+                        <span className="text-sm text-muted">Best match</span>
+                        <span className="truncate font-bold">{best.name}</span>
+                      </p>
+                      <Score score={best.score} label={best.label} size="sm" />
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted">No CVs imported {range.phrase}.</p>
+                  )}
+                </div>
+                <ButtonLink
+                  href={`/screening?job=${job.id}`}
+                  variant="secondary"
+                  className="shrink-0"
+                  aria-label={`Review ${job.title}`}
+                >
+                  Review
+                </ButtonLink>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section aria-labelledby="recent-heading" className="flex flex-col gap-3">
