@@ -14,6 +14,9 @@ export const metadata: Metadata = { title: "Set up your workspace" };
 
 // After signing up and before the dashboard: company details, then the
 // inbox. The rest of the app stays locked until this is done.
+// Testing the inbox connection can take a while with a slow mail server.
+export const maxDuration = 60;
+
 export default function CreateWorkspacePage() {
   return (
     <div className="flex min-h-dvh flex-col bg-desk">
