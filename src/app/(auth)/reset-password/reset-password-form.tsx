@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLayoutEffect, useRef, useState, useTransition, type FormEvent } from "react";
-import { ArrowLeftIcon, CheckIcon, CircleIcon } from "@/components/icons";
+import { ArrowLeftIcon } from "@/components/icons";
+import { PasswordRules } from "@/components/password-rules";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { FieldError, PasswordField } from "@/components/ui/fields";
-import { passwordIsStrong, passwordRules } from "@/lib/validation";
+import { checkConfirmation, checkNewPassword } from "@/lib/validation";
 import { resetPassword } from "../actions";
 
 type Field = "password" | "confirm";
@@ -53,16 +54,8 @@ export function ResetPasswordForm({ tokenHash, loading = false }: { tokenHash: s
     event.preventDefault();
     if (busy || loading) return;
     const next: Errors = {
-      password: !values.password
-        ? "Choose a new password."
-        : passwordIsStrong(values.password)
-          ? undefined
-          : "Choose a password that meets both rules below.",
-      confirm: !values.confirm
-        ? "Type your new password again."
-        : values.confirm === values.password
-          ? undefined
-          : "The passwords don’t match. Type the same password in both boxes.",
+      password: values.password ? checkNewPassword(values.password) : "Choose a new password.",
+      confirm: checkConfirmation(values.password, values.confirm),
     };
     setErrors(next);
     setFormError(undefined);
@@ -149,24 +142,7 @@ export function ResetPasswordForm({ tokenHash, loading = false }: { tokenHash: s
           value={values.password}
           onChange={(e) => update("password", e.target.value)}
           error={errors.password}
-          hint={
-            <ul className="flex flex-col gap-1 pt-0.5">
-              {passwordRules.map((rule) => {
-                const met = rule.test(values.password);
-                return (
-                  <li key={rule.id} className="flex items-center gap-2">
-                    {met ? (
-                      <CheckIcon width={16} height={16} className="text-status-hired" />
-                    ) : (
-                      <CircleIcon width={16} height={16} className="text-pencil" />
-                    )}
-                    <span className={met ? "text-ink" : undefined}>{rule.label}</span>
-                    <span className="sr-only">{met ? "(done)" : "(not yet)"}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          }
+          hint={<PasswordRules password={values.password} />}
         />
         <PasswordField
           ref={confirmRef}
