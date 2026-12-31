@@ -1,9 +1,9 @@
-import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { PhoneHeader, PhoneTabs } from "@/components/app-shell/phone-nav";
 import { Sidebar } from "@/components/app-shell/sidebar";
 import { requireWorkspace } from "@/lib/auth";
-import { INVENTED_DATA_COOKIE, inventedDataAllowed } from "@/lib/invented-data";
+import { inventedDataOn } from "@/lib/invented-data-server";
+import { getJobs } from "@/lib/jobs";
 import { pageWidth } from "@/lib/page-width";
 import { StoreProvider } from "@/lib/store";
 
@@ -21,7 +21,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 async function SignedInShell({ children }: { children: React.ReactNode }) {
   // Signed-out people go to log in, and people without a workspace to setup.
   const { user, fullName, workspace } = await requireWorkspace();
-  const invented = inventedDataAllowed && (await cookies()).get(INVENTED_DATA_COOKIE)?.value === "1";
+  const invented = await inventedDataOn();
+  // With invented data on, only the invented jobs show.
+  const jobs = invented ? [] : await getJobs(workspace.id);
 
   return (
     // A different person, workspace or data setting starts a fresh store.
@@ -36,6 +38,7 @@ async function SignedInShell({ children }: { children: React.ReactNode }) {
           country: workspace.country,
         },
         retentionMonths: workspace.retentionMonths,
+        jobs,
         invented,
       }}
     >
