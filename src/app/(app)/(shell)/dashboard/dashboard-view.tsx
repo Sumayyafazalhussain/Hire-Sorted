@@ -14,8 +14,11 @@ import {
   formatDaysAgoInSentence,
   type Assessed,
 } from "@/lib/candidates";
-import { TODAY } from "@/lib/fake-data";
-import { useStore } from "@/lib/store";
+import { ImportPanel } from "@/components/import-panel";
+import type { ApplicationsStart } from "@/lib/cvs";
+import type { CandidateStatus } from "@/lib/fake-data";
+import { useClock } from "@/lib/local-day";
+import { canBeImported, useStore } from "@/lib/store";
 
 const ranges = [
   { value: "7", label: "Last 7 days", days: 7, phrase: "in the last 7 days" },
@@ -28,8 +31,24 @@ type RangeValue = (typeof ranges)[number]["value"];
 const DEFAULT_JOB = "all";
 const DEFAULT_RANGE: RangeValue = "30";
 
-export function DashboardView() {
-  const { invented, jobs, applications, emails } = useStore();
+/** One person in one job. Real ones don't have a score yet. */
+type Row = {
+  id: string;
+  name: string;
+  /** Under the name: their city, or a real person's email address. */
+  detail: string;
+  href: string;
+  jobId: string;
+  status: CandidateStatus;
+  importedDaysAgo: number;
+  match: Assessed | null;
+};
+
+/** `start` holds the real candidates. It's null when invented data is on. */
+export function DashboardView({ start }: { start: ApplicationsStart | null }) {
+  const { invented, today, jobs, applications, emails } = useStore();
+  const clock = useClock(start?.loadedAt ?? "2026-12-30T00:00:00Z");
+  const day = clock.today.getTime();
   const [chosenJob, setJobId] = useState(DEFAULT_JOB);
   const [rangeValue, setRangeValue] = useState<RangeValue>(DEFAULT_RANGE);
   const range = ranges.find((r) => r.value === rangeValue) ?? ranges[1];
@@ -39,14 +58,41 @@ export function DashboardView() {
   // The chosen job may have been closed or deleted since.
   const jobId = openJobIds.has(chosenJob) ? chosenJob : DEFAULT_JOB;
   const jobTitle = (id: string) => jobs.find((job) => job.id === id)?.title ?? "";
-  const assessed = useMemo(() => assessAll(applications, jobs), [applications, jobs]);
+  const real = start?.applications;
+  const rows = useMemo<Row[]>(
+    () =>
+      invented || !real
+        ? assessAll(applications, jobs).map((a) => ({
+            id: a.id,
+            name: a.name,
+            detail: a.city,
+            href: `/screening?job=${a.jobId}&candidate=${a.id}`,
+            jobId: a.jobId,
+            status: a.status,
+            importedDaysAgo: a.importedDaysAgo,
+            match: a,
+          }))
+        : real.map((a) => ({
+            id: a.id,
+            name: a.name,
+            detail: a.email ?? "No email address found",
+            href: `/cvs?person=${a.personId}`,
+            jobId: a.jobId,
+            status: a.status,
+            importedDaysAgo: clock.daysAgo(a.addedAt),
+            match: null,
+          })),
+    // The clock's functions only change with the day.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [invented, real, applications, jobs, day],
+  );
 
   // Everything below comes from the same filtered list, so the numbers and
   // the lists always match the filters.
   const matchesJob = (id: string | null) => (jobId === "all" ? true : id === jobId);
   const inRange = (daysAgo: number) => daysAgo < range.days;
 
-  const apps = assessed.filter(
+  const apps = rows.filter(
     (a) => openJobIds.has(a.jobId) && matchesJob(a.jobId) && inRange(a.importedDaysAgo),
   );
   const notReviewed = apps.filter((a) => a.status === "new").length;
@@ -54,8 +100,7 @@ export function DashboardView() {
   // Counted the same way as "with a CV to import" on the Inbox screen.
   const waitingInInbox = emails.filter(
     (e) =>
-      !e.imported &&
-      e.attachments.length > 0 &&
+      canBeImported(e) &&
       (jobId === "all" || e.jobId === jobId || (e.jobId === null && e.match === "possible")) &&
       inRange(e.daysAgo),
   ).length;
@@ -64,21 +109,23 @@ export function DashboardView() {
   const shownJobs = openJobs.filter((job) => matchesJob(job.id));
   const jobRows = shownJobs.map((job) => {
     const forJob = apps.filter((a) => a.jobId === job.id);
-    const best = forJob.filter((a) => a.status !== "rejected").sort(byBestMatch)[0];
+    const best = forJob.flatMap((a) => (a.match && a.status !== "rejected" ? [a.match] : [])).sort(byBestMatch)[0];
     return {
       job,
       notReviewed: forJob.filter((a) => a.status === "new").length,
       pending: forJob.filter((a) => a.status === "pending").length,
+      waiting: forJob.filter((a) => !a.match).length,
       best,
     };
   });
 
   const recent = [...apps]
-    .sort((a, b) => a.importedDaysAgo - b.importedDaysAgo || b.score - a.score)
+    // Real ones already come newest first.
+    .sort((a, b) => a.importedDaysAgo - b.importedDaysAgo || (b.match?.score ?? 0) - (a.match?.score ?? 0))
     .slice(0, 6);
 
   const filtersOn = jobId !== DEFAULT_JOB || rangeValue !== DEFAULT_RANGE;
-  const scopeText = `${jobId === "all" ? "all open jobs" : jobTitle(jobId)}, CVs imported ${range.phrase}`;
+  const scopeText = `${jobId === "all" ? "all open jobs" : jobTitle(jobId)}, ${invented ? "CVs imported" : "candidates added"} ${range.phrase}`;
 
   return (
     <div className="flex flex-col gap-8">
@@ -99,7 +146,7 @@ export function DashboardView() {
             ))}
           </SelectField>
           <SelectField
-            label="Imported"
+            label={invented ? "Imported" : "Added"}
             value={rangeValue}
             onChange={(e) => setRangeValue(e.target.value as RangeValue)}
             className="sm:w-44"
@@ -125,12 +172,14 @@ export function DashboardView() {
         </div>
       </div>
 
+      <ImportPanel />
+
       <section aria-label="Summary" className="flex flex-col gap-3">
         <p role="status" className="text-[15px] text-muted">
           Showing {scopeText}.
         </p>
         <dl className="grid grid-cols-3 divide-x divide-line rounded-2xl border border-line bg-paper">
-          <Stat value={apps.length} label="CVs imported" />
+          <Stat value={apps.length} label={invented ? "CVs imported" : apps.length === 1 ? "Candidate" : "Candidates"} />
           <Stat value={notReviewed} label="Not reviewed yet" />
           <Stat value={pending} label="Reviewed, not decided" />
         </dl>
@@ -173,7 +222,7 @@ export function DashboardView() {
           </EmptyState>
         ) : (
           <ul className="flex flex-col divide-y divide-line-soft rounded-2xl border border-line bg-paper">
-            {jobRows.map(({ job, notReviewed, pending, best }) => (
+            {jobRows.map(({ job, notReviewed, pending, waiting, best }) => (
               <li
                 key={job.id}
                 className="flex flex-col gap-4 p-4 md:grid md:grid-cols-[minmax(0,1.5fr)_5.5rem_5.5rem_minmax(0,1.4fr)_auto] md:items-center md:gap-5 md:px-5"
@@ -203,17 +252,19 @@ export function DashboardView() {
                       </p>
                       <Score score={best.score} label={best.label} size="sm" />
                     </div>
+                  ) : waiting ? (
+                    <p className="text-sm text-muted">Not scored yet</p>
                   ) : (
                     <p className="text-sm text-muted">No CVs imported {range.phrase}.</p>
                   )}
                 </div>
                 <ButtonLink
-                  href={`/screening?job=${job.id}`}
+                  href={waiting ? `/cvs?job=${job.id}` : `/screening?job=${job.id}`}
                   variant="secondary"
                   className="shrink-0"
-                  aria-label={`Review ${job.title}`}
+                  aria-label={waiting ? `See the CVs for ${job.title}` : `Review ${job.title}`}
                 >
-                  Review
+                  {waiting ? "See CVs" : "Review"}
                 </ButtonLink>
               </li>
             ))}
@@ -224,7 +275,7 @@ export function DashboardView() {
       <section aria-labelledby="recent-heading" className="flex flex-col gap-3">
         <div className="flex items-baseline justify-between gap-4">
           <h2 id="recent-heading" className="text-[21px] font-bold">
-            Recently imported CVs
+            {invented ? "Recently imported CVs" : "Newest candidates"}
           </h2>
           {apps.length > 0 ? (
             <span className="flex flex-wrap items-baseline justify-end gap-x-3 text-sm text-muted">
@@ -245,9 +296,7 @@ export function DashboardView() {
             title={`No CVs imported ${range.phrase}.`}
             action={<ButtonLink href="/inbox">Open inbox</ButtonLink>}
           >
-            {invented
-              ? "Import CVs from your inbox, or choose a longer time in the filters."
-              : "Importing CVs from your inbox is coming later."}
+            Import CVs from your inbox, or choose a longer time in the filters.
           </EmptyState>
         ) : (
           <div className="rounded-2xl border border-line bg-paper">
@@ -257,13 +306,13 @@ export function DashboardView() {
             >
               <span>Candidate</span>
               <span>Job</span>
-              <span>Imported</span>
+              <span>{invented ? "Imported" : "Added"}</span>
               <span>AI score</span>
               <span>Status</span>
             </div>
             <ul className="divide-y divide-line-soft">
               {recent.map((a) => (
-                <RecentRow key={a.id} application={a} jobTitle={jobTitle(a.jobId)} />
+                <RecentRow key={a.id} row={a} jobTitle={jobTitle(a.jobId)} today={today} />
               ))}
             </ul>
           </div>
@@ -291,29 +340,29 @@ function Count({ value, label }: { value: number; label: string }) {
   );
 }
 
-function RecentRow({ application: a, jobTitle }: { application: Assessed; jobTitle: string }) {
-  const when = formatDaysAgo(a.importedDaysAgo, TODAY);
+function RecentRow({ row: a, jobTitle, today }: { row: Row; jobTitle: string; today: Date }) {
+  const when = formatDaysAgo(a.importedDaysAgo, today);
   return (
     <li className="relative flex flex-col gap-2 p-4 transition-colors hover:bg-mist md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.3fr)_6rem_minmax(0,1fr)_7.5rem] md:items-center md:gap-4 md:px-5">
       <div className="min-w-0">
         <Link
-          href={`/screening?job=${a.jobId}&candidate=${a.id}`}
+          href={a.href}
           className="block truncate font-bold after:absolute after:inset-0 after:content-[''] hover:text-pen"
         >
           {a.name}
         </Link>
-        <p className="truncate text-sm text-muted">{a.city}</p>
+        <p className="truncate text-sm text-muted">{a.detail}</p>
       </div>
       <p className="flex flex-wrap gap-x-1 text-sm text-muted md:contents">
         <span className="md:text-[15px] md:text-ink">
           {jobTitle}
           <span className="md:hidden">,</span>
         </span>
-        <span className="md:hidden">imported {formatDaysAgoInSentence(a.importedDaysAgo, TODAY)}</span>
+        <span className="md:hidden">{a.match ? "imported" : "added"} {formatDaysAgoInSentence(a.importedDaysAgo, today)}</span>
         <span className="hidden md:inline">{when}</span>
       </p>
       <div className="flex items-center justify-between gap-4 md:contents">
-        <Score score={a.score} label={a.label} size="sm" />
+        {a.match ? <Score score={a.match.score} label={a.match.label} size="sm" /> : <span className="text-sm text-muted">Not scored yet</span>}
         <span className="flex items-center justify-between gap-2">
           <StatusBadge status={a.status} />
           <ChevronRightIcon width={16} height={16} className="hidden text-muted md:block" />
