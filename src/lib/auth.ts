@@ -108,6 +108,19 @@ type WorkspaceRow = {
   retention_months: number;
 };
 
+/**
+ * Whether the signed-in person has chosen a password. Confirming an email
+ * erases any earlier password (see the forget_unproven_passwords migration),
+ * so the answer is no between the 6-digit code and choosing one.
+ */
+export async function hasPassword(supabase: Awaited<ReturnType<typeof createClient>>): Promise<boolean> {
+  const { data, error } = await supabase.rpc("has_password");
+  if (error || typeof data !== "boolean") {
+    throw new Error("Couldn't check your account. Refresh the page to try again.");
+  }
+  return data;
+}
+
 /** Signed-out people go to log in. */
 export const requireUser = cache(async (): Promise<SignedInUser> => {
   const user = await getUser();
