@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getUser, requireWorkspace } from "@/lib/auth";
 import { inventedDataOn } from "@/lib/invented-data-server";
 import { checkJob, CODE_TAKEN, freeCodeLike, type JobErrors } from "@/lib/job-rules";
+import { rematchEmails } from "@/lib/mail/rematch";
 import { createClient } from "@/lib/supabase/server";
 
 // Saving jobs. Each action checks who is asking and their workspace on the
@@ -81,6 +82,7 @@ export async function saveJob(input: unknown): Promise<SaveJobResult> {
     return { error: NOT_SAVED };
   }
 
+  await rematchEmails();
   revalidatePath("/", "layout");
   return { saved: true };
 }
@@ -101,6 +103,7 @@ export async function setJobStatus(input: { id: unknown; status: unknown }): Pro
     .eq("workspace_id", workspace.id)
     .select("id");
   if (error) return { error: NOT_CHANGED };
+  await rematchEmails();
   revalidatePath("/", "layout");
   return data.length ? { done: true } : { error: GONE };
 }
@@ -120,6 +123,7 @@ export async function deleteJob(input: { id: unknown }): Promise<JobChangeResult
     .eq("workspace_id", workspace.id)
     .select("id");
   if (error) return { error: NOT_CHANGED };
+  await rematchEmails();
   revalidatePath("/", "layout");
   return data.length ? { done: true } : { error: GONE };
 }
