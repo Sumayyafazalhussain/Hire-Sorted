@@ -57,6 +57,11 @@ export async function updateSession(request: NextRequest) {
   const signedIn = Boolean(data?.claims);
   const path = request.nextUrl.pathname;
 
+  // A button or form on a page that's already open. Each server action checks
+  // who is asking and sends signed-out people to log in itself. Redirecting it
+  // here would give the page an answer it can't read.
+  if (request.headers.has("next-action")) return response;
+
   if (!signedIn && startsWithAny(path, appPaths)) {
     return redirectKeepingCookies(request, response, "/login");
   }
