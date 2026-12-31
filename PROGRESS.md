@@ -1,6 +1,6 @@
 # HireSorted: what's built so far
 
-Last updated: 31 Dec 2026
+Last updated: 1 Jan 2027
 
 HireSorted is a web app for HR teams at small and mid-size companies. HR connects the inbox where CVs arrive, imports the CVs for one job, and gets a ranked shortlist in which every score points to the line in the CV that proves it. The AI ranks and drafts; HR makes every decision. The full requirements are in [PLAN.md](PLAN.md), and the working rules are in [CLAUDE.md](CLAUDE.md).
 
@@ -24,8 +24,9 @@ This file records everything built so far, screen by screen, with the exact word
 14. [Login fix and new password rules](#login-fix-and-new-password-rules)
 15. [Step 4: Jobs](#step-4-jobs)
 16. [Step 5A: Connecting the inbox and real emails](#step-5a-connecting-the-inbox-and-real-emails)
-17. [Not built yet](#not-built-yet)
-18. [Project history](#project-history)
+17. [Step 5B: Importing and uploading CVs](#step-5b-importing-and-uploading-cvs)
+18. [Not built yet](#not-built-yet)
+19. [Project history](#project-history)
 
 ## Where the project is
 
@@ -37,7 +38,9 @@ This file records everything built so far, screen by screen, with the exact word
 
 **Step 4 of 10, Jobs, is done.** Jobs are saved in the database: add, edit, close, reopen and delete. The server checks the person, the workspace and every field. A job and its requirements are saved together or not at all. The Dashboard and the job lists on the other screens show the real jobs. Two invented companies couldn't see, change or delete each other's jobs, and the test accounts were deleted afterwards. See [Step 4: Jobs](#step-4-jobs).
 
-**Step 5A, the first half of step 5 of 10, is done.** A company inbox can be connected for real, in workspace setup and in Settings, and the Inbox lists its real job applications, matched to the open jobs. The mailbox is only read. Other emails are never saved. Importing CVs and uploading are step 5B. See [Step 5A](#step-5a-connecting-the-inbox-and-real-emails).
+**Step 5A, the first half of step 5 of 10, is done.** A company inbox can be connected for real, in workspace setup and in Settings, and the Inbox lists its real job applications, matched to the open jobs. The mailbox is only read. Other emails are never saved. See [Step 5A](#step-5a-connecting-the-inbox-and-real-emails).
+
+**Step 5B, the second half, is done, so step 5 of 10 is complete.** CVs are imported from the inbox and uploaded for real, without AI. All CVs, Jobs and the Dashboard show real people. In the live app importing and uploading stay switched off until a virus scanner is connected (step 9). See [Step 5B](#step-5b-importing-and-uploading-cvs).
 
 ### What works now
 
@@ -46,11 +49,13 @@ This file records everything built so far, screen by screen, with the exact word
 - In Settings: your name, the company details, how long to keep CVs, changing your password and deleting the workspace, all saved in the database.
 - Jobs, saved in the database: add, edit, close, reopen and delete, with the real jobs on the Dashboard and in the job lists of the other screens (see [Step 4](#step-4-jobs)).
 - Connecting the company inbox, changing its app password, testing it and disconnecting it, and an Inbox with its real job applications (see [Step 5A](#step-5a-connecting-the-inbox-and-real-emails)).
+- Importing CVs from the inbox and uploading them, with private files, one person for each email address, and "Possible duplicate" (see [Step 5B](#step-5b-importing-and-uploading-cvs)). On your own computer it works now. The live app needs a virus scanner first.
+- All CVs with the real people: search, the Job, Status and Added filters, opening files, adding someone to a job, and deleting people for good.
 - Every app page is locked: signed-out visitors go to log in, and people without a workspace go to setup.
 - Every screen, menu and link, on every screen size.
 - Every form, with its checks and error messages.
 - Filters, search and sorting, with counts that follow the filters.
-- With the invented data on: importing CVs, scoring, statuses and decisions, which show up on every screen straight away.
+- With the invented data on: scoring, statuses and decisions, which show up on every screen straight away.
 - Windows that ask before anything is deleted, and Undo messages (deleting a job is permanent, so it has no Undo).
 - The AI key form and its checks, and the notices that appear when no key is added.
 
@@ -58,17 +63,18 @@ This file records everything built so far, screen by screen, with the exact word
 
 | What | What happens now |
 | --- | --- |
-| All CVs, AI screening, Candidates, Emails and the AI key settings | Not connected yet (steps 5B to 8). A new workspace shows them empty, apart from the real jobs in their job lists. In development, the "Invented data" switch fills them with the invented company's data. |
+| AI screening, Candidates, Emails and the AI key settings | Not connected yet (steps 6 to 8). AI screening and Candidates only say how many people are waiting to be scored. In development, the "Invented data" switch fills them with the invented company's data. |
 | Change email and two-step sign-in | Shown in Settings as "Coming later". Two-step sign-in is needed before launch (step 9). |
-| Importing from the Inbox | Marked "Coming later" for a real inbox until step 5B. With the invented data on, 26 invented emails to careers@example.com can be imported as before, and no real mailbox is read. |
+| Checking files for viruses | There is no scanner yet. Files say "Not scanned yet" and are never called clean. The live app keeps Import, Upload and files without a scan locked until one is connected (step 9). |
+| Experience, City and Education in All CVs | Marked "Coming later" until the AI reads them (step 6). |
+| Importing and uploading with the invented data on | Pretend, as before: 26 invented emails to careers@example.com, and only the names of the files you choose are used. |
 | Reading and scoring CVs | No AI is called. Scores are worked out from invented requirement results. |
 | Draft with AI for jobs | Marked "Coming later" until step 6. The pretend draft was removed. |
 | Draft with AI for emails | The draft is written from a fixed pattern, after a short pretend wait. |
-| Uploading CVs | Marked "Coming later" until step 5B, so nobody thinks a CV was saved. It opens only with the invented data on, where just the file name is used. |
 | Sending emails | The email is added to the Sent list. Nothing is sent. |
 | Testing an AI key | A pretend check of about 1 second. A key ending in `0000` is turned down; any other well-formed key works. |
 | Moving emails to Trash | Marked "Coming later" for a real inbox. Nothing in a real mailbox is moved. |
-| Remembering | Accounts, workspaces, jobs, the inbox connection, its emails and the Settings above are saved in the database. Everything else (and all the invented data) is kept in the browser's memory only, and **resets when the page is reloaded**. |
+| Remembering | Accounts, workspaces, jobs, the inbox connection, its emails, the people with their CV files, and the Settings above are saved in the database. Everything else (and all the invented data) is kept in the browser's memory only, and **resets when the page is reloaded**. |
 
 ## How to try it
 
@@ -76,7 +82,7 @@ This file records everything built so far, screen by screen, with the exact word
 2. Open http://localhost:3000 in a browser.
 3. Click **Sign up** and create an account with an email address you can open. Supabase emails a 6-digit code; type it on the "Check your email" page and choose a password there, then set up the workspace. Connect a test inbox there, or skip it and do it later in Settings.
 4. The new workspace is empty. Open **Jobs** and add one: it is saved, and still there after a refresh. To see the other screens with the invented data, turn on **Invented data** at the bottom of the side menu (or of the phone menu). It works only with `npm run dev`. Reloading puts the invented data back to how it started.
-5. Try **Log out**, **Forgot password?** on the login page, and **Settings**. More checks are listed under [How to check step 3](#how-to-check-step-3) [How to check step 4](#how-to-check-step-4) and [How to check step 5A](#how-to-check-step-5a).
+5. Try **Log out**, **Forgot password?** on the login page, and **Settings**. More checks are listed under [How to check step 3](#how-to-check-step-3), [How to check step 4](#how-to-check-step-4), [How to check step 5A](#how-to-check-step-5a) and [How to check step 5B](#how-to-check-step-5b).
 
 ## Screens at a glance
 
@@ -665,6 +671,8 @@ Files: `src/app/(app)/layout.tsx`, `src/app/(app)/(shell)/layout.tsx`, `src/app/
 
 This is the first screen after login. It gives an overview of CVs for **open** jobs only. Closed jobs and their candidates are left out of every number on it.
 
+With real people, "Imported" is called "Added", "CVs imported" is "Candidates", and "Recently imported CVs" is "Newest candidates". Instead of a score each shows "Not scored yet", and a job's button is "See CVs" while its people wait for a score. The rest of this part describes the invented data.
+
 #### Filters
 
 Next to the "Dashboard" heading:
@@ -939,7 +947,7 @@ Files: `src/app/(app)/(shell)/jobs/job-dialog.tsx`, `src/lib/job-rules.ts`
 
 ### Inbox
 
-The Inbox lists the emails that arrived in the company inbox, so HR can pick the ones with CVs and import them into a job. Only the sender, subject, date and attached file names are shown. You can't open or read an email here. With a real inbox connected, the emails are its real job applications: what's different then is under [Step 5A](#step-5a-connecting-the-inbox-and-real-emails). The rest of this part describes the invented data.
+The Inbox lists the emails that arrived in the company inbox, so HR can pick the ones with CVs and import them into a job. Only the sender, subject, date and attached file names are shown. You can't open or read an email here. With a real inbox connected, the emails are its real job applications: what's different then is under [Step 5A](#step-5a-connecting-the-inbox-and-real-emails) and, for importing, [Step 5B](#step-5b-importing-and-uploading-cvs). The rest of this part describes the invented data.
 
 #### Getting there
 
@@ -953,8 +961,7 @@ If the workspace chose to upload CVs by hand (or the inbox was disconnected in S
 
 - "No inbox connected yet."
 - "You chose to upload CVs yourself for now. Connect your company inbox and CVs arrive here by themselves."
-- With the invented data off: "Connect your company inbox and CVs arrive here by themselves. Uploading CVs yourself is coming later." and only the "Connect your inbox" button.
-- Buttons: "Upload CVs" (invented data only; opens All CVs with the upload window already open) and "Connect your inbox" (opens Settings at the email section). On a phone the two buttons are stacked. From 640px wide they sit side by side.
+- Buttons: "Upload CVs" (hidden in the live app until there's a virus scanner; opens All CVs with the upload window already open) and "Connect your inbox" (opens Settings at the email section). On a phone the two buttons are stacked. From 640px wide they sit side by side.
 
 #### Top of the screen
 
@@ -1126,6 +1133,8 @@ Files: `src/app/(app)/(shell)/inbox/page.tsx`, `src/app/(app)/(shell)/inbox/inbo
 
 All CVs lists every person whose CV is in HireSorted, whether it came from the inbox or was uploaded, across all jobs, and including people not in any job yet.
 
+What's different with real people is under [Step 5B](#step-5b-importing-and-uploading-cvs): the columns are name, email and phone, CV files, jobs and the day they were added; search looks in the name, email, phone number and file names; and deleting is permanent. The rest of this part describes the invented data.
+
 #### Getting there
 
 - "All CVs" in the left menu on a laptop. On a phone it's in the menu, not in the bottom tabs.
@@ -1135,8 +1144,8 @@ All CVs lists every person whose CV is in HireSorted, whether it came from the i
 #### Top of the screen
 
 - Title "All CVs" and "Every CV from your inbox or uploaded here, across all jobs."
-- "Upload CVs" is grey with a "Coming later" tag until step 5, and `/cvs?upload=1` opens nothing. With the invented data on it is a button that opens the upload window.
-- If there are no CVs at all: "No CVs yet." and "Import CVs from your inbox, or upload them here. Every CV you add shows up in this list.", with "Upload CVs" and "Open inbox" buttons. With the invented data off: "Every CV from your inbox will show up in this list. Uploading CVs is coming later.", with "Open inbox" only. The filters and list are hidden.
+- "Upload CVs" opens the upload window. In the live app it's switched off until a virus scanner is connected, and a note says why.
+- If there are no CVs at all: "No CVs yet." and "Import CVs from your inbox, or upload them here. Every CV you add shows up in this list.", with "Upload CVs" and "Open inbox" buttons. The filters and list are hidden.
 
 #### One row per person
 
@@ -1244,7 +1253,7 @@ Files: `src/app/(app)/(shell)/cvs/person-dialog.tsx`; store actions addToJob, de
 
 ### All CVs: upload window
 
-Only with the invented data on, until step 5.
+Real uploads are described under [Step 5B](#step-5b-importing-and-uploading-cvs): the window looks the same, but says nothing about AI and closes when the upload starts, and the progress shows on the page. This part describes the invented data.
 
 For CVs that didn't come through the inbox. It opens from "Upload CVs" on All CVs, or from any link to `/cvs?upload=1`. On a phone it fills the screen.
 
@@ -1921,7 +1930,7 @@ Deleting emails panel:
 
 #### When no inbox is connected
 
-- A note at the top: "No inbox is connected, so CVs don’t arrive by themselves and you can’t email candidates. You can still upload CVs." The words "upload CVs" are a link that opens the All CVs page with the upload window open. With the invented data off, the note ends "Uploading CVs yourself is coming later." instead.
+- A note at the top: "No inbox is connected, so CVs don’t arrive by themselves and you can’t email candidates. You can still upload CVs." The words "upload CVs" are a link that opens the All CVs page with the upload window open.
 - Panel "Connect your inbox", with the text "Use the inbox that receives job applications, such as careers@yourcompany.com. HireSorted reads only emails that have CVs attached."
 
 Connect form:
@@ -2064,7 +2073,7 @@ Two panels: "How long to keep CVs" and "Delete workspace".
     - "their scores, statuses and notes for every job"
     - "the emails you sent them from HireSorted"
   - "Hired candidates are kept. The original emails stay in your company inbox. You can delete anyone sooner from All CVs." ("All CVs" is plain text, not a link.)
-- The choice is saved. Nothing is deleted automatically yet: that comes with candidates (step 7).
+- The choice is saved. Nothing is deleted automatically yet: that comes with candidates (step 7), and the panel says "Deleting by itself is coming later".
 
 #### Delete workspace
 
@@ -2078,7 +2087,7 @@ Two panels: "How long to keep CVs" and "Delete workspace".
 - Deleting shows a spinner in the button while the server checks the typed name and that you are the admin, then deletes the workspace in the database. Everything in it goes with it: members, jobs, candidates, emails, templates, the inbox connection and its encrypted password, and the AI key.
 - Your login is kept. You are taken to workspace setup, which greets you by your latest name, and the toast says "[Company] was deleted, with every CV in it."
 - If it fails, the window stays open and says why, for example "Something went wrong on our side. Try again in a minute."
-- When CV files are stored (step 5), deleting a workspace must also delete its files through Supabase Storage.
+- Its CV files are deleted first, then the rest. If that stops halfway, it says "Not everything could be deleted. Some CV files may be gone already. Try again to finish."
 
 Files: `src/app/(app)/(shell)/settings/privacy-settings.tsx`, `src/app/(app)/(shell)/settings/actions.ts`
 
@@ -2563,9 +2572,13 @@ Files: `src/lib/candidates.ts`, `src/lib/people.ts`, `src/lib/emails.ts`, `src/l
 | @types/node, @types/react, @types/react-dom | ^20, ^19, ^19 | Type information |
 | @supabase/supabase-js | 2.121.0 (exact) | Talks to the Supabase database, login and file storage |
 | @supabase/ssr | 0.12.7 (exact) | Keeps the Supabase sign-in in cookies, so the server and the browser see the same person |
+| imapflow | 2.15.3 (exact) | Reads the company inbox (step 5A) |
+| nodemailer | 11.4.1 (exact) | Tests the server for sending (step 5A) |
+| unpdf | 3.1.1 (exact) | Reads the text of PDF files (step 5B) |
+| word-extractor | 1.0.4 (exact) | Reads the text of old Word files, .doc (step 5B) |
 
 - The project is called `hire-sorted`, version 0.1.0, marked private.
-- The packages used by the running app are next, react, react-dom and the two Supabase packages. (Server-only files start with `import "server-only"`, which Next.js handles itself.) The Supabase packages are pinned to exact versions, as Supabase's security guide asks. No email or AI packages are installed yet, and there is no test tool.
+- The packages used by the running app are next, react, react-dom, the two Supabase packages, two for email and two for reading CVs. (Server-only files start with `import "server-only"`, which Next.js handles itself.) The Supabase, email and CV packages are pinned to exact versions, as Supabase's security guide asks. No AI package is installed yet, and there is no test tool.
 
 **Scripts**
 
@@ -2607,7 +2620,7 @@ Files: `src/lib/candidates.ts`, `src/lib/people.ts`, `src/lib/emails.ts`, `src/l
 - Keep keys in `.env.local`, never in Git or in chat. (The `.gitignore` file keeps all `.env` files, and the Supabase tool's scratch folder, out of Git.)
 - Use invented people for test data.
 
-**README**: describes HireSorted, links to PLAN.md, PROGRESS.md and CLAUDE.md, explains how to run it (Node.js 22 or newer, `npm install`, `npm run dev`), names the two `.env.local` settings without their values, warns that anything named `NEXT_PUBLIC_` is sent to the browser, and lists the checks (types, lint, build).
+**README**: describes HireSorted, links to PLAN.md, PROGRESS.md and CLAUDE.md, explains how to run it (Node.js 22 or newer, `npm install`, `npm run dev`), names the three `.env.local` settings without their values, warns that anything named `NEXT_PUBLIC_` is sent to the browser, and lists the checks (types, lint, build).
 
 **Leftovers from the starter project**: the browser tab icon is still the starter one. The five unused starter pictures and the starter README were removed.
 
@@ -2661,6 +2674,7 @@ Every change was checked in a real browser (Chrome, run automatically) against t
 | Login fix and password rules | 84 in the browser, 8 in the database | Six test parts and `supabase/checks/first_password.sql`. See [Tests for the login fix and the rules](#tests-for-the-login-fix-and-the-rules) |
 | Step 4: jobs | 130 in the browser, 65 in the database | See [Tests for step 4](#tests-for-step-4) |
 | Step 5A: the real inbox | 276, and 80 in the database | See [Tests for step 5A](#tests-for-step-5a) |
+| Step 5B: importing and uploading CVs | 169 on the server and in the browser, 165 rules, and 162 in the database | See [Tests for step 5B](#tests-for-step-5b) |
 | Two companies (database), as run in step 2 | 40 | `supabase/checks/two_companies.sql`, kept in Git. Two invented companies try to see and change each other's data, and each person tries what their role allows. Run on the online project and on a copy of Postgres in memory on this computer: all 40 passed on both. See [Checks](#checks) |
 
 The second to fifth sets and the screen sizes were run again in step 4, on the invented data, with their jobs parts updated (no Undo after deleting a job, "Draft with AI" coming later): all pass.
@@ -2677,6 +2691,7 @@ Step 2 is done. This part records the connection, the database and how they were
 | --- | --- |
 | `src/lib/supabase/client.ts` | Supabase for screens that run in the browser. It uses the publishable key, which is safe for the browser to see: the database's own rules decide what each person can read. |
 | `src/lib/supabase/server.ts` | Supabase for code that runs on the server. It reads the signed-in person from their cookies, so the database rules apply to that person. A new one is made for every request. |
+| `src/lib/supabase/secret.ts` | The only file that reads the secret key (steps 5A and 5B). It runs on the server only, and checks the person and their workspace first, every time. |
 | `src/app/api/supabase-check/route.ts` | A check page. With `npm run dev` running, open http://localhost:3000/api/supabase-check. It asks the database for one workspace as a signed-out visitor and says what came back. It is turned off (page not found) in the live app. |
 
 What the check page can say:
@@ -2690,12 +2705,12 @@ What the check page can say:
 | "Couldn't reach Supabase: …" | The address is wrong, or there is no internet. |
 | "Supabase isn't set up. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY to .env.local, then restart npm run dev." | One of the two settings is missing. |
 
-- `.env.local` holds `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. It is kept out of Git. There is no secret (service role) key in it, and none is used anywhere in the app.
-- Since step 3, `src/proxy.ts` keeps sign-ins fresh before every page (see [Step 3](#step-3-database-and-login)). Login uses only the publishable key: the secret key is still not used anywhere.
+- `.env.local` holds `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Since step 5A it also holds `SUPABASE_SECRET_KEY`, which only the server uses. The file is kept out of Git.
+- Since step 3, `src/proxy.ts` keeps sign-ins fresh before every page (see [Step 3](#step-3-database-and-login)). Login uses only the publishable key.
 
 ### Database
 
-The database was created on the online project on 31 Dec 2026, from six files in `supabase/migrations` (three more were added later), after the owner's OK and after checking that the project had no tables or data of its own. The files run in the order below. The online project's migration history has the same names and numbers, so the files and the project match.
+The database was created on the online project on 31 Dec 2026, from six files in `supabase/migrations` (five more were added later), after the owner's OK and after checking that the project had no tables or data of its own. The files run in the order below. The online project's migration history has the same names and numbers, so the files and the project match.
 
 | File | What it adds |
 | --- | --- |
@@ -2708,6 +2723,8 @@ The database was created on the online project on 31 Dec 2026, from six files in
 | `20261230203134_one_workspace_per_person.sql` | Step 3: one workspace per person (see [Step 3](#step-3-database-and-login)). The six files above were not changed |
 | `20261231084925_forget_unproven_passwords.sql` | Confirming an email erases any earlier password (see [Login fix](#login-fix-and-new-password-rules)). The files above were not changed |
 | `20261231102013_save_jobs.sql` | Step 4: saving a job with its requirements in one go, and counting candidates (see [Step 4](#step-4-jobs)). The files above were not changed |
+| `20261231145533_load_inbox.sql` | Step 5A: loading the inbox (see [Step 5A](#step-5a-connecting-the-inbox-and-real-emails)). The files above were not changed |
+| `20261231175555_import_cvs.sql` | Step 5B: importing, uploading and deleting CVs (see [Step 5B](#step-5b-importing-and-uploading-cvs)). The files above were not changed |
 
 #### The tables, in simple words
 
@@ -2724,6 +2741,8 @@ The database was created on the online project on 31 Dec 2026, from six files in
 | inbox_messages | Emails with a CV: sender, subject, date, attachment names, the job it seems to be for, and what happened on import. An email removed from HireSorted keeps a mark, so it isn't loaded again |
 | cv_files | Where each CV file is stored, its name, type and size, where it came from, its virus check, and the text read from it |
 | import_jobs | An import running in the background: how many CVs, and how many are done or failed |
+| import_items | Step 5B: the emails and files of an import that are waiting, being worked on or done. Finished ones go after a day |
+| possible_duplicates | Step 5B: two people who may be the same, and why. They're never joined by themselves |
 | ai_keys | Which AI company is used, and the key's start and last 4 characters. Not the key |
 | email_templates | The 3 built-in templates every company starts with, and the company's own |
 | sent_emails | Every email to a candidate: to whom, what it said, when, and whether it was sent |
@@ -2738,11 +2757,11 @@ The database was created on the online project on 31 Dec 2026, from six files in
 
 #### How the data is protected
 
-- **One company per workspace.** Every table has a workspace_id, and row level security is on for all 15 tables. People can only see and change rows in companies they are members of. A row can't point at another company's row, even with a guessed id, and can't be moved to another company. Signed-out visitors can't reach any table or function.
+- **One company per workspace.** Every table has a workspace_id, and row level security is on for all 17 tables (15 from step 2 and 2 from step 5B). People can only see and change rows in companies they are members of. A row can't point at another company's row, even with a guessed id, and can't be moved to another company. Signed-out visitors can't reach any table or function.
 - **Admins only:** connecting the inbox, turning Trash on or off, removing the AI key, deleting the company and reading the activity log.
 - **Rows that can't be changed:** a sent email (a queued one can be taken back with Undo until it goes), an activity log entry, and the built-in templates, which can be edited but not deleted.
 - **The inbox password and AI key** are encrypted in Supabase Vault, and no table that people can read holds them. The app saves them with connect_inbox, change_inbox_password and save_ai_key, which never give a value back. Only the server's secret key can read them, with read_inbox_password and read_ai_key; the inbox reader (step 5) and the AI (step 6) will use these. That key is never sent to the browser. Disconnecting the inbox, removing the key or deleting the company also deletes them from Vault.
-- **CV files** go in the private cv-files bucket: PDF, Word, JPEG and PNG files up to 10 MB. Each file is kept in its company's folder, and only that company's members can open, upload or delete it. Files are never replaced, only added or deleted.
+- **CV files** go in the private cv-files bucket: PDF, Word, JPEG and PNG files up to 10 MB. Each file is kept in its company's folder. Since step 5B people can't reach the storage directly: only the server can save or delete a file, or make a link to open one, after checking who is asking.
 - **Making a company:** the setup page will call create_workspace. It makes the company, adds the person as its admin and adds the 3 built-in templates.
 
 #### Checks
@@ -2751,13 +2770,13 @@ The database was created on the online project on 31 Dec 2026, from six files in
 - **Two-companies test** (`supabase/checks/two_companies.sql`): it makes two invented companies, Chenab Logistics (Ayesha Siddiqui, admin, and Hina Javed, recruiter) and Ravi Textiles (Bilal Chaudhry, admin). It tries what each person should and shouldn't be able to do, then undoes everything. All 40 checks passed on the online project, and afterwards the project had no users, rows, secrets or files left. To run it again, paste the file into the Supabase SQL editor. It always ends with an error that lists the results, which is how it undoes its changes.
 - **Deleting files in the test:** Supabase refuses file deletes typed straight into the database, so files must be deleted through its Storage service. The test switches that guard off the way the Storage service does, so only the company rules decide. Bilal deleted 0 of Chenab Logistics' files, and Ayesha could delete her own.
 - **Tried in memory first:** before anything ran online, the six files and the test were run on a copy of Postgres in memory on this computer (not Docker, not the online project). There, one rule was weakened on purpose, and the test caught it.
-- **Access after the test:** signed-out visitors can reach 0 tables and 0 functions, and signed-in people can call only the 13 functions they need (10 from step 2, `has_password` from the login fix, and `save_job` and `job_counts` from step 4).
+- **Access after the test:** signed-out visitors can reach 0 tables and 0 functions, and signed-in people can call only the 8 functions they need. The functions that import, upload and delete CVs can be called only with the server's secret key.
 
 #### Still to do for the database
 
-- **Deleting stored files:** the database can't delete stored files itself, so the app must delete a company's or candidate's CV files through the Storage service when they are deleted.
+- **Deleting stored files:** done in step 5B. The app deletes a person's or a company's files through the Storage service, then the records.
 - **Scheduled work:** deleting unused candidates after the chosen months, and the daily email limit, come in later steps.
-- **The screens:** step 3 connected login, workspaces and Settings, and step 4 the jobs. The inbox, CVs, screening, candidates and emails are connected in steps 5 to 8.
+- **The screens:** step 3 connected login, workspaces and Settings, and step 4 the jobs. Step 5 connected the inbox and the CVs. Screening, candidates and emails are connected in steps 6 to 8.
 
 ## Step 3: Database and login
 
@@ -2993,7 +3012,7 @@ Use `npm run dev`, log in, and keep **Invented data** off.
 4. **Close:** press **Close job**, then **Undo**. Close it again and find it under **Closed**, then reopen it.
 5. **Dashboard:** your open jobs are listed there, and in the job lists of AI screening, Candidates and Emails.
 6. **Delete:** the question says it can't be undone. After deleting there is no Undo, and the job stays gone after a refresh.
-7. **Coming later:** "Draft with AI" in the job window and "Upload CVs" in All CVs can't be pressed.
+7. **Coming later:** "Draft with AI" in the job window can't be pressed. ("Upload CVs" works since step 5B.)
 8. **Invented data on:** only the invented jobs show. Switch it off: your own jobs are back, unchanged.
 
 ## Step 5A: Connecting the inbox and real emails
@@ -3014,7 +3033,7 @@ Done on 31 Dec 2026. The design stayed the same.
 
 - Encrypted connections only, with the server's certificate checked. Port 993 for reading, 465 or 587 for sending. The database refuses other ports too.
 - Every time it connects, the app looks the server up, refuses private, local and internal addresses, and connects to exactly the address it checked.
-- `SUPABASE_SECRET_KEY` is used in one server-only file, `src/lib/mail/inbox-store.ts`. It checks the person and their workspace first, every time. It can only read the inbox password, save emails and their jobs, and note how a check went.
+- `SUPABASE_SECRET_KEY` is used on the server only. For the inbox, `src/lib/mail/inbox-store.ts` can read the inbox password, save emails and their jobs, and note how a check went. The person and their workspace are checked first, every time. (Step 5B added CV files, see [Keeping it safe](#keeping-it-safe-1).)
 - Sender names, subjects and file names are shown as plain text. Control characters, and those that reverse or hide text, are removed. The ones Urdu and Arabic need are kept.
 
 ### Loading emails
@@ -3038,7 +3057,7 @@ Done on 31 Dec 2026. The design stayed the same.
 
 - New under the title: when it was last checked, what went wrong if a check failed, how far back it got, and the emails that weren't added.
 - **Delete** removes an email from HireSorted only, with Undo. It doesn't come back at the next check.
-- **Import** and **moving to Trash** say "Coming later", and so does **Write email** on the Emails page.
+- **Moving to Trash** says "Coming later", and so does **Write email** on the Emails page. Import works since step 5B.
 - The newest 1,000 emails are shown.
 - **Invented data on:** works as before. The real inbox is never checked or changed: the server refuses.
 
@@ -3081,30 +3100,157 @@ You need a Gmail inbox used only for testing, with 2-Step Verification on, and a
 9. **Phone.** Open the Inbox in a narrow window.
 10. **Disconnect** in Settings. The Inbox is empty, and Gmail is unchanged.
 
-### Notes for step 5B
+## Step 5B: Importing and uploading CVs
 
-- Import, uploading CVs and downloading attachments aren't built. Turn "Upload CVs" back on when files are really saved.
-- An imported email keeps its job, and disconnecting keeps only its fingerprint. The database is ready for that.
-- The list on All CVs has no job filter until there are CVs.
+Done on 1 Jan 2027. Importing and uploading are real. There is no AI in this step: everyone shows "Not scored yet".
+
+### Importing
+
+- **"Import selected" and "Import all filtered"** work without an AI key. With a job in the Job filter the import starts straight away. Otherwise a window asks for the job. New people get the status **New** in that job.
+- **The import is a list in the database.** The open page asks the server for the next 3 CVs, again and again, until the list is empty. So no request takes long, which is what Vercel needs.
+- **The progress bar** shows on the Inbox, All CVs and the Dashboard, and the import goes on while you move between screens.
+- **If the page closes,** the group being worked on is finished and the rest waits. It goes on when someone from the company opens HireSorted again. It doesn't run while nobody is logged in: that needs a timer, which is on the list for step 10.
+- **Cancel** stops after the group being worked on, and keeps what is done.
+- **Never twice.** The database gives each email to one request only, and allows an email on the list only once. A double click or a second tab can't import it again. The person, their job and their files are saved in one step, all or nothing.
+- **If one CV fails 3 times,** it's marked and the others go on. It can be imported again.
+- **If the mail server doesn't answer** or the app password changed, the import waits and says why, with "Try again now".
+- **The mailbox** is opened for reading only. A file is downloaded when its email is imported, never before. The email doesn't even become "read".
+
+### Uploading
+
+- **"Upload CVs"** on All CVs works, with the same checks as import. Up to 50 files at a time. Choosing a job is optional.
+- **10 MB files work on Vercel.** Vercel accepts only 4.5 MB in one request, so the browser sends each file straight to the private storage, with a link that works once, for one file, for 2 hours. Then the server checks it.
+- **The same file twice** isn't kept twice for the same person.
+- **Unfinished uploads** are removed after one day, the next time someone from the company opens HireSorted. A small note says so.
+
+### Checking files
+
+| Check | What happens |
+| --- | --- |
+| The real type, from the file's content | PDF, Word (.doc and .docx), JPG and PNG are kept. A HEIC photo called .pdf shows "HEIC photos aren’t supported. Ask for a PDF, a Word file, or a JPG or PNG picture." |
+| Size | Over 10 MB isn't kept. From one email, at most 10 files and 30 MB together |
+| Reading limits for one file | 40 pages, 40 MB when unpacked, 200,000 letters, 120 million picture dots, 15 seconds, and a limit on memory. Over any of them it shows "Could not read" and the others go on |
+| Password or damaged | "Could not read. It has a password." or "Could not read. The file is damaged." |
+
+Reading happens in a separate worker that is stopped when it goes over a limit. Files that can't be read aren't kept, and don't make a person.
+
+### Virus scanner
+
+- **There is no scanner yet.** `src/lib/cv/scan.ts` is the one small file where it plugs in: fill in two functions, and nothing else has to change.
+- **Files are never called clean without a scan.** They show "Not scanned yet", and the database refuses "clean" without the time of the scan.
+- **On your own computer** (`npm run dev`) files that aren't scanned can be opened and read.
+- **In the live app** Import and Upload are switched off until a scanner is connected, and any file without a scan stays locked. The Inbox and All CVs say why.
+- **When there is a scanner:** clean files are saved, unsafe files aren't kept, and if it stops answering, the CVs wait and are tried again.
+
+### Who a CV belongs to
+
+- The name, email address and phone number are found in the CV's own text, without AI. An address under "References" isn't used.
+- The sender's address is used only when the CV has none, and never when the sender is a job board, a no-reply address, someone forwarding CVs, or your own company.
+- **Your own company:** with an inbox at Gmail, Outlook, Hotmail, Yahoo, iCloud and similar services, that means only that exact address and the addresses your team logs in with. With the company's own domain, it means everyone at that domain.
+- **Several files in one email** (CV, cover letter, certificates, photo) stay with one person. Only another real CV, with its own name and address, makes a second person.
+- **The same address is one person,** with all their CVs. Names are never enough to join two people.
+- **"Possible duplicate"** shows when one address comes with two clearly different names, when the same name and phone number come with another address, or when the very same file comes with other details. HireSorted never joins them.
+- **Scans and photos** can't be read until step 6. They get the sender's name and address, marked "From the email". An uploaded scan gets its name from the file, marked "From the file name".
+
+### On the screens
+
+- **All CVs** shows real people: name, email, phone, files, jobs and the day they were added. Search, Job, Status and Added work. Experience, City and Education say "Coming later", because the AI reads those.
+- **A person's window** shows their files with **Open** (Word files: **Download**), the possible duplicates, their jobs with "Add to a job", and "Delete candidate".
+- **Files open through a link that stops after 5 minutes.** Only the server can make one, after checking who is asking.
+- **Jobs and the Dashboard** count real people. The Dashboard updates by itself while an import runs.
+- **AI screening and Candidates** say how many people are waiting to be scored.
+- **"Move to Trash"** still says "Coming later".
+
+### Deleting
+
+- **Deleting a person** in All CVs asks first, then is permanent: no Undo. It deletes their files, the text read from them and their records. Their emails leave the Inbox and lose their sender and subject. Only a fingerprint stays, so they don't come back at the next check. The originals stay in your mailbox.
+- **Deleting a workspace** deletes its files too, also when an import is running.
+- **A file that was already open** can stay open for up to a minute after it's deleted, because Supabase's own cache lets go of it that slowly (measured: 49 seconds).
+
+### Keeping it safe
+
+- Only the server may add file records or set the result of a scan. People have no rights to do it, even if they skip the app. They can't add people, delete people or reach the stored files directly either.
+- `SUPABASE_SECRET_KEY` is read in one server-only file, `src/lib/supabase/secret.ts`. It checks the person and their workspace first, every time. Two files build on it: `src/lib/mail/inbox-store.ts` for the inbox and `src/lib/cv/cv-store.ts` for CVs. A workspace number sent by the browser is never used.
+- Two new packages, both at exact versions: `unpdf` reads PDF files and `word-extractor` reads old Word files.
+
+### Tests for step 5B
+
+All with invented people and local test mail servers. No real mailbox was used. The invented people, their companies and their files were deleted afterwards. The owner's own account, job, emails and inbox connection are unchanged.
+
+| Test | Checks | Result |
+| --- | --- | --- |
+| The 25 samples: a triple click, two tabs, exact numbers, links of 5 minutes, another company, going around the app, and proof that the mailbox is unchanged | 25 | All passed |
+| Afterwards: direct access to the storage, another website, no login, and deleting a person | 7 | All passed |
+| A Gmail inbox with Gmail applicants, a cover letter with a degree and a photo, a job board, a forwarded CV, two people in one email, 10 MB, over 10 MB, HEIC, a fake PDF, a file that unpacks to a huge size, 41 pages and a pretend virus | 21 | All passed |
+| Uploads: 10 MB straight to storage, links used twice or for another file, the same file again, Cancel | 14 | All passed |
+| Unfinished uploads after one day | 5 | All passed |
+| The pretend scanner: clean, unsafe, not working, broken, and none | 8 | All passed |
+| Development mode without a scanner, and the same files in the live app | 8 | All passed |
+| Three CVs of one new person in one group, a changed app password, emails gone from the mailbox, new numbering | 7 | All passed |
+| Nothing left in the storage: the same file twice, and a workspace deleted during an import | 2 | All passed |
+| Links really stop after 5 minutes, also when the file was already opened | measured | Stopped at 306 seconds |
+| In the browser: importing, closing the page in the middle and going on, and 12 widths from 320 to 2560 pixels | 20 | All passed |
+| In the browser: the upload window, a double click, Cancel, search, the person's window | 21 | All passed |
+| In the browser: the live app without a scanner | 5 | All passed |
+| In the browser: the invented data, on every changed screen | 26 | All passed |
+| Whose CV is it: names, addresses, referees, job boards, forwarded emails, several files | 165 | All passed |
+| The six files in `supabase/checks`, in memory | 162 | All passed |
+| The step 5A tests again: the inbox, its screens, and what counts as an application | 87, 45 and 86 | All passed |
+
+The tests found these faults, all fixed: an import of 21 emails took 48 seconds (now 25 to 35), the progress bar appeared only after the first group, a cut-off old Word file was called "not supported" instead of damaged, a second copy of the same upload stayed in the storage for a day, and so could a file saved while its workspace was being deleted.
+
+The type check, lint and production build pass, and `npm audit` finds no known problems in the packages. No key is in Git or in the browser build. Supabase's security advisor shows nothing new: two notes about private tables that nobody may open, on purpose, and two warnings that are on the step 9 list (8-digit codes and leaked passwords).
+
+### The numbers with the 25 sample emails
+
+Choose the MERN job in the Job filter and press **Import all filtered (21)**.
+
+| Where | What you see |
+| --- | --- |
+| The result | 20 new people. "Ahmed Raza Qureshi has another CV now." |
+| All CVs | 20 people, 21 CV files |
+| Jobs and the Dashboard | 20 candidates, all New |
+| Ahmed Raza Qureshi | One person with 2 CVs |
+| Zainab Malik | Twice, both marked "Possible duplicate": the same name and phone number, but two addresses |
+| Tayyab Hussain and Maham Rizwan | Marked "From the email", because their CVs are scans |
+| Left in the Inbox, with "Any job" | 4 emails: 2 with only a link, and 2 for other jobs (Graphic Designer and Accountant) |
+
+### How to check step 5B
+
+Use the Gmail test inbox from step 5A. Run `npm run dev`, log in, and keep **Invented data** off. No AI key is needed.
+
+1. **Import.** Open the **Inbox**, choose the MERN job, and press **Import all filtered (21)**. Double-click it if you like. Compare with the numbers above.
+2. **Close the page** while the bar is moving, wait a minute, and open HireSorted again. The import goes on where it stopped.
+3. **Open a file.** In **All CVs**, open a person and press **Open**. Copy the address of the file and try it again after 6 minutes: it no longer works.
+4. **Possible duplicate.** Open Zainab Malik. The window shows the other one, and why.
+5. **Gmail.** Your emails are still there, and still unread.
+6. **Upload.** Press **Upload CVs** and choose a PDF. Try an iPhone photo (HEIC) and a file over 10 MB too: both are refused, with the reason.
+7. **Delete a person.** Delete someone, then press **Check for new emails**. Their email doesn't come back. This is permanent, so do it last. To bring all 25 samples back you'd have to delete the workspace and set it up again.
+8. **Phone.** Open All CVs in a narrow window.
+
+### Notes for later steps
+
+- **Step 6:** read the scans and photos, and check the details marked "From the email" and "From the file name".
+- **Step 7:** open a "Possible duplicate", compare both people, then merge them or mark them as different.
+- **Step 9:** connect the virus scanner in `src/lib/cv/scan.ts`. Files without a scan are scanned the first time someone opens them.
 
 ## Not built yet
 
-Steps 1 (design), 2 (Supabase setup), 3 (database and login, with the login fix), 4 (jobs) and 5A (connecting the inbox and real emails) are done. These steps from CLAUDE.md are still to come, in this order, each only after the owner's OK:
+Steps 1 (design), 2 (Supabase setup), 3 (database and login, with the login fix), 4 (jobs) and 5 (inbox and import) are done. These steps from CLAUDE.md are still to come, in this order, each only after the owner's OK:
 
 | Step | What it adds |
 | --- | --- |
-| 5B. Import | Importing CVs from the Inbox, real CV files and uploads, and moving emails to Trash |
-| 6. AI screening | Real CV reading and scoring with the company's own AI key (OpenAI, Claude or Gemini), with the key stored encrypted |
-| 7. Candidates | Statuses, notes and saved candidates kept in the database |
+| 6. AI screening | Real CV reading and scoring with the company's own AI key (OpenAI, Claude or Gemini), with the key stored encrypted. Text recognition for scans and photos, and checking the details marked "From the email" |
+| 7. Candidates | Statuses, notes and saved candidates kept in the database. HR can open a "Possible duplicate", compare both people, then merge them or mark them as different people. Merging is always HR's choice |
 | 8. Emails | Real sending (SMTP), slowly and with a daily limit |
-| 9. Testing | The 25 sample emails in PLAN.md, a test Gmail account, and the security checks. **Required before launch:** turn on CAPTCHA (Cloudflare Turnstile) in Supabase for sign up, log in and forgot password; turn on Supabase's IP address forwarding, so limits count each visitor and not our server (this needs the secret key, on the server only); add two-step sign-in. Also: turn on leaked-password protection (Supabase Pro plan), consider a shorter sign-in pass lifetime, and consider 8-digit login codes (a newer Supabase recommendation) |
-| 10. Launch | Putting it online (Vercel), installing it as an app on phones (PWA), the activity log and backups |
+| 9. Testing | The 25 sample emails in PLAN.md, a test Gmail account, and the security checks. **Required before launch:** connect a virus scanner (ClamAV on our own server is the first choice; until then Import and Upload stay switched off in the live app); turn on CAPTCHA (Cloudflare Turnstile) in Supabase for sign up, log in and forgot password; turn on Supabase's IP address forwarding, so limits count each visitor and not our server (this needs the secret key, on the server only); add two-step sign-in. Also: turn on leaked-password protection (Supabase Pro plan), consider a shorter sign-in pass lifetime, and consider 8-digit login codes (a newer Supabase recommendation) |
+| 10. Launch | Putting it online (Vercel), installing it as an app on phones (PWA), the activity log and backups. A timer that finishes waiting imports and removes unfinished uploads when nobody is logged in |
 
-Also still to do from PLAN.md: deleting unused candidates automatically after the chosen months, deleting stored CV files along with a company or candidate, and the version 2 items (team invites and roles, Google and Microsoft sign-in for inboxes, interview scheduling, Google Drive import, billing).
+Also still to do from PLAN.md: deleting unused candidates automatically after the chosen months, moving emails to Trash, and the version 2 items (team invites and roles, Google and Microsoft sign-in for inboxes, interview scheduling, Google Drive import, billing).
 
 ## Project history
 
-- 291 commits so far (150 on 30 Dec 2026 and 141 on 31 Dec 2026), one file per commit, all by sumayya, with no co-authors.
+- 354 commits so far (150 on 30 Dec 2026, 141 on 31 Dec 2026 and 63 on 1 Jan 2027), one file per commit, all by sumayya, with no co-authors.
 - The work went in this order:
   1. The plan and working rules, then colours and fonts.
   2. The invented data, score labels and form checks.
@@ -3122,5 +3268,6 @@ Also still to do from PLAN.md: deleting unused candidates automatically after th
   14. The login fix and the new password rules: the database rule and its test, the shared rules and their checklist, sign up without a password, the code page with the password, the reset and Settings forms, and this update.
   15. Step 4, jobs: the database file and its checks, the shared job rules, the server's job list and actions, the Jobs screen and its window, the Dashboard, "Coming later" for uploads, the logged-out fix, and this update.
   16. Step 5A, the real inbox: the two mail packages, the database file and its checks, the mail library, the server routes, the connect form, workspace setup, Settings, the Inbox screen, the sample email script, and this update.
-- GitHub (`Sumayyafazalhussain/Hire-Sorted`, branch `main`) has every commit, this update included (pushed after step 5A). Before the push, every change going up was checked for keys: neither value from `.env.local` and no secret key is in Git. The only key-like strings are the test's invented ones.
+  17. Step 5B, importing and uploading: the two packages that read CVs, the database file and its checks, the CV library (checking, reading, whose CV it is, the scanner's place), the server routes, the progress panel, All CVs with its person and upload windows, the Inbox, the Dashboard and the other screens, the README, and this update.
+- GitHub (`Sumayyafazalhussain/Hire-Sorted`, branch `main`) has every commit, this update included (pushed after step 5B). Before the push, every change going up was checked for keys: no value from `.env.local` and no secret key is in Git. The only key-like strings are the test's invented ones.
 - The approved design boards (colours, fonts and layouts) are on the design canvas: https://claude.ai/artifact/VntoTx2hAwzHfQBbFmETBi
