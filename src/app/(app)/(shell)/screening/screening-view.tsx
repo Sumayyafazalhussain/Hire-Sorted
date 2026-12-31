@@ -182,7 +182,15 @@ export function ScreeningView() {
         </SelectField>
       </div>
 
-      {all.length === 0 ? (
+      {all.length === 0 && job.counts?.total ? (
+        // Real people, already in this job. Scoring them comes with the next step.
+        <EmptyState
+          title={`${job.counts.total} ${job.counts.total === 1 ? "candidate is" : "candidates are"} waiting to be scored.`}
+          action={<ButtonLink href={`/cvs?job=${job.id}`}>See their CVs</ButtonLink>}
+        >
+          Reading and scoring CVs with AI is coming later. Until then, everyone in {job.title} is in All CVs.
+        </EmptyState>
+      ) : all.length === 0 ? (
         <EmptyState
           title={`No CVs imported for ${job.title} yet.`}
           action={<ButtonLink href="/inbox">Open inbox</ButtonLink>}
