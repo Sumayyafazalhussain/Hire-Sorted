@@ -60,7 +60,10 @@ export function EmailsView({ linkPreset = null }: { linkPreset?: ComposePreset |
   const [deleting, setDeleting] = useState<EmailTemplate | null>(null);
 
   const connected = workspace.inbox.mode === "connected";
-  const composePreset = compose ?? (linkPreset && connected && !linkDismissed ? linkPreset : null);
+  // A real inbox is connected for reading. Sending from it isn't built yet.
+  const later = Boolean(workspace.inbox.details);
+  const canWrite = connected && !later;
+  const composePreset = compose ?? (linkPreset && canWrite && !linkDismissed ? linkPreset : null);
 
   // Next.js keeps this page alive after you leave it. Close pop-ups then.
   useLayoutEffect(
@@ -118,18 +121,21 @@ export function EmailsView({ linkPreset = null }: { linkPreset?: ComposePreset |
           <p className="mt-1 text-muted">
             {connected ? (
               <>
-                Emails go from <span className="break-all text-ink">{workspace.inbox.email}</span>. Replies come
-                to that inbox.
+                Emails {later ? "will go" : "go"} from{" "}
+                <span className="break-all text-ink">{workspace.inbox.email}</span>. Replies come to that inbox.
               </>
             ) : (
               "Write to candidates and keep the words you use often."
             )}
           </p>
         </div>
-        <Button onClick={() => startCompose()} disabled={!connected} className="max-sm:w-full">
-          <SendIcon width={18} height={18} />
-          Write email
-        </Button>
+        <div className="flex items-center gap-3 max-sm:w-full">
+          {later ? <Badge>Coming later</Badge> : null}
+          <Button onClick={() => startCompose()} disabled={!canWrite} className="max-sm:flex-1">
+            <SendIcon width={18} height={18} />
+            Write email
+          </Button>
+        </div>
       </div>
 
       {!connected ? (
@@ -144,7 +150,7 @@ export function EmailsView({ linkPreset = null }: { linkPreset?: ComposePreset |
             Connect your inbox
           </Link>
         </div>
-      ) : (
+      ) : later ? null : (
         <p className="-mt-2 text-sm text-muted">
           Today: {sentToday} of {DAILY_EMAIL_LIMIT} emails sent. The limit keeps your company email from being marked as
           spam.
@@ -213,7 +219,7 @@ export function EmailsView({ linkPreset = null }: { linkPreset?: ComposePreset |
           <EmptyState
             title="No emails sent yet"
             action={
-              connected ? (
+              canWrite ? (
                 <Button variant="secondary" onClick={() => startCompose()}>
                   Write your first email
                 </Button>
@@ -255,7 +261,7 @@ export function EmailsView({ linkPreset = null }: { linkPreset?: ComposePreset |
                 email={s}
                 jobCode={jobById.get(s.jobId)?.code ?? "Job deleted"}
                 written={sourceLabel(s.source, s.templateId ? templateById.get(s.templateId) : undefined)}
-                canSend={connected}
+                canSend={canWrite}
                 onOpen={() => setOpenId(s.id)}
                 onCancel={() => {
                   store.cancelEmails([s.id]);
@@ -303,7 +309,7 @@ export function EmailsView({ linkPreset = null }: { linkPreset?: ComposePreset |
                   </p>
                 </div>
                 <div className="mt-auto flex flex-wrap gap-2 pt-1">
-                  <Button size="sm" onClick={() => startCompose({ templateId: t.id })} disabled={!connected}>
+                  <Button size="sm" onClick={() => startCompose({ templateId: t.id })} disabled={!canWrite}>
                     <SendIcon width={16} height={16} />
                     Use
                   </Button>
@@ -358,7 +364,7 @@ export function EmailsView({ linkPreset = null }: { linkPreset?: ComposePreset |
             />
             {open.status === "failed" ? (
               <div className="flex flex-col gap-3 rounded-xl bg-danger-tint p-4 text-[15px] sm:flex-row sm:items-center sm:justify-between">
-                {connected ? (
+                {canWrite ? (
                   <>
                     <p>The email server turned this one away. Check the address, then try again.</p>
                     <Button
