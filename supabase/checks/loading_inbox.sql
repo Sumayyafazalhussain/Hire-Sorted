@@ -283,7 +283,8 @@ begin
   perform public.save_inbox_emails(ws, c.connection_id, 1, 1, true, null, jsonb_build_array(pg_temp.email('a', 1, true, true, 'CV', null, 'possible')));
   perform pg_temp.act_as(ayesha);
   update public.inbox_messages set removed_at = now();
-  delete from public.workspaces where id = ws;
+  perform pg_temp.act_as_server();
+  perform public.delete_workspace(ws, ayesha);
   perform pg_temp.act_as_test();
   select (select count(*) from public.inbox_messages where workspace_id = ws) + (select count(*) from public.email_connections where workspace_id = ws)
     + (select count(*) from private.secrets where workspace_id = ws) into n;
