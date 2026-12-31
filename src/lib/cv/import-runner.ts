@@ -19,6 +19,17 @@ export type ShownImport = ImportProgress & {
   sending: Sending | null;
 };
 
+/**
+ * How an import or upload ended. "Finished" alone would sound as if the CVs
+ * were saved, so it matters whether any were. A file that was already there
+ * counts as saved.
+ */
+export function endingOf({ cancelled, counts }: ShownImport): "stopped" | "saved" | "failed" | "nothing" {
+  if (cancelled) return "stopped";
+  if (counts.imported || counts.merged || counts["same-file"]) return "saved";
+  return counts.failed ? "failed" : "nothing";
+}
+
 export type RunnerState = {
   imports: ShownImport[];
   /** Why everything waits, if it does. */
