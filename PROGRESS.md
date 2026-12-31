@@ -2674,7 +2674,7 @@ Every change was checked in a real browser (Chrome, run automatically) against t
 | Login fix and password rules | 84 in the browser, 8 in the database | Six test parts and `supabase/checks/first_password.sql`. See [Tests for the login fix and the rules](#tests-for-the-login-fix-and-the-rules) |
 | Step 4: jobs | 130 in the browser, 65 in the database | See [Tests for step 4](#tests-for-step-4) |
 | Step 5A: the real inbox | 276, and 80 in the database | See [Tests for step 5A](#tests-for-step-5a) |
-| Step 5B: importing and uploading CVs | 169 on the server and in the browser, 165 rules, and 162 in the database | See [Tests for step 5B](#tests-for-step-5b) |
+| Step 5B: importing and uploading CVs | 177 on the server and in the browser, 165 rules, and 162 in the database | See [Tests for step 5B](#tests-for-step-5b) |
 | Two companies (database), as run in step 2 | 40 | `supabase/checks/two_companies.sql`, kept in Git. Two invented companies try to see and change each other's data, and each person tries what their role allows. Run on the online project and on a copy of Postgres in memory on this computer: all 40 passed on both. See [Checks](#checks) |
 
 The second to fifth sets and the screen sizes were run again in step 4, on the invented data, with their jobs parts updated (no Undo after deleting a job, "Draft with AI" coming later): all pass.
@@ -3192,10 +3192,18 @@ All with invented people and local test mail servers. No real mailbox was used. 
 | In the browser: importing, closing the page in the middle and going on, and 12 widths from 320 to 2560 pixels | 20 | All passed |
 | In the browser: the upload window, a double click, Cancel, search, the person's window | 21 | All passed |
 | In the browser: the live app without a scanner | 5 | All passed |
+| In the browser: how an import ends (nothing worked, nothing to save, already there, partly), in the box and the small message, also on a phone | 8 | All passed |
 | In the browser: the invented data, on every changed screen | 26 | All passed |
 | Whose CV is it: names, addresses, referees, job boards, forwarded emails, several files | 165 | All passed |
 | The six files in `supabase/checks`, in memory | 162 | All passed |
 | The step 5A tests again: the inbox, its screens, and what counts as an application | 87, 45 and 86 | All passed |
+
+**Found by the owner on 1 Jan 2027, and fixed:** two real imports ended with "Import finished", but no CV was saved. The app had been running since before the CV reader was added, and Next.js had put the new code into the running app in a way that the reader couldn't start from. So every email failed three times. Nothing was lost: the emails stayed in the Inbox. What changed:
+
+- `next.config.ts` turns that way of loading new code off (`turbopackServerFastRefresh: false`). It's about development only. The same fault was repeated in a copy, and was gone with the setting.
+- When the reader can't start, the CVs wait and are tried again, instead of using up their three tries.
+- When nothing could be imported, the box says "Import didn’t work" with a red sign and "No CVs were saved.", not "finished". The small message at the bottom says the same, without a tick.
+- The server's log says what kind of error it was and where, never anything from the CV.
 
 The tests found these faults, all fixed: an import of 21 emails took 48 seconds (now 25 to 35), the progress bar appeared only after the first group, a cut-off old Word file was called "not supported" instead of damaged, a second copy of the same upload stayed in the storage for a day, and so could a file saved while its workspace was being deleted.
 
@@ -3250,7 +3258,7 @@ Also still to do from PLAN.md: deleting unused candidates automatically after th
 
 ## Project history
 
-- 354 commits so far (150 on 30 Dec 2026, 141 on 31 Dec 2026 and 63 on 1 Jan 2027), one file per commit, all by sumayya, with no co-authors.
+- 361 commits so far (150 on 30 Dec 2026, 141 on 31 Dec 2026 and 70 on 1 Jan 2027), one file per commit, all by sumayya, with no co-authors.
 - The work went in this order:
   1. The plan and working rules, then colours and fonts.
   2. The invented data, score labels and form checks.
