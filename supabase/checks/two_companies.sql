@@ -143,9 +143,9 @@ begin
 
   -- The server loads an email from the inbox.
   perform pg_temp.act_as_server();
-  insert into public.inbox_messages (workspace_id, from_name, from_email, subject, received_at, attachments,
-    job_id, match, outcome, candidate_id)
-  values (v_ws, 'Hira Baig', 'hira.baig@example.com', 'Application for MERN-01', now(),
+  insert into public.inbox_messages (workspace_id, mailbox, fingerprint, from_name, from_email, subject, received_at,
+    attachments, job_id, match, outcome, candidate_id)
+  values (v_ws, 'careers@chenab-logistics.example', repeat('a', 64), 'Hira Baig', 'hira.baig@example.com', 'Application for MERN-01', now(),
     '[{"name": "Hira_Baig_CV.pdf", "type": "pdf"}]', v_job, 'strong', 'imported', v_cand)
   returning id into v_msg;
 
