@@ -39,7 +39,7 @@ type ScoreValue = (typeof scoreOptions)[number]["value"];
 type DateValue = (typeof dateOptions)[number]["value"];
 
 export function CandidatesView() {
-  const { jobs, applications, setStatus } = useStore();
+  const { invented, jobs, applications, setStatus } = useStore();
   const toast = useToast();
   const [tab, setTab] = useState<CandidateStatus>("new");
   const [jobId, setJobId] = useState("any");
@@ -157,7 +157,7 @@ export function CandidatesView() {
           title={`No ${statusLabels[tab].toLowerCase()} candidates${filtersOn ? " with these filters" : ""}.`}
           action={
             tab === "new" && !filtersOn ? (
-              <ButtonLink href="/inbox">Import CVs</ButtonLink>
+              <ButtonLink href="/inbox">{invented ? "Import CVs" : "Open inbox"}</ButtonLink>
             ) : filtersOn ? (
               <Button
                 variant="secondary"
