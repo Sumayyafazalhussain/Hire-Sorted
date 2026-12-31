@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { PhoneHeader, PhoneTabs } from "@/components/app-shell/phone-nav";
 import { Sidebar } from "@/components/app-shell/sidebar";
 import { requireWorkspace } from "@/lib/auth";
+import { getInbox } from "@/lib/inbox";
 import { inventedDataOn } from "@/lib/invented-data-server";
 import { getJobs } from "@/lib/jobs";
 import { pageWidth } from "@/lib/page-width";
@@ -22,8 +23,8 @@ async function SignedInShell({ children }: { children: React.ReactNode }) {
   // Signed-out people go to log in, and people without a workspace to setup.
   const { user, fullName, workspace } = await requireWorkspace();
   const invented = await inventedDataOn();
-  // With invented data on, only the invented jobs show.
-  const jobs = invented ? [] : await getJobs(workspace.id);
+  // With invented data on, only the invented jobs and emails show.
+  const [jobs, inbox] = invented ? [[], null] : await Promise.all([getJobs(workspace.id), getInbox(workspace.id)]);
 
   return (
     // A different person, workspace or data setting starts a fresh store.
@@ -39,6 +40,7 @@ async function SignedInShell({ children }: { children: React.ReactNode }) {
         },
         retentionMonths: workspace.retentionMonths,
         jobs,
+        inbox,
         invented,
       }}
     >
