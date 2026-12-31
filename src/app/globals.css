@@ -40,6 +40,9 @@
   html {
     background: var(--color-desk);
     color: var(--color-ink);
+    /* A very long word, in a job title for example, wraps instead of
+       pushing the page wider than the screen. */
+    overflow-wrap: break-word;
   }
 
   /* Words from a CV get a highlighter mark. */
