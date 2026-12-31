@@ -2,8 +2,9 @@
 
 // A shared in-memory store, so a decision made on one screen shows on the
 // others. The person, the workspace, the jobs and the Inbox come from the
-// database. Candidates and sent emails start empty: those screens aren't
-// connected to the database yet. While developing, a switch can fill the screens with invented
+// database, and so do the people in All CVs and on the Dashboard, which those
+// pages load themselves. Scores and sent emails aren't connected to the
+// database yet. While developing, a switch can fill the screens with invented
 // data instead, which is never saved.
 
 import { createContext, useContext, useMemo, useReducer, type ReactNode } from "react";
@@ -24,7 +25,6 @@ import {
   type CandidateStatus,
   type EmailTemplate,
   type FileType,
-  type InboxEmail,
   type Job,
   type JobStatus,
   type LibraryCv,
@@ -33,12 +33,13 @@ import {
   type Settings,
   type Workspace,
 } from "./fake-data";
-import type { InboxStart } from "./inbox";
+import type { InboxStart, LoadedEmail } from "./inbox";
 import { useClock } from "./local-day";
 import { emailFromName, nameFromFile } from "./people";
 
-export type EmailOutcome = "imported" | "merged" | "unreadable" | "not-cv";
-export type StoredEmail = InboxEmail & { outcome?: EmailOutcome };
+export type StoredEmail = LoadedEmail;
+/** How a pretend import of invented data can end. */
+type PretendOutcome = "imported" | "merged" | "unreadable" | "not-cv";
 export type User = { name: string; email: string };
 
 type State = {
@@ -61,7 +62,7 @@ export type ImportPlan = {
   newApplications: Application[];
   /** Existing candidates who sent another CV: keep one candidate, store both CVs. */
   merged: string[];
-  outcomes: Record<string, EmailOutcome>;
+  outcomes: Record<string, PretendOutcome>;
   links: number;
   unreadable: number;
   notCv: number;
@@ -91,6 +92,14 @@ export type DeletedPerson = {
   /** Their Inbox emails as they were, marked imported, so Undo can mark them again. */
   emails: StoredEmail[];
 };
+
+/**
+ * Whether an email can be imported: it has a file, and it isn't imported or
+ * waiting for that already. A CV sent as a link can't, and neither can one
+ * that couldn't be read. When it didn't work, it can be tried again.
+ */
+export const canBeImported = (e: StoredEmail) =>
+  !e.imported && !e.waiting && e.attachments.length > 0 && (!e.outcome || e.outcome === "failed" || e.outcome === "gone");
 
 /** An email that became a candidate, or added a CV to one. */
 const madeCandidate = (e: StoredEmail) => e.outcome === "imported" || e.outcome === "merged";
