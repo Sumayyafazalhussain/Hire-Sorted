@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useLayoutEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { FieldError, PasswordField, TextField } from "@/components/ui/fields";
+import { WRONG_LOGIN } from "@/lib/auth-messages";
 import { checkEmail } from "@/lib/validation";
 import { logIn } from "../actions";
 
@@ -87,6 +88,12 @@ export function LoginForm() {
       />
       <div role="alert" className="empty:hidden">
         {formError ? <FieldError>{formError}</FieldError> : null}
+        {/* The same words for every email, so this gives nothing away. */}
+        {formError === WRONG_LOGIN ? (
+          <p className="mt-1.5 text-sm text-muted">
+            If you didn’t finish signing up, use “Forgot password?” to choose a password.
+          </p>
+        ) : null}
       </div>
       <Button type="submit" size="lg" full disabled={busy} className="mt-2">
         {busy ? "Logging in…" : "Log in"}
