@@ -1,26 +1,64 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useMemo, useState } from "react";
+import { unstable_rethrow } from "next/navigation";
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { EditIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { CopyButton, EmptyState, Segmented } from "@/components/ui/bits";
 import { Button, ButtonLink, linkClass } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { SearchField } from "@/components/ui/fields";
 import { useToast } from "@/components/ui/toast";
-import { formatDaysAgoInSentence, yearsRange } from "@/lib/candidates";
+import { FieldError } from "@/components/ui/fields";
+import { formatDaysAgoInSentence, genericEvidence, yearsRange } from "@/lib/candidates";
 import { TODAY, type Job, type JobStatus } from "@/lib/fake-data";
 import { useStore } from "@/lib/store";
-import { JobDialog } from "./job-dialog";
+import * as server from "./actions";
+import { JobDialog, type JobToSave } from "./job-dialog";
+
+const NO_ANSWER = "We couldn’t reach HireSorted. Check your internet connection and try again.";
+
+/** Runs a server action. No connection counts as a failure like any other. */
+async function ask<T extends { error?: string }>(action: () => Promise<T>): Promise<T | { error: string }> {
+  try {
+    return await action();
+  } catch (error) {
+    // Being sent to log in also arrives as an error. Next.js handles that one.
+    unstable_rethrow(error);
+    return { error: NO_ANSWER };
+  }
+}
+
+/** Development only: an invented job from the form, with lines for its new requirements. */
+function inventedJob({ id, values }: JobToSave, old: Job | null): Job {
+  const before = new Map(old?.requirements.map((r) => [r.id, r]));
+  return {
+    id,
+    code: values.code,
+    title: values.title,
+    city: values.city,
+    status: old?.status ?? "open",
+    createdDaysAgo: old?.createdDaysAgo ?? 0,
+    experience: { min: values.min, max: values.max },
+    description: values.description,
+    requirements: values.requirements.map((r) => ({ ...(before.get(r.id) ?? genericEvidence(r.label)), ...r })),
+  };
+}
 
 export function JobsView() {
-  const { jobs, applications, sent, saveJob, setJobStatus, deleteJob, restoreJob } = useStore();
+  const { invented, jobs, applications, sent, saveJob, setJobStatus, deleteJob } = useStore();
   const toast = useToast();
   const [status, setStatus] = useState<JobStatus>("open");
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Job | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [toDelete, setToDelete] = useState<Job | null>(null);
+  const [deleteError, setDeleteError] = useState<string>();
+  const [deleting, startDeleting] = useTransition();
+  // Two clicks in the same instant both come before `deleting` is set.
+  const deleteSent = useRef(false);
+  // The job being closed or reopened.
+  const [changingId, setChangingId] = useState<string | null>(null);
 
   // Next.js keeps this page alive after you leave it. Close the dialogs then.
   useLayoutEffect(
@@ -43,42 +81,105 @@ export function JobsView() {
   };
 
   const statsByJob = useMemo(() => {
-    const map = new Map<string, { total: number; fresh: number; shortlisted: number }>();
+    const map = new Map<string, Stats>();
+    // The database counts for real jobs.
+    for (const job of jobs) map.set(job.id, job.counts ?? { ...noStats });
+    if (!invented) return map;
     for (const a of applications) {
-      const s = map.get(a.jobId) ?? { total: 0, fresh: 0, shortlisted: 0 };
+      const s = map.get(a.jobId);
+      if (!s) continue;
       s.total++;
-      if (a.status === "new") s.fresh++;
+      if (a.status === "new") s.notReviewed++;
       if (a.status === "shortlisted") s.shortlisted++;
-      map.set(a.jobId, s);
     }
     return map;
-  }, [applications]);
+  }, [invented, jobs, applications]);
 
   function openDialog(job: Job | null) {
     setEditing(job);
     setDialogOpen(true);
   }
 
-  function changeStatus(job: Job, next: JobStatus) {
-    setJobStatus(job.id, next);
+  /** Says so and gives back false if it didn't work. */
+  async function applyStatus(job: Job, next: JobStatus) {
+    if (invented) {
+      setJobStatus(job.id, next);
+      return true;
+    }
+    setChangingId(job.id);
+    const result = await ask(() => server.setJobStatus({ id: job.id, status: next }));
+    setChangingId(null);
+    if (result.error) toast({ message: result.error, problem: true });
+    return !result.error;
+  }
+
+  async function changeStatus(job: Job, next: JobStatus) {
+    if (!(await applyStatus(job, next))) return;
     toast({
       message: next === "closed" ? `${job.title} closed.` : `${job.title} reopened.`,
-      action: { label: "Undo", onClick: () => setJobStatus(job.id, job.status) },
+      action: { label: "Undo", onClick: () => void applyStatus(job, job.status) },
     });
+  }
+
+  function askToDelete(job: Job | null) {
+    if (deleting) return;
+    setDeleteError(undefined);
+    setToDelete(job);
   }
 
   function remove(job: Job) {
-    setToDelete(null);
-    const deleted = deleteJob(job.id);
-    if (!deleted) return;
-    toast({
-      message: `${job.title} deleted.`,
-      action: { label: "Undo", onClick: () => restoreJob(deleted) },
+    if (deleteSent.current) return;
+    deleteSent.current = true;
+    setDeleteError(undefined);
+    startDeleting(async () => {
+      try {
+        if (invented) deleteJob(job.id);
+        else {
+          const result = await ask(() => server.deleteJob({ id: job.id }));
+          // The question stays open, so they can try again.
+          if (result.error) return setDeleteError(result.error);
+        }
+        setToDelete(null);
+        toast({ message: `${job.title} deleted.` });
+      } finally {
+        deleteSent.current = false;
+      }
     });
   }
 
+  async function save(toSave: JobToSave): Promise<server.SaveJobResult> {
+    const { id, isNew, values } = toSave;
+    if (invented) saveJob(inventedJob(toSave, editing));
+    else {
+      const { min, max, requirements, ...rest } = values;
+      const result = await ask<server.SaveJobResult>(() =>
+        server.saveJob({
+          ...rest,
+          id,
+          isNew,
+          min: String(min),
+          max: String(max),
+          must: requirements.filter((r) => r.kind === "must"),
+          nice: requirements.filter((r) => r.kind === "nice"),
+        }),
+      );
+      if (!("saved" in result)) return result;
+    }
+    setDialogOpen(false);
+    if (isNew) {
+      setStatus("open");
+      setQuery("");
+    }
+    toast(
+      isNew
+        ? { message: `${values.title} added.`, link: { label: "Import CVs", href: "/inbox" } }
+        : { message: `${values.title} saved.` },
+    );
+    return { saved: true };
+  }
+
   const deleteStats = toDelete ? statsByJob.get(toDelete.id) : undefined;
-  const deleteSent = toDelete ? sent.filter((s) => s.jobId === toDelete.id).length : 0;
+  const emailsAboutIt = toDelete ? sent.filter((s) => s.jobId === toDelete.id).length : 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -150,10 +251,11 @@ export function JobsView() {
             <JobCard
               key={job.id}
               job={job}
-              stats={statsByJob.get(job.id) ?? { total: 0, fresh: 0, shortlisted: 0 }}
+              stats={statsByJob.get(job.id) ?? noStats}
+              changing={changingId === job.id}
               onEdit={() => openDialog(job)}
               onToggle={() => changeStatus(job, job.status === "open" ? "closed" : "open")}
-              onDelete={() => setToDelete(job)}
+              onDelete={() => askToDelete(job)}
             />
           ))}
         </ul>
@@ -162,23 +264,9 @@ export function JobsView() {
       <JobDialog
         open={dialogOpen}
         job={editing}
-        nextNumber={jobs.length + 1}
-        codesInUse={jobs.map((j) => j.code)}
+        jobs={jobs}
         onClose={() => setDialogOpen(false)}
-        onSave={(job) => {
-          const isNew = !editing;
-          saveJob(job);
-          setDialogOpen(false);
-          if (isNew) {
-            setStatus("open");
-            setQuery("");
-          }
-          toast(
-            isNew
-              ? { message: `${job.title} added.`, link: { label: "Import CVs", href: "/inbox" } }
-              : { message: `${job.title} saved.` },
-          );
-        }}
+        onSave={save}
       />
 
       <ConfirmDialog
@@ -186,20 +274,27 @@ export function JobsView() {
         title={`Delete ${toDelete?.title ?? "this job"}?`}
         confirmLabel="Delete job"
         danger
+        busy={deleting}
         onConfirm={() => toDelete && remove(toDelete)}
-        onCancel={() => setToDelete(null)}
+        onCancel={() => askToDelete(null)}
       >
         <p>
           {deleteStats?.total
             ? `The job and its requirements are deleted, with the scores and statuses of its ${deleteStats.total} ${
                 deleteStats.total === 1 ? "candidate" : "candidates"
               }. Their CVs stay in All CVs.`
-            : "The job and its requirements are deleted. It has no candidates yet."}
+            : "The job and its requirements are deleted. It has no candidates yet."}{" "}
+          <strong className="text-ink">This can’t be undone.</strong>
         </p>
-        {deleteSent ? (
+        {emailsAboutIt ? (
           <p>
-            The {deleteSent} {deleteSent === 1 ? "email" : "emails"} you sent about this job stay in Emails.
+            The {emailsAboutIt} {emailsAboutIt === 1 ? "email" : "emails"} you sent about this job stay in Emails.
           </p>
+        ) : null}
+        {deleteError ? (
+          <div role="alert">
+            <FieldError>{deleteError}</FieldError>
+          </div>
         ) : null}
         {toDelete?.status === "open" ? (
           <p>
@@ -209,8 +304,9 @@ export function JobsView() {
               className={linkClass}
               onClick={() => {
                 const job = toDelete;
-                setToDelete(null);
-                changeStatus(job, "closed");
+                if (deleting) return;
+                askToDelete(null);
+                void changeStatus(job, "closed");
               }}
             >
               Close the job instead
@@ -223,15 +319,21 @@ export function JobsView() {
   );
 }
 
+type Stats = { total: number; notReviewed: number; shortlisted: number };
+const noStats: Stats = { total: 0, notReviewed: 0, shortlisted: 0 };
+
 function JobCard({
   job,
   stats,
+  changing,
   onEdit,
   onToggle,
   onDelete,
 }: {
   job: Job;
-  stats: { total: number; fresh: number; shortlisted: number };
+  stats: Stats;
+  /** It's being closed or reopened right now. */
+  changing: boolean;
   onEdit: () => void;
   onToggle: () => void;
   onDelete: () => void;
@@ -258,18 +360,18 @@ function JobCard({
             )}
           </h2>
           <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] text-muted">
-            <span className="inline-flex items-center gap-0.5">
-              <span className="font-bold text-ink">{job.code}</span>
+            <span className="inline-flex min-w-0 items-center gap-0.5">
+              <span className="min-w-0 font-bold text-ink">{job.code}</span>
               <CopyButton text={job.code} label={`Copy job code ${job.code}`} />
             </span>
-            <span>{job.city}</span>
+            <span className="min-w-0">{job.city}</span>
             <span>{years}</span>
-            <span>Added {formatDaysAgoInSentence(job.createdDaysAgo, TODAY)}</span>
+            <AddedOn job={job} />
           </p>
         </div>
         <div className="flex shrink-0 gap-6 sm:text-right">
           <Figure value={stats.total} label={stats.total === 1 ? "candidate" : "candidates"} />
-          <Figure value={stats.fresh} label="not reviewed" />
+          <Figure value={stats.notReviewed} label="not reviewed" />
           <Figure value={stats.shortlisted} label="shortlisted" />
         </div>
       </div>
@@ -289,7 +391,7 @@ function JobCard({
           <EditIcon width={16} height={16} />
           Edit
         </Button>
-        <Button variant="quiet" size="sm" onClick={onToggle} className="sm:ml-auto">
+        <Button variant="quiet" size="sm" onClick={onToggle} busy={changing} className="sm:ml-auto">
           {closed ? "Reopen job" : "Close job"}
         </Button>
         <Button variant="danger" size="sm" onClick={onDelete} aria-label={`Delete ${job.title}`}>
@@ -299,6 +401,36 @@ function JobCard({
       </div>
     </li>
   );
+}
+
+const fullDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+/** "today", "yesterday" or a date, by the clock of the person looking at it. */
+function addedInSentence(createdAt: string, now: Date) {
+  const added = new Date(createdAt);
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000;
+  const daysAgo = day(now) - day(added);
+  if (daysAgo <= 0) return "today";
+  if (daysAgo === 1) return "yesterday";
+  return added.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: added.getFullYear() === now.getFullYear() ? undefined : "numeric",
+  });
+}
+
+const neverChanges = () => () => {};
+
+function AddedOn({ job }: { job: Job }) {
+  const { createdAt, createdDaysAgo = 0 } = job;
+  // The server doesn't know the person's time zone, so it sends the plain
+  // date. The browser turns that into "today" as soon as the page is ready.
+  const when = useSyncExternalStore(
+    neverChanges,
+    () => (createdAt ? addedInSentence(createdAt, new Date()) : formatDaysAgoInSentence(createdDaysAgo, TODAY)),
+    () => (createdAt ? fullDate.format(new Date(createdAt)) : formatDaysAgoInSentence(createdDaysAgo, TODAY)),
+  );
+  return <span>Added {when}</span>;
 }
 
 function Figure({ value, label }: { value: number; label: string }) {
@@ -314,11 +446,11 @@ function Requirements({ title, items, strong = false }: { title: string; items: 
   return (
     <div className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:gap-3">
       <span className="w-28 shrink-0 text-sm text-muted">{title}</span>
-      <ul className="flex flex-wrap gap-1.5" aria-label={title}>
+      <ul className="flex min-w-0 flex-wrap gap-1.5" aria-label={title}>
         {items.map((item) => (
           <li
             key={item}
-            className={`rounded-md px-2 py-0.5 text-sm ${strong ? "bg-desk font-bold text-ink" : "border border-line text-ink-soft"}`}
+            className={`max-w-full rounded-md px-2 py-0.5 text-sm ${strong ? "bg-desk font-bold text-ink" : "border border-line text-ink-soft"}`}
           >
             {item}
           </li>
