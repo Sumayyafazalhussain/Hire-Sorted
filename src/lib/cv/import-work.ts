@@ -13,7 +13,7 @@ import { CAN_BE_A_CV, HEAD_BYTES, kindOf, type FileKind } from "./file-kind";
 import type { HoldReason, NextAnswer } from "./imports";
 import { MAX_BYTES } from "./limits";
 import type { ImportOutcome, ProblemFile } from "./outcomes";
-import { readFile } from "./read-file";
+import { readFile, ReaderDidNotStart } from "./read-file";
 import { canImport, scanFile, scannerConnected, unscannedIsFine } from "./scan";
 import { isScan, matchPerson, sortFiles, type Sender, type SortFile } from "./sort-files";
 
@@ -47,6 +47,18 @@ class Hold extends Error {
 
 const holdFor = (problem: MailError["problem"]): Hold =>
   problem === "ours" ? new Hold("ours", 20) : problem === "password" ? new Hold("password", 600) : new Hold("mail", 60);
+
+/**
+ * Writes down what went wrong with one CV, for whoever runs the app. Only the
+ * kind of error and the place in our code: its message could repeat words
+ * from the CV.
+ */
+function note(error: unknown) {
+  if (error instanceof StoreError) return; // Written down where it happened.
+  const { name, code, stack } = error instanceof Error ? (error as NodeJS.ErrnoException) : { name: typeof error };
+  const places = stack?.split("\n").filter((line) => /^\s+at /.test(line)).slice(0, 4).map((line) => line.trim());
+  console.error(`CVs: importing one didn't work (${[name, code].filter(Boolean).join(", ")}).`, ...(places ?? []));
+}
 
 type Ready = SortFile & { bytes: Buffer; kind: FileKind; sha256: string; scan_status: "pending" | "clean" };
 
@@ -264,6 +276,12 @@ async function doGroup(store: CvStore, ticket: string, items: ClaimedItem[]): Pr
       } catch (error) {
         if (error instanceof Hold) {
           hold = error;
+          return;
+        }
+        note(error);
+        if (error instanceof ReaderDidNotStart) {
+          // Every CV would fail the same way, so they wait instead of using up their tries.
+          hold = new Hold("ours", 20);
           return;
         }
         // This one counts as a try. After three it's marked, and the others go on.
