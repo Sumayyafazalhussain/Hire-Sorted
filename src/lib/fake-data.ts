@@ -3,6 +3,7 @@
 // person. This file goes away once the screens read from the database.
 
 import type { AiProviderId } from "./ai-providers";
+import type { MailProblem } from "./mail/problems";
 
 export type JobStatus = "open" | "closed";
 export type RequirementKind = "must" | "nice";
@@ -71,6 +72,8 @@ export type InboxEmail = {
   id: string;
   from: { name: string; email: string };
   subject: string;
+  /** When a real email arrived. The next two are worked out from it, by the clock of the person looking. */
+  receivedAt?: string;
   daysAgo: number;
   time: string;
   attachments: { name: string; type: FileType }[];
@@ -88,6 +91,22 @@ export type InboxEmail = {
   candidate?: { currentRole: string; city: string; years: number; results?: Result[] };
 };
 
+/** What's known about a real connected inbox. Never the password. */
+export type InboxDetails = {
+  host: string;
+  smtpHost: string;
+  smtpPort: number;
+  lastCheckedAt: string | null;
+  /** Why the last check didn't work. */
+  problem: MailProblem | null;
+  /** Emails with a PDF or Word file that weren't added, because nothing said it's a CV. */
+  skippedFiles: number;
+  /** Set when the first check stopped at 500 emails. Older ones weren't read. */
+  checkedBackTo: string | null;
+  /** Older emails that don't fit on the screen. */
+  hiddenEmails: number;
+};
+
 /** Fake data uses a fixed "today", so the dates always look the same. */
 export const TODAY = new Date(Date.UTC(2026, 11, 30));
 
@@ -102,7 +121,12 @@ export const defaultWorkspace = {
   industry: "Logistics and transport",
   size: "51–200",
   country: "Pakistan",
-  inbox: { mode: "connected" as "connected" | "manual", email: "careers@example.com" },
+  inbox: { mode: "connected", email: "careers@example.com" } as {
+    mode: "connected" | "manual";
+    email: string;
+    /** Only for a real inbox. The invented one has none. */
+    details?: InboxDetails;
+  },
 };
 
 export type Workspace = typeof defaultWorkspace;
