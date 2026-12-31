@@ -68,7 +68,7 @@ export function PrivacySettings() {
     <div className="flex flex-col gap-5">
       <SettingsPanel
         title="How long to keep CVs"
-        description="Candidates you didn’t hire are deleted this long after their last update. Keeping CVs only as long as you need them is required by data protection laws in many countries."
+        description="Candidates you didn’t hire are deleted this long after their last update. Keeping CVs only as long as you need them is required by data protection laws in many countries. Your choice is saved now. Deleting by itself is coming later, so until then nobody is deleted unless you do it in All CVs."
       >
         <SelectField
           label="Keep CVs for"
