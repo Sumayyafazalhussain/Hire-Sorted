@@ -1,16 +1,24 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent, type Ref } from "react";
-import { AiKeyNotice, useAiReady } from "@/components/ai-key-notice";
+import { useId, useRef, useState, useTransition, type FormEvent, type Ref } from "react";
 import { CloseIcon, PencilIcon, PlusIcon } from "@/components/icons";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/bits";
+import { Button, linkClass } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { FieldError, TextArea, TextField } from "@/components/ui/fields";
-import { genericEvidence, yearsRange } from "@/lib/candidates";
-import type { Job, Requirement, RequirementKind } from "@/lib/fake-data";
-
-/** The years the draft was written for go into the form with it. */
-type Draft = { description: string; must: string[]; nice: string[]; min: string; max: string };
+import type { Job, RequirementKind } from "@/lib/fake-data";
+import {
+  checkJob,
+  checkRequirement,
+  checkRoomFor,
+  CODE_TAKEN,
+  freeCodeLike,
+  suggestCode,
+  type JobErrors,
+  type JobField,
+  type JobValues,
+} from "@/lib/job-rules";
+import type { SaveJobResult } from "./actions";
 
 type Form = {
   title: string;
@@ -22,9 +30,6 @@ type Form = {
   must: { id: string; label: string }[];
   nice: { id: string; label: string }[];
 };
-
-type Field = "title" | "code" | "city" | "years" | "description" | "must";
-type Errors = Partial<Record<Field, string>>;
 
 const cities = ["Lahore", "Karachi", "Islamabad", "Rawalpindi", "Faisalabad", "Multan", "Peshawar", "Remote"];
 
@@ -44,58 +49,56 @@ function toForm(job: Job | null): Form {
   };
 }
 
-/** A short code from the title, such as GD-06 for Graphic Designer. */
-export function suggestCode(title: string, number: number) {
-  const words = title.trim().split(/\s+/).filter(Boolean);
-  const letters =
-    words.length >= 2
-      ? words.slice(0, 3).map((w) => w[0]).join("")
-      : (words[0] ?? "JOB").slice(0, 3);
-  return `${letters.toUpperCase().replace(/[^A-Z]/g, "") || "JOB"}-${String(number).padStart(2, "0")}`;
+/**
+ * A new job's id. Made here, once, so that saving twice can't add two jobs.
+ * crypto.randomUUID() is missing when the app is opened on a phone through
+ * the computer's address while developing, so the parts are put together here.
+ */
+function newJobId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
 }
 
+/** Tells requirements apart in the form. The database gives new ones their real id. */
 function newId(label: string) {
   return `${label.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 20)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-/** Pretend AI: writes a draft from the title, years and key skills. */
-function writeDraft(title: string, city: string, min: string, max: string, skills: string[]): Draft {
-  const years = yearsRange(Number(min || max || "2"), Number(max || min || "2"));
-  const place = city && city !== "Remote" ? `our team in ${city}` : "our team";
-  const main = skills.slice(0, 2).join(" and ") || "this field";
-  const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-  return {
-    description:
-      `We are hiring a ${title} to join ${place}. You will take ownership of day-to-day work in ${main}, ` +
-      `work closely with the rest of the team and help us improve how we do things. ` +
-      `We are looking for someone with ${years} of relevant experience who explains their work clearly and likes to learn.`,
-    must: skills.slice(0, 3).map(capital),
-    nice: [...skills.slice(3).map(capital), "Clear written English", "Experience at a company of a similar size"].slice(0, 3),
-    min,
-    max,
-  };
-}
+/** What the form hands over to be saved. */
+export type JobToSave = { id: string; isNew: boolean; values: JobValues };
 
 export function JobDialog({
   open,
   job,
-  nextNumber,
-  codesInUse,
+  jobs,
   onClose,
   onSave,
 }: {
   open: boolean;
   /** The job to edit, or null to add one. */
   job: Job | null;
-  nextNumber: number;
-  codesInUse: string[];
+  /** Every job in the workspace, to keep the codes apart. */
+  jobs: Job[];
   onClose: () => void;
-  onSave: (job: Job) => void;
+  /** Saves the job. The form stays open and shows what's wrong if it fails. */
+  onSave: (job: JobToSave) => Promise<SaveJobResult>;
 }) {
+  const [saving, startSaving] = useTransition();
+  // Two clicks in the same instant both come before `saving` is set. A second
+  // save could answer late and close a window that was opened since.
+  const sending = useRef(false);
+  // Wait for the answer before closing, so a failed save never goes unseen.
+  const close = () => {
+    if (!saving) onClose();
+  };
+
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={close}
       wide
       title={job ? "Edit job" : "Add a job"}
       description={
@@ -109,10 +112,20 @@ export function JobDialog({
         <JobForm
           key={job?.id ?? "new"}
           job={job}
-          nextNumber={nextNumber}
-          codesInUse={codesInUse}
-          onCancel={onClose}
-          onSave={onSave}
+          jobs={jobs}
+          saving={saving}
+          onCancel={close}
+          onSave={(toSave, onResult) => {
+            if (sending.current) return;
+            sending.current = true;
+            startSaving(async () => {
+              try {
+                onResult(await onSave(toSave));
+              } finally {
+                sending.current = false;
+              }
+            });
+          }}
         />
       ) : null}
     </Dialog>
@@ -121,35 +134,27 @@ export function JobDialog({
 
 function JobForm({
   job,
-  nextNumber,
-  codesInUse,
+  jobs,
+  saving,
   onCancel,
   onSave,
 }: {
   job: Job | null;
-  nextNumber: number;
-  codesInUse: string[];
+  jobs: Job[];
+  saving: boolean;
   onCancel: () => void;
-  onSave: (job: Job) => void;
+  onSave: (job: JobToSave, onResult: (result: SaveJobResult) => void) => void;
 }) {
   const formId = useId();
+  const [id] = useState(() => job?.id ?? newJobId());
+  // Not this job's own code. A new job can be in the list already, if it was
+  // saved but the answer got lost on the way back.
+  const codesInUse = jobs.filter((other) => other.id !== id).map((other) => other.code);
   const [form, setForm] = useState<Form>(() => toForm(job));
   const [codeTouched, setCodeTouched] = useState(Boolean(job));
-  const [errors, setErrors] = useState<Errors>({});
-  const [saving, setSaving] = useState(false);
-
-  // The AI draft panel.
-  const aiReady = useAiReady();
-  const [aiOpen, setAiOpen] = useState(false);
-  const [skills, setSkills] = useState("");
-  const [aiError, setAiError] = useState<string>();
-  const [aiYearsError, setAiYearsError] = useState<string>();
-  // The panel has its own years, so the form changes only when the draft is used.
-  const [aiYears, setAiYears] = useState({ min: "", max: "" });
-  const aiMinRef = useRef<HTMLInputElement>(null);
-  const [writing, setWriting] = useState(false);
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [draftUsed, setDraftUsed] = useState(false);
+  const [errors, setErrors] = useState<JobErrors>({});
+  const [formError, setFormError] = useState<string>();
+  const [freeCode, setFreeCode] = useState<string>();
 
   const titleRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
@@ -157,116 +162,60 @@ function JobForm({
   const minRef = useRef<HTMLInputElement>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
   const mustRef = useRef<HTMLInputElement>(null);
-  const skillsRef = useRef<HTMLInputElement>(null);
+  const niceRef = useRef<HTMLInputElement>(null);
 
   function update<K extends keyof Form>(field: K, value: Form[K]) {
     setForm((f) => {
       const next = { ...f, [field]: value };
       // Suggest a code from the title until HR types their own.
-      if (field === "title" && !codeTouched) next.code = value ? suggestCode(value as string, nextNumber) : "";
+      if (field === "title" && !codeTouched) next.code = value ? suggestCode(value as string, codesInUse) : "";
       return next;
     });
-    const key = field === "min" || field === "max" ? "years" : field === "nice" ? undefined : (field as Field);
-    if (key && errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
+    const key: JobField = field === "min" || field === "max" ? "years" : field;
+    // The title can change the code too, so an old message about it goes.
+    const cleared: JobErrors = { [key]: undefined, ...(field === "title" && !codeTouched ? { code: undefined } : {}) };
+    setErrors((e) => ({ ...e, ...cleared }));
+    if ("code" in cleared) setFreeCode(undefined);
+    setFormError(undefined);
   }
 
-  function generate() {
-    const list = skills
-      .split(/[,\n]/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const yearsError =
-      aiYears.min.trim() === "" || aiYears.max.trim() === ""
-        ? "Enter the fewest and the most years of experience."
-        : Number(aiYears.max) < Number(aiYears.min)
-          ? "The most years can’t be less than the fewest."
-          : undefined;
-    const skillsError = list.length ? undefined : "Add at least one key skill, such as React or bookkeeping.";
-    setAiYearsError(yearsError);
-    setAiError(skillsError);
-    if (yearsError) return aiMinRef.current?.focus();
-    if (skillsError) return skillsRef.current?.focus();
-    setWriting(true);
-    setDraft(null);
-    setTimeout(() => {
-      setWriting(false);
-      setDraft(writeDraft(form.title.trim(), form.city.trim(), aiYears.min, aiYears.max, list));
-    }, 1100);
+  function chooseCode(code: string) {
+    setCodeTouched(true);
+    update("code", code);
   }
 
-  function acceptDraft() {
-    if (!draft) return;
-    setForm((f) => ({
-      ...f,
-      min: draft.min,
-      max: draft.max,
-      description: draft.description,
-      must: draft.must.map((label) => ({ id: newId(label), label })),
-      nice: draft.nice.map((label) => ({ id: newId(label), label })),
-    }));
-    setErrors((e) => ({ ...e, years: undefined, description: undefined, must: undefined }));
-    setDraft(null);
-    setAiOpen(false);
-    setDraftUsed(true);
+  function showErrors(found: JobErrors, free?: string) {
+    setErrors(found);
+    setFreeCode(free);
+    const refs = {
+      title: titleRef,
+      city: cityRef,
+      code: codeRef,
+      years: minRef,
+      description: descriptionRef,
+      must: mustRef,
+      nice: niceRef,
+    };
+    const first = (Object.keys(refs) as JobField[]).find((field) => found[field]);
+    if (first) refs[first].current?.focus();
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const code = form.code.trim().toUpperCase();
-    const min = Number(form.min);
-    const max = Number(form.max);
-    const yearsMissing = form.min.trim() === "" || form.max.trim() === "";
-    const next: Errors = {
-      title: form.title.trim() ? undefined : "Enter a job title.",
-      code: !code
-        ? "Enter a short code for applicants to put in the subject line."
-        : codesInUse.includes(code) && code !== job?.code
-          ? "Another job already uses this code. Choose a different one."
-          : undefined,
-      city: form.city.trim() ? undefined : "Enter the city, or Remote.",
-      years: yearsMissing
-        ? "Enter the fewest and the most years of experience."
-        : !Number.isInteger(min) || !Number.isInteger(max) || min < 0 || max < 0
-          ? "Enter the years as whole numbers, such as 2 and 4."
-          : max < min
-            ? "The most years can’t be less than the fewest."
-            : undefined,
-      description: form.description.trim() ? undefined : aiReady ? "Write a short description, or use Draft with AI." : "Write a short description.",
-      must: form.must.length ? undefined : "Add at least one must-have, so candidates can be ranked.",
-    };
-    setErrors(next);
-    const firstError = (["title", "code", "city", "years", "description", "must"] as Field[]).find((f) => next[f]);
-    if (firstError) {
-      const refs = { title: titleRef, code: codeRef, city: cityRef, years: minRef, description: descriptionRef, must: mustRef };
-      return refs[firstError].current?.focus();
+    if (saving) return;
+    setFormError(undefined);
+    const { values, errors: found } = checkJob(form);
+    if (found) return showErrors(found);
+    if (codesInUse.includes(values.code)) {
+      return showErrors({ code: CODE_TAKEN }, freeCodeLike(values.code, codesInUse));
     }
 
-    const oldRequirements = new Map(job?.requirements.map((r) => [r.id, r]));
-    const requirement = (item: { id: string; label: string }, kind: RequirementKind): Requirement => {
-      const old = oldRequirements.get(item.id);
-      return old ? { ...old, kind } : { id: item.id, label: item.label, kind, ...genericEvidence(item.label) };
-    };
-
-    setSaving(true);
-    setTimeout(() => {
-      onSave({
-        id: job?.id ?? `job-${Date.now().toString(36)}`,
-        code,
-        title: form.title.trim(),
-        city: form.city.trim(),
-        status: job?.status ?? "open",
-        createdDaysAgo: job?.createdDaysAgo ?? 0,
-        experience: { min, max },
-        description: form.description.trim(),
-        requirements: [
-          ...form.must.map((item) => requirement(item, "must")),
-          ...form.nice.map((item) => requirement(item, "nice")),
-        ],
-      });
-    }, 400);
+    onSave({ id, isNew: !job, values }, (result) => {
+      if (result.saved) return;
+      showErrors(result.errors ?? {}, result.freeCode);
+      setFormError(result.error);
+    });
   }
-
-  const hasTitle = form.title.trim().length > 0;
 
   return (
     <form id={formId} noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
@@ -279,120 +228,11 @@ function JobForm({
           onChange={(e) => update("title", e.target.value)}
           error={errors.title}
         />
-
-        {/* The AI can only help once there is a title, and with a key. */}
-        {hasTitle && !aiReady ? (
-          <AiKeyNotice small>To draft the job with AI, add a key first.</AiKeyNotice>
-        ) : null}
-        {hasTitle && aiReady && !aiOpen ? (
-          <Button variant="secondary" size="sm" className="self-start" onClick={() => {
-            setAiYears({ min: form.min, max: form.max });
-            setAiOpen(true);
-            requestAnimationFrame(() => (form.min ? skillsRef : aiMinRef).current?.focus());
-          }}>
-            <PencilIcon width={16} height={16} />
-            Draft with AI
-          </Button>
-        ) : null}
-
-        {hasTitle && aiReady && aiOpen ? (
-          <section
-            aria-label="Draft with AI"
-            className="toast-in flex flex-col gap-4 rounded-xl border border-line bg-mist p-4"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <p className="flex items-center gap-2 font-bold">
-                <PencilIcon width={18} height={18} className="text-pencil" />
-                Draft with AI
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setAiOpen(false);
-                  setDraft(null);
-                }}
-                aria-label="Close Draft with AI"
-                className="-m-2 flex size-9 items-center justify-center rounded-lg text-muted hover:bg-desk hover:text-ink"
-              >
-                <CloseIcon width={16} height={16} />
-              </button>
-            </div>
-            <p className="text-[15px] text-muted">
-              Tell the AI the years of experience and the key skills, so the draft fits this job.
-              Nothing changes in the form until you choose to use the draft.
-            </p>
-            <fieldset className="flex flex-col gap-1.5">
-              <legend className="mb-1.5 text-[15px] font-bold">Years of experience</legend>
-              <div className="flex items-center gap-3">
-                <YearsInput
-                  inputRef={aiMinRef}
-                  label="Fewest years"
-                  value={aiYears.min}
-                  invalid={Boolean(aiYearsError)}
-                  onChange={(v) => {
-                    setAiYears((y) => ({ ...y, min: v }));
-                    setAiYearsError(undefined);
-                  }}
-                />
-                <span className="text-muted">to</span>
-                <YearsInput
-                  label="Most years"
-                  value={aiYears.max}
-                  invalid={Boolean(aiYearsError)}
-                  onChange={(v) => {
-                    setAiYears((y) => ({ ...y, max: v }));
-                    setAiYearsError(undefined);
-                  }}
-                />
-                <span className="text-muted">years</span>
-              </div>
-              {aiYearsError ? <FieldError>{aiYearsError}</FieldError> : null}
-            </fieldset>
-            <TextField
-              ref={skillsRef}
-              label="Key skills"
-              placeholder="For example, Figma, branding, social media"
-              hint="Separate skills with commas. The first three become must-haves."
-              value={skills}
-              onChange={(e) => {
-                setSkills(e.target.value);
-                if (aiError) setAiError(undefined);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  generate();
-                }
-              }}
-              error={aiError}
-            />
-            <Button variant="secondary" className="self-start" onClick={generate} busy={writing} busyLabel="Writing the draft…">
-              {draft ? "Write it again" : "Write draft"}
-            </Button>
-
-            {draft ? (
-              <div className="toast-in flex flex-col gap-4 rounded-xl border border-line bg-paper p-4">
-                <p className="text-sm text-pencil">AI draft. Check it before you use it.</p>
-                <p className="font-serif text-[17px] leading-relaxed">{draft.description}</p>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <DraftList title="Must-haves" items={draft.must} />
-                  <DraftList title="Nice-to-haves" items={draft.nice} />
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button onClick={acceptDraft}>Use this draft</Button>
-                  <Button variant="quiet" onClick={() => setDraft(null)}>
-                    Discard
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-          </section>
-        ) : null}
-        {draftUsed ? (
-          <p role="status" className="text-sm text-muted">
-            The draft is in the form below. Change anything you like before you save.
-          </p>
-        ) : null}
+        <p className="flex flex-wrap items-center gap-2 text-[15px] text-muted">
+          <PencilIcon width={16} height={16} className="shrink-0" />
+          Draft with AI
+          <Badge>Coming later</Badge>
+        </p>
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
@@ -410,18 +250,29 @@ function JobForm({
             <option key={c} value={c} />
           ))}
         </datalist>
-        <TextField
-          ref={codeRef}
-          label="Job code"
-          value={form.code}
-          onChange={(e) => {
-            setCodeTouched(true);
-            update("code", e.target.value.toUpperCase());
-          }}
-          hint="Ask applicants to put it in the email subject. It makes matching more reliable."
-          error={errors.code}
-          className="uppercase"
-        />
+        <div className="flex flex-col gap-1.5">
+          <TextField
+            ref={codeRef}
+            label="Job code"
+            value={form.code}
+            onChange={(e) => chooseCode(e.target.value.toUpperCase())}
+            hint="Ask applicants to put it in the email subject. It makes matching more reliable."
+            error={errors.code}
+            className="uppercase"
+          />
+          {freeCode ? (
+            <button
+              type="button"
+              onClick={() => {
+                chooseCode(freeCode);
+                codeRef.current?.focus();
+              }}
+              className={`min-h-9 self-start text-left text-[15px] ${linkClass}`}
+            >
+              Use {freeCode}
+            </button>
+          ) : null}
+        </div>
       </div>
 
       <fieldset className="flex flex-col gap-1.5" aria-describedby={errors.years ? `${formId}-years-error` : undefined}>
@@ -445,6 +296,7 @@ function JobForm({
       />
 
       <RequirementList
+        kind="must"
         title="Must-haves"
         hint="A candidate missing one can’t be labelled higher than Partial."
         addLabel="Add a must-have"
@@ -454,35 +306,32 @@ function JobForm({
         onChange={(items) => update("must", items)}
       />
       <RequirementList
+        kind="nice"
         title="Nice-to-haves"
         hint="These raise the score but are not required."
         addLabel="Add a nice-to-have"
+        inputRef={niceRef}
         items={form.nice}
+        error={errors.nice}
         onChange={(items) => update("nice", items)}
       />
 
-      <div className="sticky -bottom-5 -mx-5 -mb-5 flex flex-col-reverse gap-2 border-t border-line-soft bg-paper px-5 py-4 sm:-mx-6 sm:flex-row sm:justify-end sm:px-6">
-        <Button variant="secondary" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" busy={saving} busyLabel="Saving…">
-          {job ? "Save changes" : "Add job"}
-        </Button>
+      <div className="sticky -bottom-5 -mx-5 -mb-5 flex flex-col gap-3 border-t border-line-soft bg-paper px-5 py-4 sm:-mx-6 sm:px-6">
+        {formError ? (
+          <div role="alert" className="sm:self-end">
+            <FieldError>{formError}</FieldError>
+          </div>
+        ) : null}
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="secondary" onClick={onCancel} disabled={saving}>
+            Cancel
+          </Button>
+          <Button type="submit" busy={saving} busyLabel="Saving…">
+            {job ? "Save changes" : "Add job"}
+          </Button>
+        </div>
       </div>
     </form>
-  );
-}
-
-function DraftList({ title, items }: { title: string; items: string[] }) {
-  return (
-    <div>
-      <p className="text-sm font-bold">{title}</p>
-      <ul className="mt-1 list-disc pl-5 font-serif text-base leading-relaxed">
-        {items.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
-    </div>
   );
 }
 
@@ -516,6 +365,7 @@ function YearsInput({
 }
 
 function RequirementList({
+  kind,
   title,
   hint,
   addLabel,
@@ -524,6 +374,7 @@ function RequirementList({
   onChange,
   inputRef,
 }: {
+  kind: RequirementKind;
   title: string;
   hint: string;
   addLabel: string;
@@ -534,18 +385,20 @@ function RequirementList({
 }) {
   const id = useId();
   const [text, setText] = useState("");
-  const [duplicate, setDuplicate] = useState(false);
+  // What's wrong with the text in the box, before it joins the list.
+  const [problem, setProblem] = useState<string>();
+  const shownError = problem ?? error;
 
   function add() {
     const label = text.trim();
     if (!label) return;
-    if (items.some((i) => i.label.toLowerCase() === label.toLowerCase())) {
-      setDuplicate(true);
-      return;
-    }
+    const found = items.some((i) => i.label.toLowerCase() === label.toLowerCase())
+      ? "That’s already in the list."
+      : (checkRequirement(label) ?? checkRoomFor(kind, items.length));
+    setProblem(found);
+    if (found) return;
     onChange([...items, { id: newId(label), label }]);
     setText("");
-    setDuplicate(false);
   }
 
   return (
@@ -563,14 +416,17 @@ function RequirementList({
           {items.map((item) => (
             <li
               key={item.id}
-              className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-paper py-1 pl-3 pr-1 text-[15px]"
+              className="inline-flex max-w-full items-center gap-1 rounded-lg border border-line-strong bg-paper py-1 pl-3 pr-1 text-[15px]"
             >
-              {item.label}
+              <span className="min-w-0">{item.label}</span>
               <button
                 type="button"
-                onClick={() => onChange(items.filter((i) => i.id !== item.id))}
+                onClick={() => {
+                  onChange(items.filter((i) => i.id !== item.id));
+                  setProblem(undefined);
+                }}
                 aria-label={`Remove ${item.label}`}
-                className="flex size-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-danger-tint hover:text-danger"
+                className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-danger-tint hover:text-danger"
               >
                 <CloseIcon width={14} height={14} />
               </button>
@@ -585,7 +441,7 @@ function RequirementList({
           value={text}
           onChange={(e) => {
             setText(e.target.value);
-            setDuplicate(false);
+            setProblem(undefined);
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -594,10 +450,10 @@ function RequirementList({
             }
           }}
           placeholder={addLabel}
-          aria-describedby={`${id}-hint${error || duplicate ? ` ${id}-error` : ""}`}
-          aria-invalid={error ? true : undefined}
+          aria-describedby={`${id}-hint${shownError ? ` ${id}-error` : ""}`}
+          aria-invalid={shownError ? true : undefined}
           className={`min-h-11 min-w-0 flex-1 rounded-[10px] border bg-paper px-3.5 text-[15px] placeholder:text-pencil focus-visible:outline-offset-0 ${
-            error ? "border-danger" : "border-line-strong hover:border-pencil"
+            shownError ? "border-danger" : "border-line-strong hover:border-pencil"
           }`}
         />
         <Button variant="secondary" onClick={add} aria-label={addLabel}>
@@ -605,8 +461,7 @@ function RequirementList({
           <span className="hidden sm:inline">Add</span>
         </Button>
       </div>
-      {duplicate ? <FieldError id={`${id}-error`}>That’s already in the list.</FieldError> : null}
-      {error && !duplicate ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
+      {shownError ? <FieldError id={`${id}-error`}>{shownError}</FieldError> : null}
     </div>
   );
 }
