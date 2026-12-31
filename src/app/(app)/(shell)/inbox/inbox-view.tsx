@@ -243,15 +243,16 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
           title="No inbox connected yet."
           action={
             <div className="flex flex-col gap-2 sm:flex-row">
-              <ButtonLink href="/cvs?upload=1">Upload CVs</ButtonLink>
+              {store.invented ? <ButtonLink href="/cvs?upload=1">Upload CVs</ButtonLink> : null}
               <ButtonLink href="/settings?section=email" variant="secondary">
                 Connect your inbox
               </ButtonLink>
             </div>
           }
         >
-          You chose to upload CVs yourself for now. Connect your company inbox and CVs arrive here by
-          themselves.
+          {store.invented
+            ? "You chose to upload CVs yourself for now. Connect your company inbox and CVs arrive here by themselves."
+            : "Connect your company inbox and CVs arrive here by themselves. Uploading CVs yourself is coming later."}
         </EmptyState>
       </div>
     );
