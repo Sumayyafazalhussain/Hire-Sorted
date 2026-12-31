@@ -22,10 +22,15 @@ export type Job = {
   title: string;
   city: string;
   status: JobStatus;
-  createdDaysAgo: number;
+  /** When a real job was added. Invented jobs have createdDaysAgo instead. */
+  createdAt?: string;
+  /** Days before the invented TODAY. */
+  createdDaysAgo?: number;
   experience: { min: number; max: number };
   description: string;
   requirements: Requirement[];
+  /** Counted by the database for real jobs. For invented ones the app counts. */
+  counts?: { total: number; notReviewed: number; shortlisted: number };
 };
 
 export type Result = "met" | "partly" | "missing";
