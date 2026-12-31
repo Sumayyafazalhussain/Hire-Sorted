@@ -2,20 +2,31 @@
 
 import { useRef, useState, type DragEvent } from "react";
 import { AiKeyNotice, useAiReady } from "@/components/ai-key-notice";
+import { useImports } from "@/components/imports";
 import { AlertIcon, CheckIcon, CloseIcon, FileIcon, ImageFileIcon, UploadIcon } from "@/components/icons";
 import { ProgressBar } from "@/components/ui/bits";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { FieldError, SelectField } from "@/components/ui/fields";
+import { CAN_BE_A_CV, HEAD_BYTES, kindOf, type FileKind } from "@/lib/cv/file-kind";
+import { MAX_BYTES, MAX_FILES } from "@/lib/cv/limits";
+import { problemText } from "@/lib/cv/outcomes";
 import type { FileType } from "@/lib/fake-data";
 import { fileSize } from "@/lib/people";
 import { useStore, type UploadPlan } from "@/lib/store";
 
-const MAX_BYTES = 10 * 1024 * 1024;
-const MAX_FILES = 50;
 const ACCEPT = ".pdf,.doc,.docx,.jpg,.jpeg,.png";
 
-type Picked = { key: string; name: string; size: number; type: FileType | null; error?: string };
+type Picked = {
+  key: string;
+  name: string;
+  size: number;
+  type: FileType | null;
+  error?: string;
+  /** For real uploads: the file, and the type its content has. */
+  file?: File;
+  contentType?: string;
+};
 type Step = "choose" | "uploading" | "done";
 type Result = { plan: UploadPlan; skipped: number; jobTitle?: string };
 
@@ -39,7 +50,34 @@ function check(file: { name: string; size: number }): Picked {
   return { key: `${file.name}-${file.size}`, name: file.name, size: file.size, type, error };
 }
 
-/** Upload CVs from the computer or phone. Each one is checked, then read by the AI. */
+const KINDS: Partial<Record<FileKind, { type: FileType; contentType: string }>> = {
+  pdf: { type: "pdf", contentType: "application/pdf" },
+  zip: { type: "word", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
+  ole: { type: "word", contentType: "application/msword" },
+  jpeg: { type: "image", contentType: "image/jpeg" },
+  png: { type: "image", contentType: "image/png" },
+};
+
+/**
+ * The same first checks as the server's, so a wrong file is refused before
+ * it's sent. It looks at the content, not at the name. The server checks
+ * every file again, and more.
+ */
+async function checkContent(file: File): Promise<Picked> {
+  const picked = { key: `${file.name}-${file.size}-${file.lastModified}`, name: file.name, size: file.size, type: typeOf(file.name) };
+  let kind: FileKind;
+  try {
+    kind = kindOf(new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer()));
+  } catch {
+    return { ...picked, error: "This file can’t be opened. Choose it again." };
+  }
+  const known = KINDS[kind];
+  if (!known || !CAN_BE_A_CV.has(kind)) return { ...picked, error: problemText({ problem: "unsupported", kind }) };
+  if (file.size > MAX_BYTES) return { ...picked, type: known.type, error: "Over the limit of 10 MB." };
+  return { ...picked, ...known, file };
+}
+
+/** Upload CVs from the computer or phone. Each one is checked before it's saved. */
 export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [step, setStep] = useState<Step>("choose");
   return (
@@ -71,7 +109,10 @@ export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => 
 
 function UploadBody({ step, setStep, onDone }: { step: Step; setStep: (s: Step) => void; onDone: () => void }) {
   const store = useStore();
-  const aiReady = useAiReady();
+  const { invented } = store;
+  const { startUpload } = useImports();
+  // Only the pretend upload reads CVs with AI. A real one saves them without.
+  const aiReady = useAiReady() || !invented;
   const openJobs = store.jobs.filter((j) => j.status === "open");
   const inputRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
@@ -81,32 +122,56 @@ function UploadBody({ step, setStep, onDone }: { step: Step; setStep: (s: Step) 
   const [error, setError] = useState<string>();
   const [progress, setProgress] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
+  const [starting, setStarting] = useState(false);
+  // Two clicks in the same instant both come before `starting` is set.
+  const startSent = useRef(false);
 
   const ready = files.filter((f) => !f.error);
   const blocked = files.length - ready.length;
 
-  function addFiles(list: FileList | File[]) {
-    const incoming = [...list].map(check);
-    const keys = new Set(files.map((f) => f.key));
-    const next = [...files, ...incoming.filter((f) => !keys.has(f.key))];
-    const tooMany = next.length > MAX_FILES;
-    setFiles(tooMany ? next.slice(0, MAX_FILES) : next);
+  async function addFiles(list: FileList | File[]) {
+    // Looking inside takes a moment, so more files can be added meanwhile.
+    const chosen = [...list];
+    const incoming = invented ? chosen.map(check) : await Promise.all(chosen.slice(0, MAX_FILES + 1).map(checkContent));
+    const known = new Set(files.map((f) => f.key));
+    const tooMany = known.size + incoming.filter((f) => !known.has(f.key)).length > MAX_FILES;
+    setFiles((now) => {
+      const keys = new Set(now.map((f) => f.key));
+      return [...now, ...incoming.filter((f) => !keys.has(f.key))].slice(0, MAX_FILES);
+    });
     setError(tooMany ? `Choose up to ${MAX_FILES} files at a time. The first ${MAX_FILES} are kept.` : undefined);
+  }
+
+  /** Starts a real upload. It goes on in the background, and All CVs shows how far it is. */
+  async function uploadForReal() {
+    if (startSent.current) return;
+    startSent.current = true;
+    setStarting(true);
+    setError(undefined);
+    const { error } = await startUpload(
+      jobId || null,
+      ready.flatMap(({ file, contentType }) => (file && contentType ? [{ file, type: contentType }] : [])),
+    );
+    startSent.current = false;
+    setStarting(false);
+    if (error) return setError(error);
+    onDone();
   }
 
   function onDrop(e: DragEvent) {
     e.preventDefault();
     dragDepth.current = 0;
     setDragging(false);
-    if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+    if (e.dataTransfer.files.length) void addFiles(e.dataTransfer.files);
   }
 
   function upload() {
     if (!aiReady) return;
     if (ready.length === 0) {
-      setError(files.length ? "None of these files can be uploaded. Choose PDF, Word or image files up to 10 MB." : "Choose at least one CV to upload.");
+      setError(files.length ? "None of these files can be uploaded. Choose PDF, Word, JPG or PNG files up to 10 MB." : "Choose at least one CV to upload.");
       return;
     }
+    if (!invented) return void uploadForReal();
     const plan = store.planUpload(
       ready.map((f) => ({ name: f.name, type: f.type ?? "pdf" })),
       jobId || null,
@@ -218,7 +283,7 @@ function UploadBody({ step, setStep, onDone }: { step: Step; setStep: (s: Step) 
         <Button variant="secondary" onClick={() => inputRef.current?.click()} className="max-sm:w-full">
           {files.length ? "Choose more files" : "Choose files"}
         </Button>
-        <p className="text-sm text-muted">PDF, Word or image files, up to 10 MB each. You can choose several at once.</p>
+        <p className="text-sm text-muted">PDF, Word, JPG or PNG files, up to 10 MB each. You can choose several at once.</p>
         <input
           ref={inputRef}
           type="file"
@@ -228,7 +293,7 @@ function UploadBody({ step, setStep, onDone }: { step: Step; setStep: (s: Step) 
           tabIndex={-1}
           aria-hidden="true"
           onChange={(e) => {
-            if (e.target.files?.length) addFiles(e.target.files);
+            if (e.target.files?.length) void addFiles(e.target.files);
             // Let the same file be chosen again after removing it.
             e.target.value = "";
           }}
@@ -252,8 +317,8 @@ function UploadBody({ step, setStep, onDone }: { step: Step; setStep: (s: Step) 
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[15px]">{f.name}</p>
                   {f.error ? (
-                    <p className="flex items-center gap-1 text-sm text-danger">
-                      <AlertIcon width={14} height={14} className="shrink-0" />
+                    <p className="flex items-start gap-1 text-sm text-danger">
+                      <AlertIcon width={14} height={14} className="mt-[3px] shrink-0" />
                       {f.error}
                     </p>
                   ) : (
@@ -283,9 +348,11 @@ function UploadBody({ step, setStep, onDone }: { step: Step; setStep: (s: Step) 
         ))}
       </SelectField>
       <p className="-mt-4 text-sm text-muted">
-        {jobId
-          ? "The AI reads each CV and scores it against this job."
-          : "The CVs stay in All CVs. You can add them to a job later."}{" "}
+        {!jobId
+          ? "The CVs stay in All CVs. You can add them to a job later."
+          : invented
+            ? "The AI reads each CV and scores it against this job."
+            : "Each person is added to this job, with the status New. Their CVs aren’t scored yet."}{" "}
         Someone who is already in All CVs stays one person, with both CVs stored.
       </p>
 
@@ -295,7 +362,7 @@ function UploadBody({ step, setStep, onDone }: { step: Step; setStep: (s: Step) 
         <Button variant="secondary" onClick={onDone}>
           Cancel
         </Button>
-        <Button onClick={upload} disabled={!aiReady}>
+        <Button onClick={upload} disabled={!aiReady} busy={starting} busyLabel="Starting…">
           <UploadIcon width={18} height={18} />
           {ready.length ? `Upload ${ready.length} ${ready.length === 1 ? "CV" : "CVs"}` : "Upload CVs"}
         </Button>
