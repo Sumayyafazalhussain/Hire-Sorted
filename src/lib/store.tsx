@@ -1,9 +1,9 @@
 "use client";
 
 // A shared in-memory store, so a decision made on one screen shows on the
-// others. The person, the workspace and the jobs come from the database.
-// Candidates and emails start empty: those screens aren't connected to the
-// database yet. While developing, a switch can fill the screens with invented
+// others. The person, the workspace, the jobs and the Inbox come from the
+// database. Candidates and sent emails start empty: those screens aren't
+// connected to the database yet. While developing, a switch can fill the screens with invented
 // data instead, which is never saved.
 
 import { createContext, useContext, useMemo, useReducer, type ReactNode } from "react";
@@ -19,6 +19,7 @@ import {
   library as seedLibrary,
   profiles as seedProfiles,
   sentEmailSeeds,
+  TODAY,
   type Application,
   type CandidateStatus,
   type EmailTemplate,
@@ -32,6 +33,8 @@ import {
   type Settings,
   type Workspace,
 } from "./fake-data";
+import type { InboxStart } from "./inbox";
+import { useClock } from "./local-day";
 import { emailFromName, nameFromFile } from "./people";
 
 export type EmailOutcome = "imported" | "merged" | "unreadable" | "not-cv";
@@ -471,6 +474,8 @@ export function planUpload(state: State, files: UploadFile[], jobId: string | nu
 type Store = State & {
   /** Development only: the screens show invented data, and nothing is saved. */
   invented: boolean;
+  /** The day it is for the person looking. Invented data has its own fixed day. */
+  today: Date;
   setStatus: (changes: Record<string, CandidateStatus>) => void;
   // These three change invented jobs, in memory. Real jobs are saved with the
   // server actions in jobs/actions.ts and come back from the database.
@@ -479,6 +484,8 @@ type Store = State & {
   deleteJob: (jobId: string) => void;
   planImport: (emailIds: string[], jobId: string) => ImportPlan;
   applyImport: (plan: ImportPlan) => void;
+  // These change invented emails, in memory. Real ones are changed with the
+  // actions in inbox/actions.ts and come back from the database.
   /** Removes emails from HireSorted. Returns them, for Undo. */
   removeEmails: (ids: string[]) => StoredEmail[];
   restoreEmails: (emails: StoredEmail[]) => void;
@@ -568,6 +575,8 @@ export type StoreStart = {
   retentionMonths: number;
   /** The workspace's jobs from the database. Empty when `invented` is on. */
   jobs: Job[];
+  /** The connected inbox and its emails. Null when `invented` is on. */
+  inbox: InboxStart | null;
   /** Development only: fill the screens with invented jobs and candidates. */
   invented: boolean;
 };
@@ -591,14 +600,38 @@ let emailCounter = 0;
 
 export function StoreProvider({ start, children }: { start: StoreStart; children: ReactNode }) {
   const [memory, dispatch] = useReducer(reducer, start, startingState);
-  const { invented, jobs } = start;
-  // Real jobs are never copied into memory: every screen shows the list the
-  // server sent last, which is fresh after each change.
-  const state = useMemo(() => (invented ? memory : { ...memory, jobs }), [memory, invented, jobs]);
+  const { invented, jobs, inbox } = start;
+  const clock = useClock(inbox?.loadedAt ?? "2026-12-30T00:00:00Z");
+  const { today } = clock;
+  const day = today.getTime();
+  // Real jobs and emails are never copied into memory: every screen shows the
+  // list the server sent last, which is fresh after each change.
+  const state = useMemo<State>(
+    () => {
+      if (invented) return memory;
+      return {
+        ...memory,
+        jobs,
+        workspace: {
+          ...memory.workspace,
+          inbox: inbox?.connection
+            ? { mode: "connected", email: inbox.connection.email, details: inbox.connection.details }
+            : { mode: "manual", email: "" },
+        },
+        emails: (inbox?.emails ?? []).map((e) =>
+          e.receivedAt ? { ...e, daysAgo: clock.daysAgo(e.receivedAt), time: clock.time(e.receivedAt) } : e,
+        ),
+      };
+    },
+    // The clock's functions only change with the day.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [memory, invented, jobs, inbox, day],
+  );
   const store = useMemo<Store>(
     () => ({
       ...state,
       invented,
+      today: invented ? TODAY : new Date(day),
       setStatus: (changes) => dispatch({ type: "setStatus", changes }),
       saveJob: (job) => dispatch({ type: "saveJob", job }),
       setJobStatus: (jobId, status) => dispatch({ type: "setJobStatus", jobId, status }),
@@ -707,7 +740,7 @@ export function StoreProvider({ start, children }: { start: StoreStart; children
       },
       resetWorkspace: () => dispatch({ type: "resetWorkspace" }),
     }),
-    [state, invented],
+    [state, invented, day],
   );
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }
