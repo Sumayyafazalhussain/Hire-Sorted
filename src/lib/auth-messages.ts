@@ -1,3 +1,5 @@
+import { PASSWORD_RULES_ERROR } from "@/lib/validation";
+
 // Words for Supabase's sign-in errors. They never say whether an email has an
 // account: the same thing happens whether it does or not.
 
@@ -30,10 +32,15 @@ export function isWaitForNextEmail(error: MaybeAuthError) {
   return error?.code === "over_email_send_rate_limit" && !isTooManyTries(error);
 }
 
+/** Supabase can want a newer sign-in before it saves a password. */
+export function needsNewerSignIn(error: MaybeAuthError) {
+  return error?.code === "reauthentication_needed" || error?.status === 401 || error?.status === 403;
+}
+
 /** Why Supabase turned a new password down, in plain words. */
 export function weakPasswordMessage(error: MaybeAuthError & { reasons?: string[] }) {
   if (error?.reasons?.includes("pwned")) {
     return "This password has appeared in a data leak elsewhere. Choose a different one.";
   }
-  return "Choose a password that meets both rules below.";
+  return PASSWORD_RULES_ERROR;
 }
