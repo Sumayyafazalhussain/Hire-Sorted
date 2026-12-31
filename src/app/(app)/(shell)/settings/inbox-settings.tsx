@@ -16,7 +16,7 @@ const linkClass = "font-bold text-pen underline decoration-pen/40 underline-offs
 
 /** The company inbox: where CVs arrive, and where emails to candidates go from. */
 export function InboxSettings() {
-  const { workspace, setWorkspace, sent, settings, setSettings } = useStore();
+  const { invented, workspace, setWorkspace, sent, settings, setSettings } = useStore();
   const toast = useToast();
   const [testing, setTesting] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -30,11 +30,18 @@ export function InboxSettings() {
         <div role="note" className="flex gap-3 rounded-2xl border border-line bg-paper p-4 text-[15px] md:p-5">
           <MailIcon className="mt-0.5 shrink-0 text-muted" />
           <p>
-            No inbox is connected, so CVs don’t arrive by themselves and you can’t email candidates. You can still{" "}
-            <Link href="/cvs?upload=1" className={linkClass}>
-              upload CVs
-            </Link>
-            .
+            No inbox is connected, so CVs don’t arrive by themselves and you can’t email candidates.{" "}
+            {invented ? (
+              <>
+                You can still{" "}
+                <Link href="/cvs?upload=1" className={linkClass}>
+                  upload CVs
+                </Link>
+                .
+              </>
+            ) : (
+              "Uploading CVs yourself is coming later."
+            )}
           </p>
         </div>
         <SettingsPanel
