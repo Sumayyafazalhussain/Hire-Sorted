@@ -1,9 +1,10 @@
 "use client";
 
 // A shared in-memory store, so a decision made on one screen shows on the
-// others. The person and the workspace come from the database. Jobs,
-// candidates and emails start empty: those screens aren't connected to the
-// database yet. While developing, a switch can fill them with invented data.
+// others. The person, the workspace and the jobs come from the database.
+// Candidates and emails start empty: those screens aren't connected to the
+// database yet. While developing, a switch can fill the screens with invented
+// data instead, which is never saved.
 
 import { createContext, useContext, useMemo, useReducer, type ReactNode } from "react";
 import { resultFromSeed, resultsFromSeed } from "./candidates";
@@ -91,14 +92,6 @@ export type DeletedPerson = {
 /** An email that became a candidate, or added a CV to one. */
 const madeCandidate = (e: StoredEmail) => e.outcome === "imported" || e.outcome === "merged";
 
-/** A deleted job, kept for Undo. People who were only in this job moved to All CVs. */
-export type DeletedJob = {
-  job: Job;
-  index: number;
-  applications: Application[];
-  movedToLibrary: LibraryCv[];
-};
-
 export type NewEmail = Omit<SentEmail, "id" | "status" | "daysAgo" | "time">;
 
 type Action =
@@ -106,7 +99,6 @@ type Action =
   | { type: "saveJob"; job: Job }
   | { type: "setJobStatus"; jobId: string; status: JobStatus }
   | { type: "deleteJob"; jobId: string; movedToLibrary: LibraryCv[] }
-  | { type: "restoreJob"; deleted: DeletedJob }
   | { type: "applyImport"; plan: ImportPlan }
   | { type: "removeEmails"; ids: string[] }
   | { type: "restoreEmails"; emails: StoredEmail[] }
@@ -168,18 +160,6 @@ function reducer(state: State, action: Action): State {
         applications: state.applications.filter((a) => a.jobId !== action.jobId),
         library: [...action.movedToLibrary, ...state.library],
       };
-    case "restoreJob": {
-      const { deleted } = action;
-      const jobs = state.jobs.filter((j) => j.id !== deleted.job.id);
-      jobs.splice(Math.min(deleted.index, jobs.length), 0, deleted.job);
-      const moved = new Set(deleted.movedToLibrary.map((cv) => cv.email));
-      return {
-        ...state,
-        jobs,
-        applications: [...deleted.applications, ...state.applications],
-        library: state.library.filter((cv) => !moved.has(cv.email)),
-      };
-    }
     case "removeEmails": {
       // Only the emails go. Candidates imported from them stay.
       const ids = new Set(action.ids);
@@ -489,12 +469,14 @@ export function planUpload(state: State, files: UploadFile[], jobId: string | nu
 }
 
 type Store = State & {
+  /** Development only: the screens show invented data, and nothing is saved. */
+  invented: boolean;
   setStatus: (changes: Record<string, CandidateStatus>) => void;
+  // These three change invented jobs, in memory. Real jobs are saved with the
+  // server actions in jobs/actions.ts and come back from the database.
   saveJob: (job: Job) => void;
   setJobStatus: (jobId: string, status: JobStatus) => void;
-  /** Deletes a job and its scores. Returns what was deleted, for Undo. */
-  deleteJob: (jobId: string) => DeletedJob | undefined;
-  restoreJob: (deleted: DeletedJob) => void;
+  deleteJob: (jobId: string) => void;
   planImport: (emailIds: string[], jobId: string) => ImportPlan;
   applyImport: (plan: ImportPlan) => void;
   /** Removes emails from HireSorted. Returns them, for Undo. */
@@ -584,6 +566,8 @@ export type StoreStart = {
   user: User;
   workspace: Omit<Workspace, "inbox">;
   retentionMonths: number;
+  /** The workspace's jobs from the database. Empty when `invented` is on. */
+  jobs: Job[];
   /** Development only: fill the screens with invented jobs and candidates. */
   invented: boolean;
 };
@@ -606,16 +590,19 @@ function nowTime() {
 let emailCounter = 0;
 
 export function StoreProvider({ start, children }: { start: StoreStart; children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, start, startingState);
+  const [memory, dispatch] = useReducer(reducer, start, startingState);
+  const { invented, jobs } = start;
+  // Real jobs are never copied into memory: every screen shows the list the
+  // server sent last, which is fresh after each change.
+  const state = useMemo(() => (invented ? memory : { ...memory, jobs }), [memory, invented, jobs]);
   const store = useMemo<Store>(
     () => ({
       ...state,
+      invented,
       setStatus: (changes) => dispatch({ type: "setStatus", changes }),
       saveJob: (job) => dispatch({ type: "saveJob", job }),
       setJobStatus: (jobId, status) => dispatch({ type: "setJobStatus", jobId, status }),
       deleteJob: (jobId) => {
-        const index = state.jobs.findIndex((j) => j.id === jobId);
-        if (index < 0) return undefined;
         const applications = state.applications.filter((a) => a.jobId === jobId);
         // Everyone keeps their CV in All CVs: people in no other job move to the list of CVs.
         const elsewhere = new Set(state.applications.filter((a) => a.jobId !== jobId).map((a) => a.email));
@@ -636,9 +623,7 @@ export function StoreProvider({ start, children }: { start: StoreStart; children
           });
         }
         dispatch({ type: "deleteJob", jobId, movedToLibrary });
-        return { job: state.jobs[index], index, applications, movedToLibrary };
       },
-      restoreJob: (deleted) => dispatch({ type: "restoreJob", deleted }),
       planImport: (emailIds, jobId) => planImport(state, emailIds, jobId),
       applyImport: (plan) => dispatch({ type: "applyImport", plan }),
       removeEmails: (ids) => {
@@ -722,7 +707,7 @@ export function StoreProvider({ start, children }: { start: StoreStart; children
       },
       resetWorkspace: () => dispatch({ type: "resetWorkspace" }),
     }),
-    [state],
+    [state, invented],
   );
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }
