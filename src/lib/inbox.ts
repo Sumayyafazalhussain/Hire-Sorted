@@ -2,6 +2,7 @@ import "server-only";
 
 import { io } from "next/cache";
 import { cache } from "react";
+import { asProblemFiles, type ImportOutcome, type ProblemFile } from "@/lib/cv/outcomes";
 import type { FileType, InboxDetails, InboxEmail } from "@/lib/fake-data";
 import { asMailProblem } from "@/lib/mail/problems";
 import { createClient } from "@/lib/supabase/server";
@@ -29,12 +30,23 @@ type EmailRow = {
   job_id: string | null;
   match: "strong" | "possible" | null;
   problem: "link" | "unreadable" | "not-cv" | null;
-  outcome: string | null;
+  outcome: EmailOutcome | null;
+  file_problems: unknown;
+};
+
+/** How the last import of an email ended. */
+export type EmailOutcome = Exclude<ImportOutcome, "same-file">;
+export type LoadedEmail = InboxEmail & {
+  outcome?: EmailOutcome;
+  /** Files in it that weren't kept, and why. */
+  problemFiles?: ProblemFile[];
+  /** It's on the import list, or being imported right now. */
+  waiting?: boolean;
 };
 
 export type InboxStart = {
   connection: { email: string; details: InboxDetails } | null;
-  emails: InboxEmail[];
+  emails: LoadedEmail[];
   /** When the server read this. */
   loadedAt: string;
 };
@@ -48,7 +60,7 @@ export const getInbox = cache(async (workspaceId: string): Promise<InboxStart> =
   await io();
   const loadedAt = new Date().toISOString();
   const supabase = await createClient();
-  const [connection, emails] = await Promise.all([
+  const [connection, emails, waiting] = await Promise.all([
     supabase
       .from("email_connections")
       .select("email, imap_host, smtp_host, smtp_port, last_checked_at, last_error, skipped_files, checked_back_to")
@@ -56,18 +68,26 @@ export const getInbox = cache(async (workspaceId: string): Promise<InboxStart> =
       .maybeSingle(),
     supabase
       .from("inbox_messages")
-      .select("id, from_name, from_email, subject, received_at, attachments, job_id, match, problem, outcome", { count: "exact" })
+      .select("id, from_name, from_email, subject, received_at, attachments, job_id, match, problem, outcome, file_problems", { count: "exact" })
       .eq("workspace_id", workspaceId)
       .is("removed_at", null)
       .order("received_at", { ascending: false })
       .order("id")
       .limit(SHOWN),
+    supabase
+      .from("import_items")
+      .select("inbox_message_id")
+      .eq("workspace_id", workspaceId)
+      .in("status", ["waiting", "working"])
+      .not("inbox_message_id", "is", null)
+      .limit(SHOWN),
   ]);
-  if (connection.error || emails.error) throw new Error("Couldn't load your inbox. Refresh the page to try again.");
+  if (connection.error || emails.error || waiting.error) throw new Error("Couldn't load your inbox. Refresh the page to try again.");
 
   const row = connection.data as ConnectionRow | null;
   // Emails are deleted together with the connection. Nothing to show without one.
   if (!row) return { connection: null, emails: [], loadedAt };
+  const onTheList = new Set(waiting.data.map((item) => item.inbox_message_id as string));
   return {
     connection: {
       email: row.email,
@@ -93,7 +113,10 @@ export const getInbox = cache(async (workspaceId: string): Promise<InboxStart> =
       jobId: e.job_id,
       match: e.match,
       problem: e.problem ?? undefined,
-      imported: e.outcome !== null,
+      imported: e.outcome === "imported" || e.outcome === "merged",
+      outcome: e.outcome ?? undefined,
+      problemFiles: asProblemFiles(e.file_problems),
+      waiting: onTheList.has(e.id),
     })),
     loadedAt,
   };
