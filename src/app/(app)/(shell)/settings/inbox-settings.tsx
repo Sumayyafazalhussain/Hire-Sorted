@@ -52,17 +52,11 @@ export function InboxSettings() {
           <MailIcon className="mt-0.5 shrink-0 text-muted" />
           <p>
             No inbox is connected, so CVs don’t arrive by themselves and you can’t email candidates.{" "}
-            {invented ? (
-              <>
-                You can still{" "}
-                <Link href="/cvs?upload=1" className={linkClass}>
-                  upload CVs
-                </Link>
-                .
-              </>
-            ) : (
-              "Uploading CVs yourself is coming later."
-            )}
+            You can still{" "}
+            <Link href="/cvs?upload=1" className={linkClass}>
+              upload CVs
+            </Link>
+            .
           </p>
         </div>
         <SettingsPanel
