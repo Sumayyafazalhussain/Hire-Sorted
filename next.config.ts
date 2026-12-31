@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
   // Hide the Next.js button in the corner while developing: on a phone it
   // covers the Home tab. Errors still show.
   devIndicators: false,
+  // While developing, Next.js prints what each server action was sent, which
+  // would put typed passwords in the terminal and its log. Keep that off.
+  logging: { serverFunctions: false },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
