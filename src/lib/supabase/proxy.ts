@@ -17,7 +17,9 @@ const appPaths = [
 
 // Pages for people who aren't signed in. Signed-in people go to the dashboard.
 // /reset-password isn't here: a link from a reset email must always open.
-const signedOutPaths = ["/login", "/signup", "/verify-email", "/forgot-password"];
+// Nor is /verify-email: after the code is accepted, the person is signed in
+// but may still have to choose a password there. The page checks for itself.
+const signedOutPaths = ["/login", "/signup", "/forgot-password"];
 
 const startsWithAny = (path: string, list: string[]) =>
   list.some((p) => path === p || path.startsWith(`${p}/`));
