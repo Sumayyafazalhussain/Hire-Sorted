@@ -6,7 +6,7 @@ import { useImports } from "@/components/imports";
 import { AlertIcon, CheckIcon, CloseIcon } from "@/components/icons";
 import { ProgressBar } from "@/components/ui/bits";
 import { Button, ButtonLink, linkClass } from "@/components/ui/button";
-import type { ShownImport } from "@/lib/cv/import-runner";
+import { endingOf, type ShownImport } from "@/lib/cv/import-runner";
 import { HOLD_TEXT } from "@/lib/cv/imports";
 import { problemText } from "@/lib/cv/outcomes";
 import { useStore } from "@/lib/store";
@@ -142,7 +142,10 @@ function Result({ done: i }: { done: ShownImport }) {
   const saved = (counts.imported ?? 0) + (counts.merged ?? 0);
   const one = (n: number, single: string, many: string) => (n === 1 ? single : many.replace("#", String(n)));
 
+  const ending = endingOf(i);
+
   const lines = [
+    ending === "failed" || ending === "nothing" ? "No CVs were saved." : null,
     i.newPeople ? `${i.newPeople} new ${i.newPeople === 1 ? "person" : "people"}${title ? ", with the status New" : " in All CVs"}. Not scored yet.` : null,
     i.joined.length ? `${and(i.joined)} ${i.joined.length === 1 ? "has" : "have"} another CV now. ${i.joined.length === 1 ? "Kept as one person" : "Each is kept as one person"}, with every CV.` : null,
     counts["same-file"] ? one(counts["same-file"], "1 file was already in All CVs, so it isn’t kept twice.", "# files were already in All CVs, so they aren’t kept twice.") : null,
@@ -157,12 +160,12 @@ function Result({ done: i }: { done: ShownImport }) {
     i.stopped ? (inbox ? one(i.stopped, "1 email wasn’t imported.", "# emails weren’t imported.") : one(i.stopped, "1 file wasn’t uploaded.", "# files weren’t uploaded.")) : null,
   ].filter((line) => line !== null);
 
-  const name = `${inbox ? "Import" : "Upload"} ${i.cancelled ? "stopped" : "finished"}${title ? `: ${title}` : ""}`;
+  const name = `${inbox ? "Import" : "Upload"} ${ending === "stopped" ? "stopped" : ending === "failed" ? "didn’t work" : "finished"}${title ? `: ${title}` : ""}`;
   return (
     <Box label={name} onClose={() => dismiss(i.id)}>
       <div role="status" className="flex flex-col gap-3">
         <h2 className="flex items-start gap-2 pr-10 text-[19px] font-bold leading-snug">
-          {saved || i.cancelled ? <CheckIcon className="mt-0.5 shrink-0 text-status-hired" /> : <AlertIcon className="mt-0.5 shrink-0 text-muted" />}
+          {saved || i.cancelled ? <CheckIcon className="mt-0.5 shrink-0 text-status-hired" /> : <AlertIcon className={`mt-0.5 shrink-0 ${ending === "failed" ? "text-danger" : "text-muted"}`} />}
           <span className="min-w-0 wrap-anywhere">{name}</span>
         </h2>
         <ul className="flex list-disc flex-col gap-1 pl-5 text-[15px]">
