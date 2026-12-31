@@ -29,7 +29,7 @@ const DEFAULT_JOB = "all";
 const DEFAULT_RANGE: RangeValue = "30";
 
 export function DashboardView() {
-  const { jobs, applications, emails } = useStore();
+  const { invented, jobs, applications, emails } = useStore();
   const [chosenJob, setJobId] = useState(DEFAULT_JOB);
   const [rangeValue, setRangeValue] = useState<RangeValue>(DEFAULT_RANGE);
   const range = ranges.find((r) => r.value === rangeValue) ?? ranges[1];
@@ -245,7 +245,9 @@ export function DashboardView() {
             title={`No CVs imported ${range.phrase}.`}
             action={<ButtonLink href="/inbox">Open inbox</ButtonLink>}
           >
-            Import CVs from your inbox, or choose a longer time in the filters.
+            {invented
+              ? "Import CVs from your inbox, or choose a longer time in the filters."
+              : "Importing CVs from your inbox is coming later."}
           </EmptyState>
         ) : (
           <div className="rounded-2xl border border-line bg-paper">
