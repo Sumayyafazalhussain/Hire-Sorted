@@ -4,7 +4,7 @@ import { refresh, revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireWorkspace } from "@/lib/auth";
-import { RECOVERY_COOKIE } from "@/lib/auth-cookies";
+import { RECOVERY_COOKIE, SIGNUP_COOKIE } from "@/lib/auth-cookies";
 import { INVENTED_DATA_COOKIE, inventedDataAllowed } from "@/lib/invented-data";
 import { createClient } from "@/lib/supabase/server";
 
@@ -12,7 +12,9 @@ import { createClient } from "@/lib/supabase/server";
 export async function logOut() {
   const supabase = await createClient();
   await supabase.auth.signOut({ scope: "local" });
-  (await cookies()).delete(RECOVERY_COOKIE);
+  const cookieStore = await cookies();
+  cookieStore.delete(RECOVERY_COOKIE);
+  cookieStore.delete(SIGNUP_COOKIE);
   // Forget the pages this browser kept, so Back can't show them again.
   revalidatePath("/", "layout");
   redirect("/login");
