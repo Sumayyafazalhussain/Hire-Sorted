@@ -6,22 +6,31 @@ import { InboxIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { FieldError, SelectField, TextField } from "@/components/ui/fields";
 import { useToast } from "@/components/ui/toast";
-import { countries, industries, sizes, type CompanyErrors } from "@/lib/workspace-options";
-import { createWorkspace } from "./actions";
+import { checkFullName } from "@/lib/validation";
+import { countries, industries, sizes } from "@/lib/workspace-options";
+import { createWorkspace, type SetupErrors } from "./actions";
 
-type Company = { name: string; industry: string; size: string; country: string };
+type Company = { fullName: string; name: string; industry: string; size: string; country: string };
 
-export function WorkspaceSetup({ firstName }: { firstName: string }) {
+/** `askName` is for people whose name we don't have, after a password reset on an unfinished sign-up. */
+export function WorkspaceSetup({ firstName, askName }: { firstName: string; askName: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   const [step, setStep] = useState<1 | 2>(1);
-  const [company, setCompany] = useState<Company>({ name: "", industry: "", size: "", country: "Pakistan" });
-  const [companyErrors, setCompanyErrors] = useState<CompanyErrors>({});
+  const [company, setCompany] = useState<Company>({
+    fullName: "",
+    name: "",
+    industry: "",
+    size: "",
+    country: "Pakistan",
+  });
+  const [companyErrors, setCompanyErrors] = useState<SetupErrors>({});
   const [formError, setFormError] = useState<string>();
   const [finishing, startTransition] = useTransition();
 
+  const fullNameRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const industryRef = useRef<HTMLSelectElement>(null);
   const sizeRef = useRef<HTMLSelectElement>(null);
@@ -46,7 +55,8 @@ export function WorkspaceSetup({ firstName }: { firstName: string }) {
     if (companyErrors[field]) setCompanyErrors((e) => ({ ...e, [field]: undefined }));
   }
 
-  function focusFirstProblem(errors: CompanyErrors) {
+  function focusFirstProblem(errors: SetupErrors) {
+    if (errors.fullName) return fullNameRef.current?.focus();
     if (errors.name) return nameRef.current?.focus();
     if (errors.industry) return industryRef.current?.focus();
     if (errors.size) return sizeRef.current?.focus();
@@ -54,13 +64,14 @@ export function WorkspaceSetup({ firstName }: { firstName: string }) {
 
   function submitCompany(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const next: CompanyErrors = {
+    const next: SetupErrors = {
+      fullName: askName ? checkFullName(company.fullName) : undefined,
       name: company.name.trim() ? undefined : "Enter your company name.",
       industry: company.industry ? undefined : "Choose an industry.",
       size: company.size ? undefined : "Choose how many people work at the company.",
     };
     setCompanyErrors(next);
-    if (next.name || next.industry || next.size) return focusFirstProblem(next);
+    if (next.fullName || next.name || next.industry || next.size) return focusFirstProblem(next);
     goTo(2);
   }
 
@@ -101,6 +112,18 @@ export function WorkspaceSetup({ firstName }: { firstName: string }) {
             </p>
           </div>
 
+          {askName ? (
+            <TextField
+              ref={fullNameRef}
+              label="Your full name"
+              name="name"
+              autoComplete="name"
+              hint="Candidates see it at the end of emails."
+              value={company.fullName}
+              onChange={(e) => updateCompany("fullName", e.target.value)}
+              error={companyErrors.fullName}
+            />
+          ) : null}
           <TextField
             ref={nameRef}
             label="Company name"
