@@ -4,6 +4,10 @@ const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
     agentFeedback: true,
+    // While developing, Next.js swaps new code into the running server. The
+    // thread that reads CV files can't start from swapped-in code, so load the
+    // server code again after a change instead.
+    turbopackServerFastRefresh: false,
   },
   // Hide the Next.js button in the corner while developing: on a phone it
   // covers the Home tab. Errors still show.
