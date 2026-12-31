@@ -23,8 +23,9 @@ This file records everything built so far, screen by screen, with the exact word
 13. [Step 3: Database and login](#step-3-database-and-login)
 14. [Login fix and new password rules](#login-fix-and-new-password-rules)
 15. [Step 4: Jobs](#step-4-jobs)
-16. [Not built yet](#not-built-yet)
-17. [Project history](#project-history)
+16. [Step 5A: Connecting the inbox and real emails](#step-5a-connecting-the-inbox-and-real-emails)
+17. [Not built yet](#not-built-yet)
+18. [Project history](#project-history)
 
 ## Where the project is
 
@@ -36,12 +37,15 @@ This file records everything built so far, screen by screen, with the exact word
 
 **Step 4 of 10, Jobs, is done.** Jobs are saved in the database: add, edit, close, reopen and delete. The server checks the person, the workspace and every field. A job and its requirements are saved together or not at all. The Dashboard and the job lists on the other screens show the real jobs. Two invented companies couldn't see, change or delete each other's jobs, and the test accounts were deleted afterwards. See [Step 4: Jobs](#step-4-jobs).
 
+**Step 5A, the first half of step 5 of 10, is done.** A company inbox can be connected for real, in workspace setup and in Settings, and the Inbox lists its real job applications, matched to the open jobs. The mailbox is only read. Other emails are never saved. Importing CVs and uploading are step 5B. See [Step 5A](#step-5a-connecting-the-inbox-and-real-emails).
+
 ### What works now
 
 - Real accounts: sign up with a 6-digit code, log in, log out, forgot password and choosing a new password (see [Step 3](#step-3-database-and-login)).
 - Workspace setup, saved in the database: one workspace per person.
 - In Settings: your name, the company details, how long to keep CVs, changing your password and deleting the workspace, all saved in the database.
 - Jobs, saved in the database: add, edit, close, reopen and delete, with the real jobs on the Dashboard and in the job lists of the other screens (see [Step 4](#step-4-jobs)).
+- Connecting the company inbox, changing its app password, testing it and disconnecting it, and an Inbox with its real job applications (see [Step 5A](#step-5a-connecting-the-inbox-and-real-emails)).
 - Every app page is locked: signed-out visitors go to log in, and people without a workspace go to setup.
 - Every screen, menu and link, on every screen size.
 - Every form, with its checks and error messages.
@@ -54,25 +58,25 @@ This file records everything built so far, screen by screen, with the exact word
 
 | What | What happens now |
 | --- | --- |
-| Inbox, All CVs, AI screening, Candidates, Emails, the inbox and AI key settings | Not connected yet (steps 5 to 8). A new workspace shows them empty, apart from the real jobs in their job lists. In development, the "Invented data" switch fills them with the invented company's data. |
+| All CVs, AI screening, Candidates, Emails and the AI key settings | Not connected yet (steps 5B to 8). A new workspace shows them empty, apart from the real jobs in their job lists. In development, the "Invented data" switch fills them with the invented company's data. |
 | Change email and two-step sign-in | Shown in Settings as "Coming later". Two-step sign-in is needed before launch (step 9). |
-| Inbox | 26 invented emails to careers@example.com. No real mailbox is read. |
+| Importing from the Inbox | Marked "Coming later" for a real inbox until step 5B. With the invented data on, 26 invented emails to careers@example.com can be imported as before, and no real mailbox is read. |
 | Reading and scoring CVs | No AI is called. Scores are worked out from invented requirement results. |
 | Draft with AI for jobs | Marked "Coming later" until step 6. The pretend draft was removed. |
 | Draft with AI for emails | The draft is written from a fixed pattern, after a short pretend wait. |
-| Uploading CVs | Marked "Coming later" until step 5, so nobody thinks a CV was saved. It opens only with the invented data on, where just the file name is used. |
+| Uploading CVs | Marked "Coming later" until step 5B, so nobody thinks a CV was saved. It opens only with the invented data on, where just the file name is used. |
 | Sending emails | The email is added to the Sent list. Nothing is sent. |
 | Testing an AI key | A pretend check of about 1 second. A key ending in `0000` is turned down; any other well-formed key works. |
-| Moving emails to Trash | Nothing in a real mailbox is moved. |
-| Remembering | Accounts, workspaces, jobs and the Settings above are saved in the database. Everything else (and all the invented data) is kept in the browser's memory only, and **resets when the page is reloaded**. |
+| Moving emails to Trash | Marked "Coming later" for a real inbox. Nothing in a real mailbox is moved. |
+| Remembering | Accounts, workspaces, jobs, the inbox connection, its emails and the Settings above are saved in the database. Everything else (and all the invented data) is kept in the browser's memory only, and **resets when the page is reloaded**. |
 
 ## How to try it
 
 1. Open a terminal in the project folder and run `npm run dev`.
 2. Open http://localhost:3000 in a browser.
-3. Click **Sign up** and create an account with an email address you can open. Supabase emails a 6-digit code; type it on the "Check your email" page and choose a password there, then set up the workspace (skip the inbox step for now).
+3. Click **Sign up** and create an account with an email address you can open. Supabase emails a 6-digit code; type it on the "Check your email" page and choose a password there, then set up the workspace. Connect a test inbox there, or skip it and do it later in Settings.
 4. The new workspace is empty. Open **Jobs** and add one: it is saved, and still there after a refresh. To see the other screens with the invented data, turn on **Invented data** at the bottom of the side menu (or of the phone menu). It works only with `npm run dev`. Reloading puts the invented data back to how it started.
-5. Try **Log out**, **Forgot password?** on the login page, and **Settings**. More checks are listed under [How to check step 3](#how-to-check-step-3) and [How to check step 4](#how-to-check-step-4).
+5. Try **Log out**, **Forgot password?** on the login page, and **Settings**. More checks are listed under [How to check step 3](#how-to-check-step-3) [How to check step 4](#how-to-check-step-4) and [How to check step 5A](#how-to-check-step-5a).
 
 ## Screens at a glance
 
@@ -513,10 +517,10 @@ Messages, checked when "Continue" is pressed:
 #### Step 2: Connect email
 
 - Heading: "Connect the inbox where CVs arrive".
-- Text: "HireSorted will list the emails with CVs so you can import them for a job. It reads your mail and leaves it as it is."
-- A grey box with an inbox icon: **"Connecting an inbox comes in a later update"**, "Skip this step for now. You’ll be able to connect the inbox later in Settings." No app password is asked for: connecting the inbox comes in step 5.
-- Bottom of the card: **"Back"** (returns to step 1 with everything kept) and a large blue **"Skip for now"** button.
-- "Skip for now" shows a spinning ring and "Setting up…" while the server creates the workspace, then the dashboard opens with the message "[Company name] is ready. Add a job to get started."
+- Text: "HireSorted finds the job applications in it and lists them for you. It only reads your mail. Nothing in the mailbox is changed."
+- The same form as in Settings: inbox address, app password, server for reading (port 993, fixed) and server for sending (port 465 or 587). See [Step 5A](#step-5a-connecting-the-inbox-and-real-emails).
+- **"Test and connect"** signs in first. If it works, the workspace is created with the inbox and the Inbox opens. If not, the message says what went wrong and nothing is created.
+- **"Back"** returns to step 1 with everything kept. **"Skip for now"** creates the workspace without an inbox, then the dashboard opens with the message "[Company name] is ready. Add a job to get started."
 - If it fails: "We couldn’t create the workspace. Try again in a minute." If the server finds a problem with the details, the page goes back to step 1 and shows it there.
 
 #### What is saved
@@ -935,7 +939,7 @@ Files: `src/app/(app)/(shell)/jobs/job-dialog.tsx`, `src/lib/job-rules.ts`
 
 ### Inbox
 
-The Inbox lists the emails that arrived in the company inbox, so HR can pick the ones with CVs and import them into a job. Only the sender, subject, date and attached file names are shown. You can't open or read an email here. Nothing comes from a real mailbox yet: the emails are invented and held in memory.
+The Inbox lists the emails that arrived in the company inbox, so HR can pick the ones with CVs and import them into a job. Only the sender, subject, date and attached file names are shown. You can't open or read an email here. With a real inbox connected, the emails are its real job applications: what's different then is under [Step 5A](#step-5a-connecting-the-inbox-and-real-emails). The rest of this part describes the invented data.
 
 #### Getting there
 
@@ -987,7 +991,7 @@ Each invented email already carries the job it points to and how sure the match 
 
 When a job is chosen in the Job filter, the list splits into two groups, each with a heading, a count and a line of help:
 
-- "Strong match (n)": "The subject or file name has the job title or code."
+- "Strong match (n)": "The email or its file name has the job title or code."
 - "Possible match (n)": "Vague emails, such as “Please find my CV”. Check them before you import."
 
 A group with nothing in it is hidden. When Job is "Any job" there are no groups, just one list. A possible-match email still counts as a possible match for every job after it has been imported into one, so with "Imported" or "All emails" chosen it shows under every job.
@@ -1875,7 +1879,7 @@ Files: `src/app/(app)/(shell)/settings/company-settings.tsx`, `src/lib/workspace
 
 ### Email inbox
 
-This section looks different depending on whether a company inbox is connected. At the start one is connected (careers@example.com).
+This section looks different depending on whether a company inbox is connected. The connection is real since [Step 5A](#step-5a-connecting-the-inbox-and-real-emails), which has the new form and messages. The rest of this part describes the invented data, where one is connected at the start (careers@example.com).
 
 #### When an inbox is connected
 
@@ -2656,6 +2660,7 @@ Every change was checked in a real browser (Chrome, run automatically) against t
 | Step 3: login and workspaces | 86 in the browser, 8 in the database | Tests A to D and `supabase/checks/one_workspace_each.sql`. See [Tests for step 3](#tests-for-step-3) |
 | Login fix and password rules | 84 in the browser, 8 in the database | Six test parts and `supabase/checks/first_password.sql`. See [Tests for the login fix and the rules](#tests-for-the-login-fix-and-the-rules) |
 | Step 4: jobs | 130 in the browser, 65 in the database | See [Tests for step 4](#tests-for-step-4) |
+| Step 5A: the real inbox | 276, and 80 in the database | See [Tests for step 5A](#tests-for-step-5a) |
 | Two companies (database), as run in step 2 | 40 | `supabase/checks/two_companies.sql`, kept in Git. Two invented companies try to see and change each other's data, and each person tries what their role allows. Run on the online project and on a copy of Postgres in memory on this computer: all 40 passed on both. See [Checks](#checks) |
 
 The second to fifth sets and the screen sizes were run again in step 4, on the invented data, with their jobs parts updated (no Undo after deleting a job, "Draft with AI" coming later): all pass.
@@ -2991,30 +2996,115 @@ Use `npm run dev`, log in, and keep **Invented data** off.
 7. **Coming later:** "Draft with AI" in the job window and "Upload CVs" in All CVs can't be pressed.
 8. **Invented data on:** only the invented jobs show. Switch it off: your own jobs are back, unchanged.
 
-### Notes for step 5
+## Step 5A: Connecting the inbox and real emails
 
-- Turn "Upload CVs" back on when files are really saved.
-- Connecting an inbox in Settings is still pretend.
-- The list on All CVs has no job filter until there are CVs, so real jobs show there from step 5.
+Done on 31 Dec 2026. The design stayed the same.
+
+### Connecting
+
+- **Where:** step 2 of workspace setup, and Settings, Email inbox. The form asks for the address, an app password, the server for reading and the server for sending. It starts with Gmail's servers. Outlook and Microsoft 365 don't accept app passwords any more, and the form says so.
+- **Tested first:** nothing is saved until signing in works. The test also signs in for sending, but sends nothing. If only sending fails, the inbox still connects and says so.
+- **Clear messages** for a wrong app password, a server that isn't found, no answer, a server that can't be used, and a certificate that isn't right.
+- **At most 10 tests in 15 minutes** for each person.
+- **The password** goes straight into the encrypted store from step 2. It is never logged, sent back to the browser or shown again.
+- **Changing the password** tests the new one first. **Disconnecting** deletes the password and the loaded emails. An email HR deleted keeps only a code, with no name or subject, so it doesn't come back if the same inbox is connected again.
+- **A different address** starts fresh: the old inbox's emails are removed.
+
+### Keeping it safe
+
+- Encrypted connections only, with the server's certificate checked. Port 993 for reading, 465 or 587 for sending. The database refuses other ports too.
+- Every time it connects, the app looks the server up, refuses private, local and internal addresses, and connects to exactly the address it checked.
+- `SUPABASE_SECRET_KEY` is used in one server-only file, `src/lib/mail/inbox-store.ts`. It checks the person and their workspace first, every time. It can only read the inbox password, save emails and their jobs, and note how a check went.
+- Sender names, subjects and file names are shown as plain text. Control characters, and those that reverse or hide text, are removed. The ones Urdu and Arabic need are kept.
+
+### Loading emails
+
+- Only the main Inbox folder is read, and it's opened read-only. Nothing is marked, moved or deleted, and attachments aren't downloaded.
+- **The first time:** the last 90 days, up to the newest 500 emails. If it stops at 500, the Inbox says "Checked back to 12 Nov. Older emails weren’t read." After that, only new emails.
+- **When:** when someone presses "Check for new emails", or opens the Inbox and the last check was over 5 minutes ago. It runs apart from the page, with a limit of 50 seconds, so a slow mailbox doesn't hold anything up. If there's more to read, it goes on by itself.
+- **What is saved:** only emails that look like job applications. That means a PDF, Word file or photo with a sign that it's a CV ("CV", "resume", "applying", or an open job's title or code), a link to a CV, or an open job's title or code in the subject. Signature logos don't count.
+- **What is stored:** sender, subject, date, and the names, types and sizes of the files. The text is read for a moment to match a job, then forgotten. There is nowhere in the database to store it.
+- **Emails that weren't added:** if an email has a PDF or Word file but no sign of a CV, a quiet line says "6 emails with files weren’t added." **"Look at them"** reads them live from the mailbox. **"Add to Inbox"** saves only that one. The database keeps only the number.
+- **No duplicates:** each email has a fingerprint, and the database refuses a second copy. Only one check runs at a time.
+- **If the mail server numbers its emails again,** the last 90 days are checked again, without copies and without bringing back deleted emails.
+- **One badly made email** can't stop the rest from loading. It's left out and counted.
+
+### Matching to jobs
+
+- **Strong:** the job's title or code is in the subject, a file name or the text. **Possible:** a vague email, such as "Please find my CV". An email for a job that isn't open shows "No clear job".
+- When a job is added, changed, closed or deleted, the matches change straight away from subjects and file names. The next check looks at the last 90 days again, because the text isn't stored.
+
+### On the Inbox screen
+
+- New under the title: when it was last checked, what went wrong if a check failed, how far back it got, and the emails that weren't added.
+- **Delete** removes an email from HireSorted only, with Undo. It doesn't come back at the next check.
+- **Import** and **moving to Trash** say "Coming later", and so does **Write email** on the Emails page.
+- The newest 1,000 emails are shown.
+- **Invented data on:** works as before. The real inbox is never checked or changed: the server refuses.
+
+### Tests for step 5A
+
+All with invented people and local test mail servers on this computer. No real mailbox was used. The invented people were deleted afterwards. The owner's own account and workspace were not touched.
+
+| Test | Checks | Result |
+| --- | --- | --- |
+| Connecting: passwords, certificates, servers that don't answer, and 16 private or local addresses | 39 | All passed |
+| Loading: the 25 samples (19 strong, 4 possible, 2 for other jobs), private emails, two tabs at once, new numbering, an Urdu name, deleting, disconnecting, and proof that the mailbox is unchanged | 33 | All passed |
+| Two companies, only sending failing, a different address, and changing the password | 25 | All passed |
+| Refused servers through the app, the limit of 10 tests, and a name that later leads to a private address | 19 | All passed |
+| 620 emails, a slow server, disconnecting in the middle of a check, and badly made emails | 10 | All passed |
+| In the browser: setup, loading, matching, deleting with Undo, "Look at them" | 21 | All passed |
+| In the browser: Settings, problems, a slow mailbox, and 13 widths from 320 to 2560 pixels | 24 | All passed |
+| In the browser: the invented data switch | 12 | All passed |
+| The rules for what counts as an application | 86 | All passed |
+| The sample email script | 7 | All passed |
+| `supabase/checks/loading_inbox.sql` and `two_companies.sql`, in memory | 33 and 47 | All passed |
+
+The tests found two faults, both fixed: a badly made email could stop the others from loading, and pressing "Check for new emails" just after opening the Inbox did nothing.
+
+The database files were run in memory. The other tests used the online database, whose new migration is the same text as the file. The type check, lint and production build pass. No key is in Git or in the browser build. Supabase's security advisor has no errors. It has one more note of the same kind as before, for the new table that counts connection tests: nobody but the database itself can open it, on purpose. It also has a new warning that login codes should have 8 digits instead of 6. That is about step 3, not this one, and is on the list for step 9.
+
+### How to check step 5A
+
+You need a Gmail inbox used only for testing, with 2-Step Verification on, and an app password from https://myaccount.google.com/apppasswords.
+
+1. **Add the sample emails.** In your own terminal window, in the project folder, run:
+   `node scripts/add-sample-emails.mjs your-test-address@gmail.com "E:\ai-screening-test\samples\emails"`
+   It asks before adding, then asks for the app password. The password stays hidden and isn't saved. Running it twice adds nothing twice.
+2. **Add the job.** Run `npm run dev`, log in, keep **Invented data** off, and add an open job "MERN Stack Developer" with the code MERN-01.
+3. **Wrong password.** In **Settings**, **Email inbox**, type the address and a wrong app password. You see that it wasn't accepted, and nothing is connected.
+4. **Connect** with the right app password, then open the **Inbox**. The emails load by themselves.
+5. **Count them.** Choose the MERN job in the Job filter: 19 strong and 4 possible matches. With "Any job" there are 25, plus anything else in that inbox that looks like an application.
+6. **Check again.** Press **Check for new emails**: nothing is added twice.
+7. **Delete** one email, press **Undo**, then delete it again and check for new emails. It stays away. In Gmail it's still there, and unread.
+8. **Not added.** Send yourself an email called "Invoice" with any PDF, then check. The Inbox says 1 email wasn't added. Open it and press **Add to Inbox**.
+9. **Phone.** Open the Inbox in a narrow window.
+10. **Disconnect** in Settings. The Inbox is empty, and Gmail is unchanged.
+
+### Notes for step 5B
+
+- Import, uploading CVs and downloading attachments aren't built. Turn "Upload CVs" back on when files are really saved.
+- An imported email keeps its job, and disconnecting keeps only its fingerprint. The database is ready for that.
+- The list on All CVs has no job filter until there are CVs.
 
 ## Not built yet
 
-Steps 1 (design), 2 (Supabase setup), 3 (database and login, with the login fix) and 4 (jobs) are done. These steps from CLAUDE.md are still to come, in this order, each only after the owner's OK:
+Steps 1 (design), 2 (Supabase setup), 3 (database and login, with the login fix), 4 (jobs) and 5A (connecting the inbox and real emails) are done. These steps from CLAUDE.md are still to come, in this order, each only after the owner's OK:
 
 | Step | What it adds |
 | --- | --- |
-| 5. Inbox and import | A real inbox connection (IMAP), real emails, real CV files and uploads |
+| 5B. Import | Importing CVs from the Inbox, real CV files and uploads, and moving emails to Trash |
 | 6. AI screening | Real CV reading and scoring with the company's own AI key (OpenAI, Claude or Gemini), with the key stored encrypted |
 | 7. Candidates | Statuses, notes and saved candidates kept in the database |
 | 8. Emails | Real sending (SMTP), slowly and with a daily limit |
-| 9. Testing | The 25 sample emails in PLAN.md, a test Gmail account, and the security checks. **Required before launch:** turn on CAPTCHA (Cloudflare Turnstile) in Supabase for sign up, log in and forgot password; turn on Supabase's IP address forwarding, so limits count each visitor and not our server (this needs the secret key, on the server only); add two-step sign-in. Also: turn on leaked-password protection (Supabase Pro plan), and consider a shorter sign-in pass lifetime |
+| 9. Testing | The 25 sample emails in PLAN.md, a test Gmail account, and the security checks. **Required before launch:** turn on CAPTCHA (Cloudflare Turnstile) in Supabase for sign up, log in and forgot password; turn on Supabase's IP address forwarding, so limits count each visitor and not our server (this needs the secret key, on the server only); add two-step sign-in. Also: turn on leaked-password protection (Supabase Pro plan), consider a shorter sign-in pass lifetime, and consider 8-digit login codes (a newer Supabase recommendation) |
 | 10. Launch | Putting it online (Vercel), installing it as an app on phones (PWA), the activity log and backups |
 
 Also still to do from PLAN.md: deleting unused candidates automatically after the chosen months, deleting stored CV files along with a company or candidate, and the version 2 items (team invites and roles, Google and Microsoft sign-in for inboxes, interview scheduling, Google Drive import, billing).
 
 ## Project history
 
-- 243 commits so far (150 on 30 Dec 2026 and 93 on 31 Dec 2026), one file per commit, all by sumayya, with no co-authors.
+- 291 commits so far (150 on 30 Dec 2026 and 141 on 31 Dec 2026), one file per commit, all by sumayya, with no co-authors.
 - The work went in this order:
   1. The plan and working rules, then colours and fonts.
   2. The invented data, score labels and form checks.
@@ -3031,5 +3121,6 @@ Also still to do from PLAN.md: deleting unused candidates automatically after th
   13. Step 3, login: the one-workspace-per-person database file and its test, the server's sign-in check and the proxy, the login actions and messages, the new reset page, the login forms, workspace setup, the app frame and the invented-data switch, the Settings actions and screens, the eight app pages, and this update.
   14. The login fix and the new password rules: the database rule and its test, the shared rules and their checklist, sign up without a password, the code page with the password, the reset and Settings forms, and this update.
   15. Step 4, jobs: the database file and its checks, the shared job rules, the server's job list and actions, the Jobs screen and its window, the Dashboard, "Coming later" for uploads, the logged-out fix, and this update.
-- GitHub (`Sumayyafazalhussain/Hire-Sorted`, branch `main`) has every commit, this update included (pushed after step 4). Before the push, every change going up was checked for keys: neither value from `.env.local` and no secret key is in Git. The only key-like strings are the test's invented ones.
+  16. Step 5A, the real inbox: the two mail packages, the database file and its checks, the mail library, the server routes, the connect form, workspace setup, Settings, the Inbox screen, the sample email script, and this update.
+- GitHub (`Sumayyafazalhussain/Hire-Sorted`, branch `main`) has every commit, this update included (pushed after step 5A). Before the push, every change going up was checked for keys: neither value from `.env.local` and no secret key is in Git. The only key-like strings are the test's invented ones.
 - The approved design boards (colours, fonts and layouts) are on the design canvas: https://claude.ai/artifact/VntoTx2hAwzHfQBbFmETBi
