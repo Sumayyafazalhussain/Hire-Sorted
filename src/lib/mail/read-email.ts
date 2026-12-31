@@ -6,8 +6,9 @@ import { cleanLine } from "./clean-text";
 import type { EmailPart } from "./cv-signs";
 
 // Turns what the mail server sends into a small, clean description of each
-// email. Attachments are only listed, never downloaded. The text is read for
-// a moment to look for a job or a link, and is never stored.
+// email. Attachments are only listed here, never downloaded (importing does
+// that, see fetch-files.ts). The text is read for a moment to look for a job
+// or a link, and is never stored.
 
 export type ReadEmail = {
   uid: number;
@@ -22,6 +23,8 @@ export type ReadEmail = {
   textParts: TextPart[];
   /** The server's list of files made no sense, so we can't tell what's in it. */
   unreadable: boolean;
+  /** Another email is attached to this one. */
+  holdsEmail: boolean;
 };
 type TextPart = { part: string; html: boolean; charset: string; encoding: string; size: number };
 
@@ -49,9 +52,11 @@ function listParts(root: MessageStructureObject | undefined) {
   const parts: EmailPart[] = [];
   const textParts: TextPart[] = [];
   let left = 300;
+  let holdsEmail = false;
   const visit = (node: MessageStructureObject, related: boolean, attached: boolean, depth: number) => {
     if (left-- <= 0 || depth > 20) return;
     const type = (node.type ?? "").toLowerCase();
+    if (type === "message/rfc822") holdsEmail = true;
     if (node.childNodes?.length) {
       // An email attached to this one: its files count, its text doesn't.
       const inside = attached || type === "message/rfc822";
@@ -72,14 +77,14 @@ function listParts(root: MessageStructureObject | undefined) {
     parts.push({ part, type, name, size, encoding, inline: disposition === "inline", embedded: Boolean(node.id) && (related || disposition === "inline") });
   };
   if (root) visit(root, false, false, 0);
-  return { parts, textParts };
+  return { parts, textParts, holdsEmail };
 }
 
 export function describeEmail(message: FetchMessageObject, mailbox: string): ReadEmail {
   const envelope = message.envelope ?? {};
   const from = envelope.from?.[0] ?? envelope.sender?.[0] ?? {};
   const received = asDate(message.internalDate) ?? asDate(envelope.date) ?? new Date();
-  const { parts, textParts } = listParts(message.bodyStructure);
+  const { parts, textParts, holdsEmail } = listParts(message.bodyStructure);
   // A date far in the future or the past is a mistake, or a trick to stay on top.
   const likely = received.getTime() > Date.UTC(1990, 0) && received.getTime() < Date.now() + 86_400_000;
   return {
@@ -92,6 +97,7 @@ export function describeEmail(message: FetchMessageObject, mailbox: string): Rea
     parts,
     textParts,
     unreadable: !message.bodyStructure,
+    holdsEmail,
   };
 }
 
@@ -121,8 +127,14 @@ function decodeQuotedPrintable(bytes: Buffer): Buffer {
   return out.subarray(0, n);
 }
 
+/** Email carries everything as text. This gives back what was sent. */
+export function decodeBytes(bytes: Buffer, encoding: string): Buffer {
+  if (encoding === "base64") return Buffer.from(bytes.toString("latin1"), "base64");
+  return encoding === "quoted-printable" ? decodeQuotedPrintable(bytes) : bytes;
+}
+
 export function decodeText(bytes: Buffer, encoding: string, charset: string): string {
-  const raw = encoding === "base64" ? Buffer.from(bytes.toString("latin1"), "base64") : encoding === "quoted-printable" ? decodeQuotedPrintable(bytes) : bytes;
+  const raw = decodeBytes(bytes, encoding);
   try {
     return new TextDecoder(charset.trim() || "utf-8").decode(raw);
   } catch {
