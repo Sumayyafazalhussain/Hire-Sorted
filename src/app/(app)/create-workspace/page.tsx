@@ -4,8 +4,9 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { LogOutIcon } from "@/components/icons";
 import { Logo } from "@/components/ui/brand";
-import { getMembership, requireUser } from "@/lib/auth";
+import { getMembership, hasPassword, requireUser } from "@/lib/auth";
 import { pageWidth } from "@/lib/page-width";
+import { createClient } from "@/lib/supabase/server";
 import { logOut } from "../actions";
 import { WorkspaceSetup } from "./workspace-setup";
 
@@ -51,6 +52,8 @@ async function Setup() {
   const user = await requireUser();
   // One workspace per person: anyone who has one goes to it.
   if (await getMembership()) redirect("/dashboard");
+  // The code was accepted but no password is saved yet: finish that first.
+  if (!(await hasPassword(await createClient()))) redirect("/verify-email");
   const firstName = user.signupName.split(/\s+/)[0] ?? "";
-  return <WorkspaceSetup firstName={firstName} />;
+  return <WorkspaceSetup firstName={firstName} askName={!user.signupName} />;
 }
