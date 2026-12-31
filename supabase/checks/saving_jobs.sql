@@ -104,7 +104,10 @@ begin
     v_count = 1 and v_total = 3 and v_new = 3, format('%s job, %s requirements.', v_count, v_new));
 
   -- A candidate whose results point at the requirements
+  -- People come from the server only.
+  execute 'set local role service_role';
   insert into public.candidates (workspace_id, full_name) values (ws, 'Hira Baig') returning id into cand;
+  perform pg_temp.act_as(ayesha);
   insert into public.applications (workspace_id, job_id, candidate_id) values (ws, job, cand) returning id into app;
   insert into public.requirement_results (workspace_id, application_id, requirement_id, result)
   values (ws, app, react, 'met'), (ws, app, node, 'partly'), (ws, app, figma, 'missing');
