@@ -206,7 +206,7 @@ export function SelectField({
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          className={`${controlClass} ${borderClass(error)} ${strongLabel ? "min-h-12" : "min-h-11"} min-w-0 appearance-none truncate pl-3 pr-10 text-[15px]`}
+          className={`${controlClass} ${borderClass(error)} ${strongLabel ? "min-h-12" : "min-h-11"} min-w-0 appearance-none truncate pl-3 pr-10 text-[15px] disabled:cursor-not-allowed disabled:bg-desk disabled:text-muted`}
           {...select}
         >
           {children}
