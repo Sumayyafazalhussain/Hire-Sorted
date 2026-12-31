@@ -349,6 +349,72 @@ begin
     coalesce(err_file_delete, format('%s deleted.', n_file_deleted)));
 end $$;
 
+-- Bilal can't use save_job on Chenab Logistics' job, even knowing its id and
+-- the workspace's id. Each try must fail and change nothing, in either company.
+do $$
+declare
+  chenab uuid := pg_temp.id('chenab');
+  ravi uuid := pg_temp.id('ravi');
+  chenab_job uuid := pg_temp.id('chenab_job');
+  wanted jsonb := '[{"label": "Planted", "kind": "must"}]';
+  before_all text;
+  after_all text;
+  err_own_new text;
+  err_own_edit text;
+  err_theirs_edit text;
+  err_theirs_new text;
+  err_theirs_add text;
+  n_chenab bigint;
+  n_ravi bigint;
+begin
+  select string_agg(row_to_json(j)::text, '|' order by j.id)
+      || (select string_agg(row_to_json(q)::text, '|' order by q.id) from public.job_requirements q)
+    into before_all from public.jobs j;
+
+  perform pg_temp.act_as(pg_temp.id('bilal'));
+  begin
+    perform public.save_job(ravi, chenab_job, true, 'X-01', 'Changed by Bilal', 'Lahore', 'x', 0, 1, wanted);
+  exception when others then err_own_new := sqlstate || ' ' || sqlerrm;
+  end;
+  begin
+    perform public.save_job(ravi, chenab_job, false, 'X-01', 'Changed by Bilal', 'Lahore', 'x', 0, 1, wanted);
+  exception when others then err_own_edit := sqlstate || ' ' || sqlerrm;
+  end;
+  begin
+    perform public.save_job(chenab, chenab_job, false, 'X-01', 'Changed by Bilal', 'Lahore', 'x', 0, 1, wanted);
+  exception when others then err_theirs_edit := sqlstate || ' ' || sqlerrm;
+  end;
+  begin
+    perform public.save_job(chenab, chenab_job, true, 'X-01', 'Changed by Bilal', 'Lahore', 'x', 0, 1, wanted);
+  exception when others then err_theirs_new := sqlstate || ' ' || sqlerrm;
+  end;
+  begin
+    perform public.save_job(chenab, gen_random_uuid(), true, 'X-01', 'Planted by Bilal', 'Lahore', 'x', 0, 1, wanted);
+  exception when others then err_theirs_add := sqlstate || ' ' || sqlerrm;
+  end;
+  select count(*) filter (where c.job_id = chenab_job), count(*) filter (where c.job_id = pg_temp.id('ravi_job'))
+    into n_chenab, n_ravi from public.job_counts() c;
+  perform pg_temp.act_as_test();
+
+  select string_agg(row_to_json(j)::text, '|' order by j.id)
+      || (select string_agg(row_to_json(q)::text, '|' order by q.id) from public.job_requirements q)
+    into after_all from public.jobs j;
+
+  perform pg_temp.record('Bilal can''t add a job with the id of a Chenab Logistics job', err_own_new like 'P0002%',
+    coalesce(err_own_new, 'It was saved.'));
+  perform pg_temp.record('Bilal can''t save over a Chenab Logistics job from his own workspace', err_own_edit like 'P0002%',
+    coalesce(err_own_edit, 'It was saved.'));
+  perform pg_temp.record('Bilal can''t save over it by naming Chenab Logistics'' workspace either',
+    err_theirs_edit like 'P0002%' and err_theirs_new like '42501%',
+    format('%s / %s', coalesce(err_theirs_edit, 'saved'), coalesce(err_theirs_new, 'saved')));
+  perform pg_temp.record('Bilal can''t add a new job to Chenab Logistics with save_job', err_theirs_add like '42501%',
+    coalesce(err_theirs_add, 'It was saved.'));
+  perform pg_temp.record('None of those tries changed a job or a requirement in either company',
+    before_all is not null and before_all = after_all, 'Compared every job and requirement before and after.');
+  perform pg_temp.record('Bilal''s job_counts shows only his own job', n_chenab = 0 and n_ravi = 1,
+    format('Chenab Logistics %s, Ravi Textiles %s.', n_chenab, n_ravi));
+end $$;
+
 -- Ayesha can delete her own company's CV files, the way the Storage service does.
 do $$
 declare
@@ -453,6 +519,8 @@ declare
   err_read text;
   err_create text;
   err_storage text;
+  err_save text;
+  err_counts text;
   n_files bigint;
 begin
   perform pg_temp.act_as_visitor();
@@ -468,12 +536,24 @@ begin
     select count(*) into n_files from storage.objects where bucket_id = 'cv-files';
   exception when others then err_storage := sqlstate || ' ' || sqlerrm;
   end;
+  begin
+    perform public.save_job(pg_temp.id('chenab'), gen_random_uuid(), true, 'X-01', 'Planted', 'Lahore', 'x', 0, 1,
+      '[{"label": "Planted", "kind": "must"}]');
+  exception when others then err_save := sqlstate || ' ' || sqlerrm;
+  end;
+  begin
+    perform count(*) from public.job_counts();
+  exception when others then err_counts := sqlstate || ' ' || sqlerrm;
+  end;
   perform pg_temp.act_as_test();
   perform pg_temp.record('Signed-out visitors can''t read any table', err_read like '42501%', coalesce(err_read, 'They could.'));
   perform pg_temp.record('Signed-out visitors can''t create a workspace', err_create like '42501%',
     coalesce(err_create, 'They could.'));
   perform pg_temp.record('Signed-out visitors can''t see any CV file', err_storage is not null or n_files = 0,
     coalesce(err_storage, format('%s files seen.', n_files)));
+  perform pg_temp.record('Signed-out visitors can''t call save_job or job_counts',
+    err_save like '42501 permission denied for function%' and err_counts like '42501 permission denied for function%',
+    format('%s / %s', coalesce(err_save, 'They could.'), coalesce(err_counts, 'They could.')));
 end $$;
 
 -- Hina, a recruiter, can work with candidates but not change admin settings.
