@@ -81,7 +81,7 @@ This file records everything built so far, screen by screen, with the exact word
 1. Open a terminal in the project folder and run `npm run dev`.
 2. Open http://localhost:3000 in a browser.
 3. Click **Sign up** and create an account with an email address you can open. Supabase emails a 6-digit code; type it on the "Check your email" page and choose a password there, then set up the workspace. Connect a test inbox there, or skip it and do it later in Settings.
-4. The new workspace is empty. Open **Jobs** and add one: it is saved, and still there after a refresh. To see the other screens with the invented data, turn on **Invented data** at the bottom of the side menu (or of the phone menu). It works only with `npm run dev`. Reloading puts the invented data back to how it started.
+4. The new workspace is empty. Open **Jobs** and add one: it is saved, and still there after a refresh. To see the other screens with the invented data, turn on **Invented data** at the bottom of the side menu (or of the phone menu). It works only with `npm run dev` and in a demo. Reloading puts the invented data back to how it started.
 5. Try **Log out**, **Forgot password?** on the login page, and **Settings**. More checks are listed under [How to check step 3](#how-to-check-step-3), [How to check step 4](#how-to-check-step-4), [How to check step 5A](#how-to-check-step-5a) and [How to check step 5B](#how-to-check-step-5b).
 
 ## Screens at a glance
@@ -604,7 +604,7 @@ A white menu runs down the left side. It is 240px wide (256px from 1024px up) an
 - The HireSorted logo and name. Clicking it goes to the Dashboard.
 - "Workspace", with the workspace name under it in bold ("Chenab Logistics" to start with). It comes from the workspace settings, so a change there shows here at once.
 - The main menu: Dashboard, Jobs, Inbox, All CVs, AI screening, Candidates, Emails. Each has an icon.
-- At the bottom, under a thin line: Settings, then a round badge with the person's initials, their name and their login email, then "Log out". In development only, the "Invented data" switch sits under them (see below).
+- At the bottom, under a thin line: Settings, then a round badge with the person's initials, their name and their login email, then "Log out". In development and in a demo, the "Invented data" switch sits under them (see below).
 
 The current screen is highlighted with a light blue background and bold blue text. It stays highlighted on any page under that screen's address. Long names and emails are cut short with "…" so they fit.
 
@@ -635,14 +635,15 @@ The menu can mark a screen that isn't built yet: it shows in grey with a small "
 
 "Log out" (sidebar, phone menu, or the top of workspace setup) ends the sign-in on this device only and opens the login page. Other devices stay logged in. (Changing or resetting the password logs out the other devices.)
 
-#### "Invented data" switch (development only)
+#### "Invented data" switch (development and demo only)
 
-At the bottom of the side menu and of the phone menu, in a dashed box: a switch labelled **"Invented data"**, with the text "Development only. Fills the screens that aren’t connected yet."
+At the bottom of the side menu and of the phone menu, in a dashed box: a switch labelled **"Invented data"**, with the text "Development only. Fills the screens that aren’t connected yet." In a demo the text is "Fills every screen with invented people. Changes in Settings are still real." Your name, company details, password, "Keep CVs for" and "Delete workspace" in Settings are the real ones, also with the switch on.
 
 - On: Jobs and the screens that aren't connected yet (Inbox, All CVs, AI screening, Candidates, Emails, the inbox and AI key settings) show the invented company's data, as built in step 1. The person's real name, email and company details stay. It stays on after a reload, for 30 days, in a cookie only the server can read.
 - With it on, only invented jobs show. Changes to them stay in the browser, and the server refuses to save, change or delete a real job.
 - Off: the real jobs show, and the screens that aren't connected are empty.
-- The switch, and the server action behind it, exist only with `npm run dev`. In the live app (`npm run build`) the switch isn't shown and the invented data can't be turned on.
+- The switch, and the server action behind it, exist with `npm run dev` and in a demo. In the live app (`npm run build`) the switch isn't shown and the invented data can't be turned on.
+- **A demo** is a copy of the app put online with the setting `NEXT_PUBLIC_DEMO` = `on` (added on 1 Jan 2027, so the owner can show the app on Vercel). It isn't a secret and changes nothing else: importing and opening real CVs stay off without a virus scanner. The setting counts from the next deploy. It has to go before customers use the app (step 10). Checked in the browser: 15 checks on a build with the setting (every screen, laptop and phone, on and off), 14 on the invented screens, and 4 on a build without it, where the switch isn't there and the cookie does nothing.
 
 #### Skip link
 
@@ -2795,7 +2796,7 @@ Step 3 was done on 31 Dec 2026, following Supabase's current guide for logging i
 | `src/app/(app)/create-workspace/actions.ts` | Creates the workspace with `create_workspace` |
 | `src/app/(app)/actions.ts` | Log out, and the development-only "Invented data" switch |
 | `src/app/(app)/(shell)/settings/actions.ts` | Saving the name, the company details and how long to keep CVs, changing the password and deleting the workspace |
-| `src/lib/invented-data.ts`, `src/components/app-shell/invented-data-switch.tsx` | The "Invented data" switch, development only |
+| `src/lib/invented-data.ts`, `src/components/app-shell/invented-data-switch.tsx` | The "Invented data" switch, development and demo only |
 | `supabase/migrations/20261230203134_one_workspace_per_person.sql` | One workspace per person |
 | `supabase/checks/one_workspace_each.sql` | The test for it |
 
@@ -3252,13 +3253,13 @@ Steps 1 (design), 2 (Supabase setup), 3 (database and login, with the login fix)
 | 7. Candidates | Statuses, notes and saved candidates kept in the database. HR can open a "Possible duplicate", compare both people, then merge them or mark them as different people. Merging is always HR's choice |
 | 8. Emails | Real sending (SMTP), slowly and with a daily limit |
 | 9. Testing | The 25 sample emails in PLAN.md, a test Gmail account, and the security checks. **Required before launch:** connect a virus scanner (ClamAV on our own server is the first choice; until then Import and Upload stay switched off in the live app); turn on CAPTCHA (Cloudflare Turnstile) in Supabase for sign up, log in and forgot password; turn on Supabase's IP address forwarding, so limits count each visitor and not our server (this needs the secret key, on the server only); add two-step sign-in. Also: turn on leaked-password protection (Supabase Pro plan), consider a shorter sign-in pass lifetime, and consider 8-digit login codes (a newer Supabase recommendation) |
-| 10. Launch | Putting it online (Vercel), installing it as an app on phones (PWA), the activity log and backups. A timer that finishes waiting imports and removes unfinished uploads when nobody is logged in |
+| 10. Launch | Putting it online for customers (Vercel), without the demo setting `NEXT_PUBLIC_DEMO`, installing it as an app on phones (PWA), the activity log and backups. A timer that finishes waiting imports and removes unfinished uploads when nobody is logged in |
 
 Also still to do from PLAN.md: deleting unused candidates automatically after the chosen months, moving emails to Trash, and the version 2 items (team invites and roles, Google and Microsoft sign-in for inboxes, interview scheduling, Google Drive import, billing).
 
 ## Project history
 
-- 361 commits so far (150 on 30 Dec 2026, 141 on 31 Dec 2026 and 70 on 1 Jan 2027), one file per commit, all by sumayya, with no co-authors.
+- 367 commits so far (150 on 30 Dec 2026, 141 on 31 Dec 2026 and 76 on 1 Jan 2027), one file per commit, all by sumayya, with no co-authors.
 - The work went in this order:
   1. The plan and working rules, then colours and fonts.
   2. The invented data, score labels and form checks.
