@@ -8,6 +8,7 @@ import {
   weakPasswordMessage,
 } from "@/lib/auth-messages";
 import { requireWorkspace } from "@/lib/auth";
+import { openCvStore } from "@/lib/cv/cv-store";
 import { createClient } from "@/lib/supabase/server";
 import { checkConfirmation, checkNewPassword } from "@/lib/validation";
 import { checkCompany, type CompanyErrors } from "@/lib/workspace-options";
@@ -139,8 +140,8 @@ export async function changePassword(input: {
 }
 
 /**
- * Deletes the workspace with everything in it. The login stays, so the
- * person can set up a new workspace.
+ * Deletes the workspace with everything in it, its CV files first. The login
+ * stays, so the person can set up a new workspace.
  */
 export async function deleteWorkspace(input: { typedName: unknown }): Promise<{ error?: string; done?: boolean }> {
   const { workspace, role } = await requireWorkspace();
@@ -149,10 +150,14 @@ export async function deleteWorkspace(input: { typedName: unknown }): Promise<{ 
     return { error: `Type ${workspace.name} exactly to confirm.` };
   }
 
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("workspaces").delete().eq("id", workspace.id).select("id");
-  if (error) return { error: SOMETHING_WENT_WRONG };
-  if (!data?.length) return { error: "Only the workspace owner can delete it." };
+  try {
+    const store = await openCvStore();
+    if (!store || store.workspaceId !== workspace.id || !(await store.deleteWorkspace())) {
+      return { error: "Only the workspace owner can delete it." };
+    }
+  } catch {
+    return { error: "Not everything could be deleted. Some CV files may be gone already. Try again to finish." };
+  }
   revalidatePath("/", "layout");
   return { done: true };
 }
