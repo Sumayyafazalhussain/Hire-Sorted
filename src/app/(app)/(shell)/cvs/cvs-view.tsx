@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDownIcon, TrashIcon, UploadIcon } from "@/components/icons";
-import { EmptyState } from "@/components/ui/bits";
+import { Badge, EmptyState } from "@/components/ui/bits";
 import { StatusDot } from "@/components/ui/brand";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
@@ -73,7 +73,7 @@ export function CvsRoute() {
 }
 
 export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean }) {
-  const { jobs, applications, library, profiles, deletePerson, restorePerson } = useStore();
+  const { invented, jobs, applications, library, profiles, deletePerson, restorePerson } = useStore();
   const toast = useToast();
   const [filters, setFilters] = useState<Filters>(defaults);
   const [sort, setSort] = useState<Sort>("newest");
@@ -87,7 +87,8 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
   // Opened by a link: open until closed. Leaving the page and coming back
   // through the menu starts the page again without it.
   const [linkDismissed, setLinkDismissed] = useState(false);
-  const showUpload = uploadOpen || (startWithUpload && !linkDismissed);
+  // Uploading isn't connected to the database yet, so it only works with invented data.
+  const showUpload = invented && (uploadOpen || (startWithUpload && !linkDismissed));
 
   // Next.js keeps this page alive after you leave it. Close pop-ups then.
   useLayoutEffect(
@@ -218,10 +219,18 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
           <h1 className="text-[30px] font-bold leading-tight">All CVs</h1>
           <p className="mt-1 text-muted">Every CV from your inbox or uploaded here, across all jobs.</p>
         </div>
-        <Button onClick={() => setUploadOpen(true)}>
-          <UploadIcon width={18} height={18} />
-          Upload CVs
-        </Button>
+        {invented ? (
+          <Button onClick={() => setUploadOpen(true)}>
+            <UploadIcon width={18} height={18} />
+            Upload CVs
+          </Button>
+        ) : (
+          <p className="flex min-h-11 items-center gap-2 text-[15px] text-muted">
+            <UploadIcon width={18} height={18} className="shrink-0" />
+            Upload CVs
+            <Badge>Coming later</Badge>
+          </p>
+        )}
       </div>
 
       {people.length === 0 ? (
@@ -229,14 +238,16 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
           title="No CVs yet."
           action={
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => setUploadOpen(true)}>Upload CVs</Button>
+              {invented ? <Button onClick={() => setUploadOpen(true)}>Upload CVs</Button> : null}
               <ButtonLink href="/inbox" variant="secondary">
                 Open inbox
               </ButtonLink>
             </div>
           }
         >
-          Import CVs from your inbox, or upload them here. Every CV you add shows up in this list.
+          {invented
+            ? "Import CVs from your inbox, or upload them here. Every CV you add shows up in this list."
+            : "Every CV from your inbox will show up in this list. Uploading CVs is coming later."}
         </EmptyState>
       ) : (
         <>
