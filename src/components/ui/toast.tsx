@@ -11,10 +11,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { CheckIcon, CloseIcon } from "@/components/icons";
+import { AlertIcon, CheckIcon, CloseIcon } from "@/components/icons";
 
 type ToastInput = {
   message: string;
+  /** Something didn't work. Shows a warning sign instead of a tick. */
+  problem?: boolean;
   /** A button in the message, such as Undo. */
   action?: { label: string; onClick: () => void };
   /** A link in the message, such as "See candidates". */
@@ -25,7 +27,7 @@ type Toast = ToastInput & { id: number };
 
 const ToastContext = createContext<((toast: ToastInput) => void) | null>(null);
 
-/** Short messages at the bottom of the screen that confirm what happened. */
+/** Short messages at the bottom of the screen that say what happened. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const nextId = useRef(1);
@@ -76,7 +78,11 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
       onBlur={() => setPaused(false)}
       className="toast-in pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-xl bg-ink py-2 pl-4 pr-2 text-[15px] text-white shadow-lg"
     >
-      <CheckIcon width={18} height={18} className="shrink-0 text-highlighter" />
+      {toast.problem ? (
+        <AlertIcon width={18} height={18} className="shrink-0 text-highlighter" />
+      ) : (
+        <CheckIcon width={18} height={18} className="shrink-0 text-highlighter" />
+      )}
       <span className="min-w-0 flex-1 py-1.5">{toast.message}</span>
       {toast.action ? (
         <button
