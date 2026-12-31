@@ -10,6 +10,17 @@ import type { ReadProblem, ReadResult } from "./read-result";
 
 export type FileRead = { result: ReadResult; problem?: undefined } | { problem: ReadProblem; result?: undefined };
 
+/** The reader itself couldn't start. That says nothing about the file. */
+export class ReaderDidNotStart extends Error {
+  readonly code: string;
+  constructor(error: unknown) {
+    super("The file reader didn't start.");
+    this.name = "ReaderDidNotStart";
+    const { code, name } = (error ?? {}) as NodeJS.ErrnoException;
+    this.code = code ?? name ?? typeof error;
+  }
+}
+
 let turn: Promise<unknown> = Promise.resolve();
 
 export function readFile(bytes: Uint8Array): Promise<FileRead> {
@@ -22,16 +33,21 @@ function readNow(bytes: Uint8Array): Promise<FileRead> {
   return new Promise((resolve, reject) => {
     const before = process.memoryUsage().rss;
     const file = new Uint8Array(bytes);
-    const thread = new Worker(new URL("./reader-thread.ts", import.meta.url), {
-      // Inside an object: Next.js adds a note of its own to what's sent here.
-      workerData: { file },
-      transferList: [file.buffer],
-      // It gets none of the app's settings or keys, and can't print anything.
-      env: {},
-      stdout: true,
-      stderr: true,
-      resourceLimits: { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 32 },
-    });
+    let thread: Worker;
+    try {
+      thread = new Worker(new URL("./reader-thread.ts", import.meta.url), {
+        // Inside an object: Next.js adds a note of its own to what's sent here.
+        workerData: { file },
+        transferList: [file.buffer],
+        // It gets none of the app's settings or keys, and can't print anything.
+        env: {},
+        stdout: true,
+        stderr: true,
+        resourceLimits: { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 32 },
+      });
+    } catch (error) {
+      return reject(new ReaderDidNotStart(error));
+    }
     const end = (answer: FileRead) => {
       clearTimeout(late);
       clearInterval(watch);
@@ -53,10 +69,9 @@ function readNow(bytes: Uint8Array): Promise<FileRead> {
     thread.once("error", (error: NodeJS.ErrnoException) => {
       if (error.code === "ERR_WORKER_OUT_OF_MEMORY") return end({ problem: "limits" });
       if (started) return end({ problem: "damaged" });
-      // The reader itself couldn't start. That says nothing about the file.
       clearTimeout(late);
       clearInterval(watch);
-      reject(new Error(`The file reader didn't start (${error.code ?? error.name}).`));
+      reject(new ReaderDidNotStart(error));
     });
     thread.once("exit", () => end({ problem: "damaged" }));
   });
