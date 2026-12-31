@@ -1,9 +1,11 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { AiKeyNotice, useAiReady } from "@/components/ai-key-notice";
 import {
+  AlertIcon,
   CheckIcon,
   CloseIcon,
   FileIcon,
@@ -17,10 +19,17 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { SearchField, SelectField } from "@/components/ui/fields";
 import { useToast } from "@/components/ui/toast";
-import { formatDaysAgo } from "@/lib/candidates";
-import { TODAY, type FileType } from "@/lib/fake-data";
+import { formatDaysAgo, formatDaysAgoInSentence } from "@/lib/candidates";
+import type { FileType, InboxDetails } from "@/lib/fake-data";
+import { askInbox } from "@/lib/inbox-api";
+import { useClock } from "@/lib/local-day";
+import { checkProblem } from "@/lib/mail/problems";
+import type { SkippedResult } from "@/lib/mail/load-emails";
 import { phoneBleed } from "@/lib/page-width";
 import { useStore, type ImportPlan, type StoredEmail } from "@/lib/store";
+import * as server from "./actions";
+import { SkippedDialog, type SkippedState } from "./skipped-dialog";
+import { useInboxCheck } from "./use-inbox-check";
 
 const dateRanges = [
   { value: "all", label: "Any time", days: Infinity },
@@ -64,9 +73,12 @@ export function InboxRoute() {
 
 export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" | "date">> }) {
   const store = useStore();
-  const { jobs, emails, workspace, applications, settings } = store;
+  const { jobs, emails, workspace, applications, settings, invented } = store;
+  /** Only for a real inbox. With invented data on, it's never checked or changed. */
+  const details = invented ? undefined : workspace.inbox.details;
   const aiReady = useAiReady();
   const toast = useToast();
+  const router = useRouter();
   const [filters, setFilters] = useState<Filters>(() => ({
     ...defaults,
     ...(initial?.job ? { job: initial.job } : {}),
@@ -76,10 +88,20 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [progress, setProgress] = useState<Progress | null>(null);
   const [result, setResult] = useState<ResultSummary | null>(null);
-  const [checking, setChecking] = useState(false);
+  const [pretending, setPretending] = useState(false);
+  const { checking, check } = useInboxCheck(details !== undefined);
+  const [skipped, setSkipped] = useState<SkippedState | null>(null);
+  const skippedAsk = useRef(0);
+  const [deleting, setDeleting] = useState(false);
   const [askJobFor, setAskJobFor] = useState<string[] | null>(null);
   const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
   const [deleteFrom, setDeleteFrom] = useState<"app" | "mailbox">("app");
+
+  function closeSkipped() {
+    // An answer that comes after closing is thrown away.
+    skippedAsk.current++;
+    setSkipped(null);
+  }
 
   // Next.js keeps this page alive after you leave it. Close pop-ups then.
   useLayoutEffect(
@@ -87,6 +109,7 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
       setAskJobFor(null);
       setDeleteIds(null);
       setFiltersOpen(false);
+      closeSkipped();
     },
     [],
   );
@@ -125,7 +148,7 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
         {
           key: "strong",
           title: "Strong match",
-          help: "The subject or file name has the job title or code.",
+          help: "The email or its file name has the job title or code.",
           items: filtered.filter((e) => e.jobId === chosenJob.id),
         },
         {
@@ -167,13 +190,62 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
   }, [selectedShown.length, allSelected]);
 
   // Deleting only removes emails. Candidates imported from them stay.
-  const canTrash = settings.mailboxDelete && workspace.inbox.mode === "connected";
+  const canTrash = !details && settings.mailboxDelete && workspace.inbox.mode === "connected";
 
   // Always ask first. "HireSorted only" is picked first when Trash is on too.
   function requestDelete(ids: string[]) {
     if (ids.length === 0 || progress) return;
     setDeleteFrom("app");
     setDeleteIds(ids);
+  }
+
+  async function checkNow() {
+    if (!details) {
+      setPretending(true);
+      setTimeout(() => {
+        setPretending(false);
+        toast({ message: "No new emails since the last check." });
+      }, 900);
+      return;
+    }
+    const { added, error } = await check();
+    if (error) return toast({ message: error, problem: true });
+    toast({ message: added ? `${added} new ${added === 1 ? "email" : "emails"} added.` : "No new emails since the last check." });
+  }
+
+  async function lookAtSkipped() {
+    const ask = ++skippedAsk.current;
+    setSkipped("loading");
+    const result = await askInbox<SkippedResult>("skipped");
+    if (ask === skippedAsk.current) setSkipped(result);
+    // Reading them also corrects the number.
+    router.refresh();
+  }
+
+  /** Changes real emails on the server. Says what went wrong, if anything. */
+  async function change(action: (ids: string[]) => Promise<server.InboxChangeResult>, ids: string[]) {
+    let error: string | undefined;
+    try {
+      error = (await action(ids)).error;
+    } catch {
+      error = "That didn’t work, so nothing changed. Try again in a minute.";
+    }
+    if (error) toast({ message: error, problem: true });
+    return !error;
+  }
+
+  async function deleteRealEmails(ids: string[]) {
+    setDeleting(true);
+    const done = await change(server.removeEmails, ids);
+    setDeleting(false);
+    setDeleteIds(null);
+    if (!done) return;
+    setSelected(new Set());
+    const one = ids.length === 1;
+    toast({
+      message: `${one ? "Email" : `${ids.length} emails`} removed from HireSorted. ${one ? "It’s" : "They’re"} still in ${workspace.inbox.email}.`,
+      action: { label: "Undo", onClick: () => void change(server.restoreEmails, ids) },
+    });
   }
 
   function deleteEmails(ids: string[], fromMailbox: boolean) {
@@ -264,28 +336,26 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
         <div className="min-w-0">
           <h1 className="text-[30px] font-bold leading-tight">Inbox</h1>
           <p className="mt-1 text-muted">
-            <span className="font-bold text-ink">{workspace.inbox.email}</span>. A CV is read only
-            when you import it.
+            <span className="wrap-anywhere font-bold text-ink">{workspace.inbox.email}</span>.{" "}
+            {details
+              ? "Only emails that look like job applications are listed. Your mailbox isn’t changed."
+              : "A CV is read only when you import it."}
           </p>
         </div>
         <Button
           variant="secondary"
-          busy={checking}
+          busy={checking || pretending}
           busyLabel="Checking…"
-          onClick={() => {
-            setChecking(true);
-            setTimeout(() => {
-              setChecking(false);
-              toast({ message: "No new emails since the last check." });
-            }, 900);
-          }}
+          onClick={checkNow}
         >
           <RefreshIcon width={18} height={18} />
           Check for new emails
         </Button>
       </div>
 
-      {aiReady ? null : (
+      {details ? <CheckStatus details={details} checking={checking} onLook={lookAtSkipped} /> : null}
+
+      {aiReady || details ? null : (
         <AiKeyNotice>No AI key is added, so CVs can’t be read, scored or imported.</AiKeyNotice>
       )}
 
@@ -354,7 +424,10 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
           <p role="status" className="text-[15px] text-muted">
             {filtered.length} {filtered.length === 1 ? "email" : "emails"}
             {chosenJob ? ` for ${chosenJob.title}` : ""}
-            {canImport.length !== filtered.length ? `, ${canImport.length} with a CV to import` : ""}.
+            {canImport.length !== filtered.length
+              ? `, ${canImport.length} with a ${details ? "file" : "CV to import"}`
+              : ""}
+            .
           </p>
           {anyFilter ? (
             <Button variant="quiet" size="sm" onClick={() => setFilters(defaults)}>
@@ -378,7 +451,15 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
 
       {filtered.length === 0 ? (
         <EmptyState
-          title={anyFilter ? "No emails match these filters." : "No emails waiting."}
+          title={
+            anyFilter
+              ? "No emails match these filters."
+              : !details
+                ? "No emails waiting."
+                : checking || (!details.lastCheckedAt && !details.problem)
+                  ? "Looking for job applications…"
+                  : "No job applications here."
+          }
           action={
             anyFilter ? (
               <Button variant="secondary" onClick={() => setFilters(defaults)}>
@@ -389,7 +470,9 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
         >
           {anyFilter
             ? "Try a longer date range, or choose “All emails” under Imported."
-            : "Every CV in the inbox has been imported. New emails show up here."}
+            : details
+              ? "Emails with a CV, or with an open job’s title or code in the subject, show up here."
+              : "Every CV in the inbox has been imported. New emails show up here."}
         </EmptyState>
       ) : (
         <div className="flex flex-col gap-3">
@@ -418,21 +501,34 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
                 <TrashIcon width={16} height={16} />
                 Delete{selectedShown.length ? ` (${selectedShown.length})` : ""}
               </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={canImport.length === 0 || Boolean(progress) || !aiReady}
-                onClick={() => startImport(canImport.map((e) => e.id))}
-              >
-                Import all filtered ({canImport.length})
-              </Button>
-              <Button
-                size="sm"
-                disabled={selectedImportable.length === 0 || Boolean(progress) || !aiReady}
-                onClick={() => startImport(selectedImportable.map((e) => e.id))}
-              >
-                Import selected{selectedImportable.length ? ` (${selectedImportable.length})` : ""}
-              </Button>
+              {details ? (
+                <span className="flex items-center gap-2">
+                  <Button size="sm" disabled aria-describedby="import-later">
+                    Import
+                  </Button>
+                  <span id="import-later">
+                    <Badge>Coming later</Badge>
+                  </span>
+                </span>
+              ) : (
+                <>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={canImport.length === 0 || Boolean(progress) || !aiReady}
+                    onClick={() => startImport(canImport.map((e) => e.id))}
+                  >
+                    Import all filtered ({canImport.length})
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={selectedImportable.length === 0 || Boolean(progress) || !aiReady}
+                    onClick={() => startImport(selectedImportable.map((e) => e.id))}
+                  >
+                    Import selected{selectedImportable.length ? ` (${selectedImportable.length})` : ""}
+                  </Button>
+                </>
+              )}
             </div>
           </div>
 
@@ -487,15 +583,66 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
         emails={deleteIds ? emails.filter((e) => deleteIds.includes(e.id)) : null}
         mailbox={workspace.inbox.email}
         canTrash={canTrash}
+        trashLater={Boolean(details)}
         from={deleteFrom}
         onFromChange={setDeleteFrom}
         onClose={() => setDeleteIds(null)}
+        busy={deleting}
         onDelete={() => {
           const ids = deleteIds ?? [];
+          if (details) return void deleteRealEmails(ids);
           setDeleteIds(null);
           deleteEmails(ids, canTrash && deleteFrom === "mailbox");
         }}
       />
+
+      <SkippedDialog state={skipped} onClose={closeSkipped} />
+    </div>
+  );
+}
+
+const linkButton = "font-bold text-pen underline decoration-pen/40 underline-offset-2 hover:decoration-pen";
+
+/** When the real inbox was last checked, and anything that wasn't read or added. */
+function CheckStatus({ details, checking, onLook }: { details: InboxDetails; checking: boolean; onLook: () => void }) {
+  const { today } = useStore();
+  const clock = useClock(details.lastCheckedAt ?? today.toISOString());
+  const { lastCheckedAt, problem, checkedBackTo, skippedFiles, hiddenEmails } = details;
+  const day = (iso: string) => formatDaysAgo(clock.daysAgo(iso), clock.today);
+  return (
+    <div className="-mt-2 flex flex-col gap-1.5 text-[15px] text-muted">
+      {problem && !checking ? (
+        <p role="alert" className="flex items-start gap-2 text-danger">
+          <AlertIcon width={18} height={18} className="mt-0.5 shrink-0" />
+          <span>
+            {checkProblem(problem)}{" "}
+            {problem === "no-answer" || problem === "broken" || problem === "ours" ? null : (
+              <Link href="/settings?section=email" className={linkButton}>
+                Open Settings
+              </Link>
+            )}
+          </span>
+        </p>
+      ) : null}
+      <p role="status">
+        {checking
+          ? lastCheckedAt
+            ? "Checking for new emails. You can keep working."
+            : "Reading the last 90 days. The first time can take a minute. You can keep working."
+          : lastCheckedAt
+            ? `Last checked ${formatDaysAgoInSentence(clock.daysAgo(lastCheckedAt), clock.today)} at ${clock.time(lastCheckedAt)}.`
+            : "Not checked yet."}
+        {checkedBackTo ? ` Checked back to ${day(checkedBackTo)}. Older emails weren’t read.` : ""}
+        {hiddenEmails ? ` The newest 1,000 are shown, and ${hiddenEmails} older ${hiddenEmails === 1 ? "one isn’t" : "ones aren’t"}.` : ""}
+      </p>
+      {skippedFiles > 0 ? (
+        <p>
+          {skippedFiles === 1 ? "1 email with a file wasn’t added." : `${skippedFiles} emails with files weren’t added.`}{" "}
+          <button type="button" onClick={onLook} className={linkButton}>
+            Look at {skippedFiles === 1 ? "it" : "them"}
+          </button>
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -515,7 +662,8 @@ function EmailRow({
   deleteDisabled: boolean;
   jobCode?: string;
 }) {
-  const when = email.daysAgo === 0 ? email.time : formatDaysAgo(email.daysAgo, TODAY);
+  const { today } = useStore();
+  const when = email.daysAgo === 0 ? email.time : formatDaysAgo(email.daysAgo, today);
   return (
     <li
       className={`flex gap-3 px-3 py-3 transition-colors sm:px-4 ${selected ? "bg-pen-tint/50" : "hover:bg-mist"}`}
@@ -532,16 +680,18 @@ function EmailRow({
       <div className="flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5" onClick={onToggle}>
         <div className="flex items-baseline justify-between gap-3">
           <p className="min-w-0 truncate">
-            <span className="font-bold">{email.from.name}</span>
-            <span className="ml-2 hidden text-sm text-muted sm:inline">{email.from.email}</span>
+            <bdi className="font-bold">{email.from.name}</bdi>
+            <bdi className="ml-2 hidden text-sm text-muted sm:inline">{email.from.email}</bdi>
           </p>
           <span className="shrink-0 text-sm tabular-nums text-muted">{when}</span>
         </div>
-        <p className="text-[15px] text-ink-soft">{email.subject}</p>
+        <p dir="auto" className="wrap-anywhere text-[15px] text-ink-soft">
+          {email.subject}
+        </p>
         <div className="flex flex-wrap items-center gap-1.5">
-          {email.attachments.map((file) => (
+          {email.attachments.map((file, i) => (
             <span
-              key={file.name}
+              key={i}
               className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-line px-2 py-0.5 text-[13px] text-ink-soft"
             >
               {file.type === "image" ? (
@@ -549,7 +699,7 @@ function EmailRow({
               ) : (
                 <FileIcon width={14} height={14} className="shrink-0" />
               )}
-              <span className="truncate">{file.name}</span>
+              <bdi className="truncate">{file.name}</bdi>
             </span>
           ))}
           {email.problem === "link" ? (
@@ -562,11 +712,15 @@ function EmailRow({
           ) : null}
           {email.scanned && !email.imported ? <Badge>Scanned. Text recognition is used</Badge> : null}
           {email.duplicateOf && !email.imported ? <Badge tone="info">Already a candidate</Badge> : null}
-          {email.match === "possible" && !email.imported && !jobCode ? <Badge>No job in the subject</Badge> : null}
+          {email.match === "possible" && !email.imported && !jobCode ? <Badge>No clear job</Badge> : null}
           <Outcome email={email} />
         </div>
         {email.problem === "link" ? (
-          <p className="text-sm text-muted">Open the link in your email, download the CV and upload it.</p>
+          <p className="text-sm text-muted">
+            {email.receivedAt
+              ? "Open this email in your mailbox to see the CV. HireSorted doesn’t open links."
+              : "Open the link in your email, download the CV and upload it."}
+          </p>
         ) : null}
       </div>
       <button
@@ -588,8 +742,10 @@ function DeleteEmailsDialog({
   emails,
   mailbox,
   canTrash,
+  trashLater,
   from,
   onFromChange,
+  busy,
   onClose,
   onDelete,
 }: {
@@ -597,8 +753,11 @@ function DeleteEmailsDialog({
   mailbox: string;
   /** Off: the email can only leave HireSorted, so there is nothing to choose. */
   canTrash: boolean;
+  /** Real inbox: say that Trash comes later. */
+  trashLater: boolean;
   from: "app" | "mailbox";
   onFromChange: (from: "app" | "mailbox") => void;
+  busy: boolean;
   onClose: () => void;
   onDelete: () => void;
 }) {
@@ -629,13 +788,19 @@ function DeleteEmailsDialog({
       onClose={onClose}
       compact
       title={one ? "Delete this email?" : `Delete ${count} emails?`}
-      description={one && emails ? `From ${emails[0].from.name}: ${emails[0].subject}` : undefined}
+      description={
+        one && emails ? (
+          <span className="wrap-anywhere">
+            From <bdi>{emails[0].from.name}</bdi>: <bdi>{emails[0].subject}</bdi>
+          </span>
+        ) : undefined
+      }
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="danger" onClick={onDelete}>
+          <Button variant="danger" onClick={onDelete} busy={busy} busyLabel="Removing…">
             {canTrash && from === "mailbox" ? "Move to Trash" : "Remove from HireSorted"}
           </Button>
         </>
@@ -671,6 +836,7 @@ function DeleteEmailsDialog({
           <p>
             {one ? "It’s" : "They’re"} removed from HireSorted only. {one ? "It stays" : "They stay"} in{" "}
             <span className="wrap-break-word">{mailbox}</span>.
+            {trashLater ? " Moving emails to its Trash is coming later." : ""}
           </p>
         )}
         {imported ? (
