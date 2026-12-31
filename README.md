@@ -15,7 +15,17 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:3000 and sign up. The "Invented data" switch at the bottom of the menu fills every screen with invented people. It works only on your own computer, and resets when the page is reloaded.
+Then open http://localhost:3000 and sign up. The "Invented data" switch at the bottom of the menu fills every screen with invented people. It works on your own computer and in a demo (see below). Changes to the invented data are gone when the page is reloaded.
+
+## Show it to someone
+
+A copy on Vercel can have the "Invented data" switch too. Add this to its environment variables, then deploy again:
+
+```bash
+NEXT_PUBLIC_DEMO=on
+```
+
+It isn't a secret. It only brings back the switch: importing and opening real CVs stay off until a virus scanner is connected. Settings are real, also with the switch on: a new name or password is saved, and "Delete workspace" really deletes it. Remove it, and deploy again, before customers use the app.
 
 ## Keys
 
