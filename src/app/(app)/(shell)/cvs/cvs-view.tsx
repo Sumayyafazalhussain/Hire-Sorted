@@ -1,20 +1,26 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ImportPanel, NoScannerNote } from "@/components/import-panel";
+import { useImports } from "@/components/imports";
 import { ChevronDownIcon, TrashIcon, UploadIcon } from "@/components/icons";
-import { Badge, EmptyState } from "@/components/ui/bits";
+import { EmptyState } from "@/components/ui/bits";
 import { StatusDot } from "@/components/ui/brand";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { SearchField, SelectField } from "@/components/ui/fields";
+import { FieldError, SearchField, SelectField } from "@/components/ui/fields";
 import { useToast } from "@/components/ui/toast";
 import { formatDaysAgo, statusLabels, yearsText } from "@/lib/candidates";
-import { TODAY, educationLabels, type CandidateStatus, type EducationLevel, type Job } from "@/lib/fake-data";
+import type { PeopleStart, RealPerson } from "@/lib/cvs";
+import { educationLabels, type CandidateStatus, type EducationLevel, type Job } from "@/lib/fake-data";
+import { askCvs } from "@/lib/inbox-api";
+import { useClock, type Clock } from "@/lib/local-day";
 import { phoneBleed } from "@/lib/page-width";
-import { peopleFrom, type Person } from "@/lib/people";
+import { peopleFrom, type ListedPerson, type Person } from "@/lib/people";
 import { useStore, type DeletedPerson } from "@/lib/store";
 import { PersonDialog } from "./person-dialog";
+import { RealCells, RealPersonDialog } from "./real-person";
 import { UploadDialog } from "./upload-dialog";
 
 const experienceRanges = [
@@ -64,46 +70,95 @@ const defaults: Filters = {
 const PAGE = 20;
 const columns = "xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.25fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_5.5rem]";
 const statuses = Object.keys(statusLabels) as CandidateStatus[];
+/** How many people one request deletes, with all their files. */
+const DELETE_AT_ONCE = 50;
 
-/** Opens the upload window straight away when the address asks for it. */
-export function CvsRoute() {
-  const params = useSearchParams();
-  const upload = params.get("upload") === "1";
-  return <CvsView key={upload ? "upload" : "list"} startWithUpload={upload} />;
+/** Someone in the list: invented, or real with their files. */
+type Shown = ListedPerson & ({ invented: Person; real?: undefined } | { invented?: undefined; real: RealPerson });
+
+function shownInvented(p: Person): Shown {
+  return { ...p, invented: p };
 }
 
-export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean }) {
-  const { invented, jobs, applications, library, profiles, deletePerson, restorePerson } = useStore();
+function shownReal(p: RealPerson, clock: Clock): Shown {
+  return { id: p.id, name: p.name, email: p.email, importedDaysAgo: clock.daysAgo(p.addedAt), cvCount: p.files.length, applications: p.applications, real: p };
+}
+
+/** What the search looks through. */
+function searchText({ name, email, invented, real }: Shown): string {
+  const more = invented
+    ? [invented.currentRole, invented.profile.file.name, ...invented.profile.skills]
+    : // A phone number is also found when it's typed without spaces.
+      [real.phone ?? "", (real.phone ?? "").replace(/\D/g, ""), ...real.files.map((f) => f.name)];
+  return [name, email ?? "", ...more].join(" ").toLowerCase();
+}
+
+/** Opens the upload window, one job or one person straight away when the address asks for it. */
+export function CvsRoute({ start }: { start: PeopleStart | null }) {
+  const params = useSearchParams();
+  const upload = params.get("upload") === "1";
+  const job = params.get("job") ?? undefined;
+  const person = params.get("person") ?? undefined;
+  return <CvsView key={`${upload}-${job}-${person}`} start={start} startWithUpload={upload} job={job} person={person} />;
+}
+
+export function CvsView({
+  start,
+  startWithUpload = false,
+  job: startJob,
+  person: startPerson,
+}: {
+  /** The real people. Null when invented data is on. */
+  start: PeopleStart | null;
+  startWithUpload?: boolean;
+  job?: string;
+  person?: string;
+}) {
+  const { invented, today, workspace, jobs, applications, library, profiles, deletePerson, restorePerson } = useStore();
+  const { canImport } = useImports();
+  const router = useRouter();
+  const clock = useClock(start?.loadedAt ?? "2026-12-30T00:00:00Z");
+  const day = clock.today.getTime();
   const toast = useToast();
-  const [filters, setFilters] = useState<Filters>(defaults);
+  const [filters, setFilters] = useState<Filters>(() => ({ ...defaults, ...(jobs.some((j) => j.id === startJob) && startJob ? { job: startJob } : {}) }));
   const [sort, setSort] = useState<Sort>("newest");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [limit, setLimit] = useState(PAGE);
-  const [openEmail, setOpenEmail] = useState<string | null>(null);
+  const [chosenId, setOpenId] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
-  // Chosen people, by email address, and the ones waiting for "Delete?".
+  // Chosen people, and the ones waiting for "Delete?".
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [toDelete, setToDelete] = useState<Person[] | null>(null);
+  const [toDelete, setToDelete] = useState<Shown[] | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string>();
   // Opened by a link: open until closed. Leaving the page and coming back
   // through the menu starts the page again without it.
   const [linkDismissed, setLinkDismissed] = useState(false);
-  // Uploading isn't connected to the database yet, so it only works with invented data.
-  const showUpload = invented && (uploadOpen || (startWithUpload && !linkDismissed));
+  const openId = chosenId ?? (linkDismissed ? null : (startPerson ?? null));
+  const uploadOn = invented || canImport;
+  const showUpload = uploadOn && (uploadOpen || (startWithUpload && !linkDismissed));
 
   // Next.js keeps this page alive after you leave it. Close pop-ups then.
   useLayoutEffect(
     () => () => {
-      setOpenEmail(null);
+      setOpenId(null);
       setUploadOpen(false);
       setFiltersOpen(false);
       setToDelete(null);
+      setDeleteError(undefined);
     },
     [],
   );
 
-  const people = useMemo(() => peopleFrom(applications, library, profiles, jobs), [applications, library, profiles, jobs]);
+  const realPeople = start?.people;
+  const people = useMemo<Shown[]>(
+    () => (invented || !realPeople ? peopleFrom(applications, library, profiles, jobs).map(shownInvented) : realPeople.map((p) => shownReal(p, clock))),
+    // The clock's functions only change with the day.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [invented, realPeople, applications, library, profiles, jobs, day],
+  );
   const jobById = new Map(jobs.map((j) => [j.id, j]));
-  const cities = [...new Set(people.map((p) => p.city))].sort();
+  const cities = [...new Set(people.flatMap((p) => p.invented?.city ?? []))].sort();
   const words = filters.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const expTest = experienceRanges.find((r) => r.value === filters.experience)?.test ?? (() => true);
   const days = dateRanges.find((r) => r.value === filters.date)?.days ?? Infinity;
@@ -112,7 +167,7 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
   const shown = people
     .filter((p) => {
       if (words.length) {
-        const text = [p.name, p.currentRole, p.email, p.profile.file.name, ...p.profile.skills].join(" ").toLowerCase();
+        const text = searchText(p);
         if (!words.every((w) => text.includes(w))) return false;
       }
       if (filters.job === "none" && p.applications.length > 0) return false;
@@ -122,51 +177,90 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
           : p.applications.filter((a) => a.jobId === filters.job);
       if (filters.job !== "any" && filters.job !== "none" && forJob.length === 0) return false;
       if (filters.status !== "any" && !forJob.some((a) => a.status === filters.status)) return false;
-      if (!expTest(p.years)) return false;
-      if (filters.city !== "any" && p.city !== filters.city) return false;
-      if (filters.education !== "any" && p.profile.level !== filters.education) return false;
+      // The AI reads these three from the CV, so they only work with invented data for now.
+      if (p.invented) {
+        if (!expTest(p.invented.years)) return false;
+        if (filters.city !== "any" && p.invented.city !== filters.city) return false;
+        if (filters.education !== "any" && p.invented.profile.level !== filters.education) return false;
+      }
       if (p.importedDaysAgo >= days) return false;
       return true;
     })
     .sort((a, b) => {
       if (sort === "name") return a.name.localeCompare(b.name);
-      if (sort === "experience") return b.years - a.years || a.name.localeCompare(b.name);
+      if (sort === "experience" && a.invented && b.invented) return b.invented.years - a.invented.years || a.name.localeCompare(b.name);
+      if (a.real && b.real) return b.real.addedAt.localeCompare(a.real.addedAt) || a.name.localeCompare(b.name);
       return a.importedDaysAgo - b.importedDaysAgo || a.name.localeCompare(b.name);
     });
 
   const visible = shown.slice(0, limit);
   const activeKeys = (Object.keys(defaults) as (keyof Filters)[]).filter((k) => k !== "query" && filters[k] !== defaults[k]);
   const anyFilter = activeKeys.length > 0 || words.length > 0;
-  const openPerson = people.find((p) => p.email === openEmail);
+  const openPerson = people.find((p) => p.id === openId);
 
   // Select all chooses everyone the filters show, not only the first page.
-  const selectedShown = shown.filter((p) => selected.has(p.email));
+  const selectedShown = shown.filter((p) => selected.has(p.id));
   const allSelected = shown.length > 0 && selectedShown.length === shown.length;
+  // Two clicks in the same instant both come before `deleting` is set.
+  const deleteSent = useRef(false);
   const selectAllRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (selectAllRef.current) selectAllRef.current.indeterminate = selectedShown.length > 0 && !allSelected;
   }, [selectedShown.length, allSelected]);
 
-  function toggle(email: string) {
+  function toggle(id: string) {
     setSelected((s) => {
       const next = new Set(s);
-      if (next.has(email)) next.delete(email);
-      else next.add(email);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   }
 
-  function remove(list: Person[]) {
-    const deleted: { email: string; snapshot: DeletedPerson }[] = list.map((p) => ({
-      email: p.email,
-      snapshot: deletePerson(p.email),
-    }));
-    setToDelete(null);
+  function unselect(list: Shown[]) {
     setSelected((s) => {
       const next = new Set(s);
-      for (const p of list) next.delete(p.email);
+      for (const p of list) next.delete(p.id);
       return next;
     });
+  }
+
+  function askToDelete(list: Shown[] | null) {
+    if (deleting) return;
+    setDeleteError(undefined);
+    setToDelete(list);
+  }
+
+  /** Real people are gone for good, with their files, so there's no Undo. */
+  async function removeReal(list: Shown[]) {
+    if (deleteSent.current) return;
+    deleteSent.current = true;
+    setDeleting(true);
+    setDeleteError(undefined);
+    let error: string | undefined;
+    for (let i = 0; i < list.length && !error; i += DELETE_AT_ONCE) {
+      const result = await askCvs<{ deleted: number }>("delete", { people: list.slice(i, i + DELETE_AT_ONCE).map((p) => p.id) });
+      if (result.deleted === undefined) error = result.error ?? "That didn’t work. Try again in a minute.";
+    }
+    deleteSent.current = false;
+    setDeleting(false);
+    router.refresh();
+    // The question stays open, so they can try again.
+    if (error) return setDeleteError(error);
+    setToDelete(null);
+    closePerson();
+    unselect(list);
+    toast({ message: list.length === 1 ? `${list[0].name} deleted for good.` : `${list.length} candidates deleted for good.` });
+  }
+
+  function remove(list: Shown[]) {
+    if (!invented) return void removeReal(list);
+    const deleted: { email: string; snapshot: DeletedPerson }[] = list.map((p) => ({
+      email: p.id,
+      snapshot: deletePerson(p.id),
+    }));
+    setToDelete(null);
+    unselect(list);
     toast({
       message: list.length === 1 ? `${list[0].name} deleted.` : `${list.length} candidates deleted.`,
       action: {
@@ -184,6 +278,13 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
   function clearAll() {
     setFilters(defaults);
     setLimit(PAGE);
+  }
+
+  function closePerson() {
+    setOpenId(null);
+    if (!startPerson || linkDismissed) return;
+    setLinkDismissed(true);
+    window.history.replaceState(null, "", "/cvs");
   }
 
   function closeUpload() {
@@ -219,35 +320,28 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
           <h1 className="text-[30px] font-bold leading-tight">All CVs</h1>
           <p className="mt-1 text-muted">Every CV from your inbox or uploaded here, across all jobs.</p>
         </div>
-        {invented ? (
-          <Button onClick={() => setUploadOpen(true)}>
-            <UploadIcon width={18} height={18} />
-            Upload CVs
-          </Button>
-        ) : (
-          <p className="flex min-h-11 items-center gap-2 text-[15px] text-muted">
-            <UploadIcon width={18} height={18} className="shrink-0" />
-            Upload CVs
-            <Badge>Coming later</Badge>
-          </p>
-        )}
+        <Button onClick={() => setUploadOpen(true)} disabled={!uploadOn}>
+          <UploadIcon width={18} height={18} />
+          Upload CVs
+        </Button>
       </div>
+
+      {uploadOn ? null : <NoScannerNote />}
+      <ImportPanel />
 
       {people.length === 0 ? (
         <EmptyState
           title="No CVs yet."
           action={
             <div className="flex flex-wrap gap-2">
-              {invented ? <Button onClick={() => setUploadOpen(true)}>Upload CVs</Button> : null}
+              {uploadOn ? <Button onClick={() => setUploadOpen(true)}>Upload CVs</Button> : null}
               <ButtonLink href="/inbox" variant="secondary">
                 Open inbox
               </ButtonLink>
             </div>
           }
         >
-          {invented
-            ? "Import CVs from your inbox, or upload them here. Every CV you add shows up in this list."
-            : "Every CV from your inbox will show up in this list. Uploading CVs is coming later."}
+          Import CVs from your inbox, or upload them here. Every CV you add shows up in this list.
         </EmptyState>
       ) : (
         <>
@@ -256,7 +350,7 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
             <div className="flex gap-2 lg:hidden">
               <SearchField
                 label="Search"
-                placeholder="Name, job title or skill"
+                placeholder={invented ? "Name, job title or skill" : "Name, email, phone or file"}
                 value={filters.query}
                 onValueChange={(v) => set("query", v)}
                 className="flex-1"
@@ -271,11 +365,11 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
               </Button>
             </div>
             <div
-              className={`${filtersOpen ? "grid" : "hidden"} toast-in grid-cols-2 gap-3 rounded-2xl border border-line bg-paper p-4 lg:grid lg:animate-none lg:grid-cols-4 lg:border-0 lg:bg-transparent lg:p-0`}
+              className={`${filtersOpen ? "toast-in grid" : "hidden"} grid-cols-2 gap-3 rounded-2xl border border-line bg-paper p-4 lg:grid lg:grid-cols-4 lg:border-0 lg:bg-transparent lg:p-0`}
             >
               <SearchField
                 label="Search"
-                placeholder="Name, job title or skill"
+                placeholder={invented ? "Name, job title or skill" : "Name, email, phone or file"}
                 value={filters.query}
                 onValueChange={(v) => set("query", v)}
                 className="hidden lg:col-span-2 lg:flex"
@@ -293,27 +387,33 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
                   </option>
                 ))}
               </SelectField>
-              <SelectField label="Experience" value={filters.experience} onChange={(e) => set("experience", e.target.value as Filters["experience"])}>
-                {experienceRanges.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
-                  </option>
-                ))}
-              </SelectField>
-              <SelectField label="City" value={filters.city} onChange={(e) => set("city", e.target.value)}>
-                <option value="any">Any city</option>
-                {cities.map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </SelectField>
-              <SelectField label="Education" value={filters.education} onChange={(e) => set("education", e.target.value as Filters["education"])}>
-                <option value="any">Any education</option>
-                {(Object.keys(educationLabels) as EducationLevel[]).map((l) => (
-                  <option key={l} value={l}>
-                    {educationLabels[l]}
-                  </option>
-                ))}
-              </SelectField>
+              {invented ? (
+                <>
+                  <SelectField label="Experience" value={filters.experience} onChange={(e) => set("experience", e.target.value as Filters["experience"])}>
+                    {experienceRanges.map((r) => (
+                      <option key={r.value} value={r.value}>
+                        {r.label}
+                      </option>
+                    ))}
+                  </SelectField>
+                  <SelectField label="City" value={filters.city} onChange={(e) => set("city", e.target.value)}>
+                    <option value="any">Any city</option>
+                    {cities.map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </SelectField>
+                  <SelectField label="Education" value={filters.education} onChange={(e) => set("education", e.target.value as Filters["education"])}>
+                    <option value="any">Any education</option>
+                    {(Object.keys(educationLabels) as EducationLevel[]).map((l) => (
+                      <option key={l} value={l}>
+                        {educationLabels[l]}
+                      </option>
+                    ))}
+                  </SelectField>
+                </>
+              ) : (
+                <LaterFilters />
+              )}
               <SelectField label="Added" value={filters.date} onChange={(e) => set("date", e.target.value as Filters["date"])}>
                 {dateRanges.map((r) => (
                   <option key={r.value} value={r.value}>
@@ -347,9 +447,7 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
             <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
               <div className="flex flex-wrap items-center gap-x-2">
                 <p role="status" className="text-[15px] text-muted">
-                  {shown.length === people.length
-                    ? `${people.length} ${people.length === 1 ? "CV" : "CVs"}`
-                    : `Showing ${shown.length} of ${people.length} CVs`}
+                  {countText(shown, people)}
                 </p>
                 {anyFilter ? (
                   <Button variant="quiet" size="sm" onClick={clearAll}>
@@ -365,7 +463,7 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
                     onChange={(e) => setSort(e.target.value as Sort)}
                     className="min-h-10 appearance-none rounded-[10px] border border-line-strong bg-paper pl-3 pr-9 text-[15px] text-ink transition-colors hover:border-pencil focus-visible:outline-offset-0"
                   >
-                    {sorts.map((s) => (
+                    {sorts.filter((s) => invented || s.value !== "experience").map((s) => (
                       <option key={s.value} value={s.value}>
                         {s.label}
                       </option>
@@ -404,7 +502,7 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
                     type="checkbox"
                     className="size-[18px]"
                     checked={allSelected}
-                    onChange={() => setSelected(allSelected ? new Set() : new Set(shown.map((p) => p.email)))}
+                    onChange={() => setSelected(allSelected ? new Set() : new Set(shown.map((p) => p.id)))}
                   />
                   {selectedShown.length ? `${selectedShown.length} selected` : `Select all ${shown.length}`}
                 </label>
@@ -413,7 +511,7 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
                   variant="danger"
                   className="ml-auto"
                   disabled={selectedShown.length === 0}
-                  onClick={() => setToDelete(selectedShown)}
+                  onClick={() => askToDelete(selectedShown)}
                 >
                   <TrashIcon width={16} height={16} />
                   Delete{selectedShown.length ? ` (${selectedShown.length})` : ""}
@@ -427,8 +525,8 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
                   <span className="w-11 shrink-0" />
                   <span className={`grid flex-1 gap-4 ${columns}`}>
                     <span>Candidate</span>
-                    <span>Experience and education</span>
-                    <span>Skills</span>
+                    <span>{invented ? "Experience and education" : "Email and phone"}</span>
+                    <span>{invented ? "Skills" : "CV files"}</span>
                     <span>Jobs</span>
                     <span>Added</span>
                   </span>
@@ -437,15 +535,18 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
                 <ul className="divide-y divide-line-soft">
                   {visible.map((p) => (
                     <PersonRow
-                      key={p.email}
-                      person={p}
-                      jobById={jobById}
-                      words={words}
-                      selected={selected.has(p.email)}
-                      onToggle={() => toggle(p.email)}
-                      onOpen={() => setOpenEmail(p.email)}
-                      onDelete={() => setToDelete([p])}
-                    />
+                      key={p.id}
+                      name={p.name}
+                      selected={selected.has(p.id)}
+                      onToggle={() => toggle(p.id)}
+                      onDelete={() => askToDelete([p])}
+                    >
+                      {p.real ? (
+                        <RealCells person={p.real} jobById={jobById} added={formatDaysAgo(p.importedDaysAgo, today)} onOpen={() => setOpenId(p.id)} />
+                      ) : (
+                        <InventedCells person={p.invented} jobById={jobById} words={words} added={formatDaysAgo(p.importedDaysAgo, today)} onOpen={() => setOpenId(p.id)} />
+                      )}
+                    </PersonRow>
                   ))}
                 </ul>
               </div>
@@ -454,12 +555,25 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
                   Show {Math.min(PAGE, shown.length - visible.length)} more
                 </Button>
               ) : null}
+              {start?.hidden ? (
+                <p className="text-sm text-muted">
+                  The {people.length.toLocaleString("en")} people with the newest CVs are shown. {start.hidden.toLocaleString("en")} older{" "}
+                  {start.hidden === 1 ? "one isn’t" : "ones aren’t"}.
+                </p>
+              ) : null}
             </div>
           )}
         </>
       )}
 
-      <PersonDialog person={openPerson} onClose={() => setOpenEmail(null)} />
+      <PersonDialog person={openPerson?.invented} onClose={closePerson} />
+      <RealPersonDialog
+        person={openPerson?.real}
+        clock={clock}
+        onClose={closePerson}
+        onOpenOther={setOpenId}
+        onDelete={() => openPerson && askToDelete([openPerson])}
+      />
       <ConfirmDialog
         open={toDelete !== null}
         title={
@@ -467,16 +581,35 @@ export function CvsView({ startWithUpload = false }: { startWithUpload?: boolean
         }
         confirmLabel={toDelete?.length === 1 ? "Delete candidate" : `Delete ${toDelete?.length ?? 0} candidates`}
         danger
+        busy={deleting}
         onConfirm={() => toDelete && remove(toDelete)}
-        onCancel={() => setToDelete(null)}
+        onCancel={() => askToDelete(null)}
       >
         {toDelete && toDelete.length > 1 ? <p className="font-bold text-ink">{namesList(toDelete)}</p> : null}
-        <p>
-          {toDelete?.length === 1
-            ? "Their CVs, the details read from them, their scores and statuses for every job, and the list of emails sent to them are deleted."
-            : "Their CVs, the details read from them, their scores and statuses for every job, and the lists of emails sent to them are deleted."}
-        </p>
-        <p>The original emails stay in your inbox.</p>
+        {invented ? (
+          <>
+            <p>
+              {toDelete?.length === 1
+                ? "Their CVs, the details read from them, their scores and statuses for every job, and the list of emails sent to them are deleted."
+                : "Their CVs, the details read from them, their scores and statuses for every job, and the lists of emails sent to them are deleted."}
+            </p>
+            <p>The original emails stay in your inbox.</p>
+          </>
+        ) : (
+          <>
+            <p>
+              Their CV files, the text read from them and their place in every job are deleted. Their emails leave the Inbox
+              here too, and don’t come back. <strong className="text-ink">This can’t be undone.</strong>
+            </p>
+            <p>
+              The original emails stay in{" "}
+              {workspace.inbox.email ? <span className="wrap-anywhere">{workspace.inbox.email}</span> : "your own mailbox"}.
+            </p>
+            <div role="alert" className="empty:hidden">
+              {deleteError ? <FieldError>{deleteError}</FieldError> : null}
+            </div>
+          </>
+        )}
       </ConfirmDialog>
       <UploadDialog open={showUpload} onClose={closeUpload} />
     </div>
@@ -508,36 +641,46 @@ export function JobOptions({ jobs }: { jobs: Job[] }) {
   );
 }
 
+/** The three filters the AI is needed for. */
+function LaterFilters() {
+  return ["Experience", "City", "Education"].map((label) => (
+    <SelectField key={label} label={label} disabled>
+      <option>Coming later</option>
+    </SelectField>
+  ));
+}
+
+/** "20 people, 21 CV files", or how many of them the filters show. */
+function countText(shown: Shown[], all: Shown[]) {
+  if (all[0]?.invented) {
+    return shown.length === all.length ? `${all.length} ${all.length === 1 ? "CV" : "CVs"}` : `Showing ${shown.length} of ${all.length} CVs`;
+  }
+  const files = shown.reduce((sum, p) => sum + p.cvCount, 0);
+  const people = `${all.length} ${all.length === 1 ? "person" : "people"}`;
+  return `${shown.length === all.length ? people : `Showing ${shown.length} of ${people}`}, ${files} CV ${files === 1 ? "file" : "files"}`;
+}
+
 /** "Sana Ahmed, Yasir Iqbal and 3 more" */
-function namesList(people: Person[]) {
+function namesList(people: Shown[]) {
   const names = people.map((p) => p.name);
   if (names.length <= 3) return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
   return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
 }
 
+/** One line: the checkbox, the columns and the delete button. */
 function PersonRow({
-  person: p,
-  jobById,
-  words,
+  name,
   selected,
   onToggle,
-  onOpen,
   onDelete,
+  children,
 }: {
-  person: Person;
-  jobById: Map<string, Job>;
-  words: string[];
+  name: string;
   selected: boolean;
   onToggle: () => void;
-  onOpen: () => void;
   onDelete: () => void;
+  children: ReactNode;
 }) {
-  // Skills that match the search come first, so you can see why it matched.
-  const matches = (skill: string) => words.some((w) => skill.toLowerCase().includes(w));
-  const skills = [...p.profile.skills].sort((a, b) => Number(matches(b)) - Number(matches(a)));
-  const extra = skills.length - 4;
-  const added = formatDaysAgo(p.importedDaysAgo, TODAY);
-
   return (
     <li
       className={`relative isolate flex items-start gap-1 py-4 pl-1.5 pr-1.5 transition-colors sm:gap-3 sm:pl-3 sm:pr-3 ${
@@ -550,81 +693,107 @@ function PersonRow({
           type="checkbox"
           checked={selected}
           onChange={onToggle}
-          aria-label={`Select ${p.name}`}
+          aria-label={`Select ${name}`}
           className="size-[18px] cursor-pointer"
         />
       </label>
       <div className={`flex min-w-0 flex-1 flex-col gap-2.5 xl:grid xl:items-start xl:gap-4 ${columns}`}>
-        <div className="min-w-0">
-          <div className="flex items-baseline justify-between gap-3">
-            {/* The whole row opens the CV; the name is the button for keyboards and screen readers. */}
-            <button
-              type="button"
-              onClick={onOpen}
-              className="min-w-0 truncate text-left font-bold decoration-2 underline-offset-[3px] after:absolute after:inset-0 hover:text-pen hover:underline"
-            >
-              {p.name}
-            </button>
-            <span className="shrink-0 text-sm text-muted xl:hidden">{added}</span>
-          </div>
-          <p className="truncate text-sm text-ink-soft">{p.currentRole}</p>
-          <p className="text-sm text-muted">{p.city}</p>
-        </div>
-
-        <div className="flex min-w-0 flex-col text-sm">
-          <span>
-            <span className="text-muted xl:hidden">Experience: </span>
-            {yearsText(p.years)}
-          </span>
-          <span className="line-clamp-2 text-muted">{p.profile.education}</span>
-        </div>
-
-        {skills.length ? (
-          <ul className="flex flex-wrap gap-1.5" aria-label="Skills">
-            {skills.slice(0, 4).map((skill) => (
-              <li
-                key={skill}
-                className={`rounded-md border px-2 py-0.5 text-[13px] ${
-                  matches(skill) ? "border-ink font-bold text-ink" : "border-line text-ink-soft"
-                }`}
-              >
-                {skill}
-              </li>
-            ))}
-            {extra > 0 ? <li className="px-1 py-0.5 text-[13px] text-muted">and {extra} more</li> : null}
-          </ul>
-        ) : (
-          <span className="text-sm text-muted">No skills read yet</span>
-        )}
-
-        {p.applications.length ? (
-          <ul className="flex flex-col gap-1" aria-label="Jobs">
-            {p.applications.map((a) => {
-              const job = jobById.get(a.jobId);
-              return (
-                <li key={a.id} className="flex flex-wrap items-center gap-x-1.5 text-sm">
-                  <span className="font-bold">{job?.code}</span>
-                  <StatusDot status={a.status} />
-                  <span className="text-ink-soft">{statusLabels[a.status]}</span>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <span className="text-sm text-muted">Not in a job yet</span>
-        )}
-
-        <span className="hidden text-sm text-muted xl:block">{added}</span>
+        {children}
       </div>
       <button
         type="button"
         onClick={onDelete}
-        aria-label={`Delete ${p.name}`}
+        aria-label={`Delete ${name}`}
         title="Delete candidate"
         className="relative z-10 -my-2 flex size-10 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-danger-tint hover:text-danger"
       >
         <TrashIcon width={18} height={18} />
       </button>
     </li>
+  );
+}
+
+/** The columns of an invented person, with what a pretend AI read from the CV. */
+function InventedCells({
+  person: p,
+  jobById,
+  words,
+  added,
+  onOpen,
+}: {
+  person: Person;
+  jobById: Map<string, Job>;
+  words: string[];
+  added: string;
+  onOpen: () => void;
+}) {
+  // Skills that match the search come first, so you can see why it matched.
+  const matches = (skill: string) => words.some((w) => skill.toLowerCase().includes(w));
+  const skills = [...p.profile.skills].sort((a, b) => Number(matches(b)) - Number(matches(a)));
+  const extra = skills.length - 4;
+
+  return (
+    <>
+      <div className="min-w-0">
+        <div className="flex items-baseline justify-between gap-3">
+          {/* The whole row opens the CV; the name is the button for keyboards and screen readers. */}
+          <button
+            type="button"
+            onClick={onOpen}
+            className="min-w-0 truncate text-left font-bold decoration-2 underline-offset-[3px] after:absolute after:inset-0 hover:text-pen hover:underline"
+          >
+            {p.name}
+          </button>
+          <span className="shrink-0 text-sm text-muted xl:hidden">{added}</span>
+        </div>
+        <p className="truncate text-sm text-ink-soft">{p.currentRole}</p>
+        <p className="text-sm text-muted">{p.city}</p>
+      </div>
+
+      <div className="flex min-w-0 flex-col text-sm">
+        <span>
+          <span className="text-muted xl:hidden">Experience: </span>
+          {yearsText(p.years)}
+        </span>
+        <span className="line-clamp-2 text-muted">{p.profile.education}</span>
+      </div>
+
+      {skills.length ? (
+        <ul className="flex flex-wrap gap-1.5" aria-label="Skills">
+          {skills.slice(0, 4).map((skill) => (
+            <li
+              key={skill}
+              className={`rounded-md border px-2 py-0.5 text-[13px] ${
+                matches(skill) ? "border-ink font-bold text-ink" : "border-line text-ink-soft"
+              }`}
+            >
+              {skill}
+            </li>
+          ))}
+          {extra > 0 ? <li className="px-1 py-0.5 text-[13px] text-muted">and {extra} more</li> : null}
+        </ul>
+      ) : (
+        <span className="text-sm text-muted">No skills read yet</span>
+      )}
+
+      {p.applications.length ? (
+        <ul className="flex flex-col gap-1" aria-label="Jobs">
+          {p.applications.map((a) => {
+            const job = jobById.get(a.jobId);
+            return (
+              <li key={a.id} className="flex flex-wrap items-center gap-x-1.5 text-sm">
+                <span className="font-bold">{job?.code}</span>
+                <StatusDot status={a.status} />
+                <span className="text-ink-soft">{statusLabels[a.status]}</span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <span className="text-sm text-muted">Not in a job yet</span>
+      )}
+
+      <span className="hidden text-sm text-muted xl:block">{added}</span>
+    </>
   );
 }
