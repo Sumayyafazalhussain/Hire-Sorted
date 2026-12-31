@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import { PhoneHeader, PhoneTabs } from "@/components/app-shell/phone-nav";
 import { Sidebar } from "@/components/app-shell/sidebar";
+import { ImportsProvider } from "@/components/imports";
 import { requireWorkspace } from "@/lib/auth";
+import { canImport } from "@/lib/cv/scan";
 import { getInbox } from "@/lib/inbox";
 import { inventedDataOn } from "@/lib/invented-data-server";
 import { getJobs } from "@/lib/jobs";
@@ -44,22 +46,24 @@ async function SignedInShell({ children }: { children: React.ReactNode }) {
         invented,
       }}
     >
-      <div className="min-h-dvh bg-desk md:flex">
-        <a
-          href="#content"
-          className="sr-only z-50 rounded-lg bg-paper px-4 py-3 font-bold text-pen focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
-        >
-          Skip to content
-        </a>
-        <Sidebar invented={invented} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <PhoneHeader invented={invented} />
-          <main id="content" className={`${pageWidth} flex-1 pb-28 pt-6 md:pb-12 md:pt-8`}>
-            {children}
-          </main>
+      <ImportsProvider canImport={canImport()}>
+        <div className="min-h-dvh bg-desk md:flex">
+          <a
+            href="#content"
+            className="sr-only z-50 rounded-lg bg-paper px-4 py-3 font-bold text-pen focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+          >
+            Skip to content
+          </a>
+          <Sidebar invented={invented} />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <PhoneHeader invented={invented} />
+            <main id="content" className={`${pageWidth} flex-1 pb-28 pt-6 md:pb-12 md:pt-8`}>
+              {children}
+            </main>
+          </div>
+          <PhoneTabs />
         </div>
-        <PhoneTabs />
-      </div>
+      </ImportsProvider>
     </StoreProvider>
   );
 }
