@@ -172,7 +172,7 @@ export function JobsView() {
     }
     toast(
       isNew
-        ? { message: `${values.title} added.`, link: { label: "Import CVs", href: "/inbox" } }
+        ? { message: `${values.title} added.`, link: { label: invented ? "Import CVs" : "Open Inbox", href: "/inbox" } }
         : { message: `${values.title} saved.` },
     );
     return { saved: true };
