@@ -9,7 +9,7 @@ import {
 } from "@/lib/auth-messages";
 import { requireWorkspace } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { passwordIsStrong } from "@/lib/validation";
+import { checkConfirmation, checkNewPassword } from "@/lib/validation";
 import { checkCompany, type CompanyErrors } from "@/lib/workspace-options";
 
 // Settings that save to the database. Each one checks who is asking on the
@@ -103,14 +103,10 @@ export async function changePassword(input: {
 
   const fieldErrors = {
     current: current ? undefined : "Enter your current password.",
-    next: !passwordIsStrong(next)
-      ? "Choose a password that meets both rules below."
-      : next.length > 72
-        ? "Use 72 characters or fewer."
-        : next === current
-          ? "Choose a password you haven’t used here before."
-          : undefined,
-    confirm: confirm === next ? undefined : "The two new passwords are different. Type it again.",
+    next:
+      checkNewPassword(next) ??
+      (next === current ? "Choose a password you haven’t used here before." : undefined),
+    confirm: checkConfirmation(next, confirm),
   };
   if (fieldErrors.current || fieldErrors.next || fieldErrors.confirm) return { fieldErrors };
 
