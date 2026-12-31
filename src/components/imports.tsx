@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { useToast } from "@/components/ui/toast";
-import { ImportRunner, NOTHING, type FileToSend, type RunnerState, type ShownImport } from "@/lib/cv/import-runner";
+import { endingOf, ImportRunner, NOTHING, type FileToSend, type RunnerState, type ShownImport } from "@/lib/cv/import-runner";
 import { useStore } from "@/lib/store";
 
 type Imports = RunnerState & {
@@ -46,9 +46,13 @@ export function ImportsProvider({ canImport, children }: { canImport: boolean; c
     (done: ShownImport) => {
       const job = jobs.find((j) => j.id === done.jobId);
       const link = { label: "See CVs", href: job ? `/cvs?job=${job.id}` : "/cvs" };
-      if (done.cancelled) return toast({ message: done.source === "inbox" ? "Import stopped." : "Upload stopped." });
+      const what = done.source === "inbox" ? "Import" : "Upload";
+      const ending = endingOf(done);
+      if (ending === "stopped") return toast({ message: `${what} stopped.` });
+      if (ending === "failed") return toast({ message: `${what} didn’t work. No CVs were saved.`, problem: true });
+      if (ending === "nothing") return toast({ message: `${what} finished. No CVs were saved.`, problem: true });
       if (done.newPeople > 0) return toast({ message: `${people(done.newPeople)}${job ? ` for ${job.title}` : " in All CVs"}.`, link });
-      toast({ message: done.source === "inbox" ? "Import finished." : "Upload finished." });
+      toast({ message: `${what} finished.` });
     },
     [jobs, toast],
   );
