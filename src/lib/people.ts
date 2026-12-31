@@ -1,11 +1,24 @@
 import { assessAll, type Assessed } from "./candidates";
-import type { Application, Job, LibraryCv, Profile } from "./fake-data";
+import type { Application, CandidateStatus, Job, LibraryCv, Profile } from "./fake-data";
 
 /**
- * One person in All CVs. Someone can apply for several jobs; they still show
- * once, with a status for each job.
+ * What All CVs needs to know about someone to list them, invented or real.
+ * Someone can apply for several jobs; they still show once, with a status for
+ * each job.
  */
+export type ListedPerson = {
+  id: string;
+  name: string;
+  email: string | null;
+  /** The most recent import or upload. */
+  importedDaysAgo: number;
+  cvCount: number;
+  applications: { id: string; jobId: string; status: CandidateStatus }[];
+};
+
+/** An invented person, with what a pretend AI read from their CV. */
 export type Person = {
+  id: string;
   email: string;
   name: string;
   currentRole: string;
@@ -56,6 +69,7 @@ export function peopleFrom(
       person.scanned ||= Boolean(app.scanned);
     } else {
       byEmail.set(app.email, {
+        id: app.email,
         email: app.email,
         name: app.name,
         currentRole: app.currentRole,
@@ -74,6 +88,7 @@ export function peopleFrom(
     if (byEmail.has(cv.email)) continue;
     byEmail.set(cv.email, {
       ...cv,
+      id: cv.email,
       scanned: Boolean(cv.scanned),
       profile: profiles[cv.email] ?? fallbackProfile(cv.name, [], jobs),
       applications: [],
