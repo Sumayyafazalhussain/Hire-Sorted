@@ -100,6 +100,8 @@ declare
   v_cand uuid;
   v_app uuid;
   v_msg uuid;
+  v_import uuid;
+  v_twin uuid;
 begin
   perform pg_temp.act_as(pg_temp.id('ayesha'));
   v_ws := public.create_workspace('Chenab Logistics', 'Logistics and transport', '51–200', 'Pakistan', 'Ayesha Siddiqui');
@@ -112,9 +114,21 @@ begin
   values (v_ws, v_job, 'React', 'must', 0)
   returning id into v_req;
 
+  -- People and their files come from the server only.
+  perform pg_temp.act_as_server();
   insert into public.candidates (workspace_id, full_name, email, city)
   values (v_ws, 'Hira Baig', 'hira.baig@example.com', 'Lahore')
   returning id into v_cand;
+  insert into public.cv_files (workspace_id, candidate_id, storage_path, file_name, file_type, size_bytes, source, extracted_text)
+  values (v_ws, v_cand, v_ws || '/cvs/hira.pdf', 'Hira_Baig_CV.pdf', 'pdf', 120000, 'upload', 'Hira Baig, React developer');
+  insert into storage.objects (bucket_id, name) values ('cv-files', v_ws || '/cvs/hira.pdf');
+  insert into public.import_jobs (workspace_id, job_id, source, total) values (v_ws, v_job, 'inbox', 1) returning id into v_import;
+  insert into public.import_items (workspace_id, import_id, file_name, position) values (v_ws, v_import, 'Hira_Baig_CV.pdf', 1);
+  insert into public.candidates (workspace_id, full_name, email) values (v_ws, 'Hira M. Baig', 'hira.m.baig@example.com')
+  returning id into v_twin;
+  insert into public.possible_duplicates (workspace_id, candidate_id, other_id, reason)
+  values (v_ws, least(v_cand, v_twin), greatest(v_cand, v_twin), 'phone');
+  perform pg_temp.act_as(pg_temp.id('ayesha'));
 
   insert into public.applications (workspace_id, job_id, candidate_id, score, score_label)
   values (v_ws, v_job, v_cand, 91, 'strong')
@@ -123,11 +137,6 @@ begin
   insert into public.requirement_results (workspace_id, application_id, requirement_id, result, evidence)
   values (v_ws, v_app, v_req, 'met', 'Built React dashboards for 3 years.');
 
-  insert into public.cv_files (workspace_id, candidate_id, storage_path, file_name, file_type, size_bytes, source)
-  values (v_ws, v_cand, v_ws || '/' || v_cand || '/cv.pdf', 'Hira_Baig_CV.pdf', 'pdf', 120000, 'upload');
-
-  insert into storage.objects (bucket_id, name) values ('cv-files', v_ws || '/' || v_cand || '/cv.pdf');
-
   insert into public.sent_emails (workspace_id, candidate_id, application_id, job_id, job_title, source,
     to_name, to_email, subject, body)
   values (v_ws, v_cand, v_app, v_job, 'MERN Stack Developer', 'own',
@@ -135,8 +144,6 @@ begin
 
   insert into public.activity_log (workspace_id, action, target_type, target_id)
   values (v_ws, 'candidate.viewed', 'candidate', v_cand);
-
-  insert into public.import_jobs (workspace_id, job_id, source, total) values (v_ws, v_job, 'inbox', 1);
 
   perform public.connect_inbox(v_ws, 'careers@chenab-logistics.example', 'imap.gmail.com', 993, 'chenab-app-password-1');
   perform public.save_ai_key(v_ws, 'anthropic', 'sk-ant-api03-chenabinventedkey000000000x7Qa');
@@ -178,13 +185,14 @@ begin
   values (v_ws, 'WVR-01', 'Weaving Supervisor', 'Faisalabad', 'Run a weaving shift.', 3, 6)
   returning id into v_job;
 
+  perform pg_temp.act_as_server();
   insert into public.candidates (workspace_id, full_name, email, city)
   values (v_ws, 'Kashif Mehmood', 'kashif.mehmood@example.com', 'Faisalabad')
   returning id into v_cand;
+  insert into storage.objects (bucket_id, name) values ('cv-files', v_ws || '/cvs/kashif.pdf');
+  perform pg_temp.act_as(pg_temp.id('bilal'));
 
   insert into public.applications (workspace_id, job_id, candidate_id) values (v_ws, v_job, v_cand);
-
-  insert into storage.objects (bucket_id, name) values ('cv-files', v_ws || '/' || v_cand || '/cv.pdf');
 
   perform public.connect_inbox(v_ws, 'jobs@ravi-textiles.example', 'imap.gmail.com', 993, 'ravi-app-password-2');
   perform public.save_ai_key(v_ws, 'google', 'AQ.ravitextilesinventedkey0000Zq9W');
@@ -226,7 +234,7 @@ declare
   chenab uuid := pg_temp.id('chenab');
   ravi uuid := pg_temp.id('ravi');
   tables text[] := array['members', 'jobs', 'job_requirements', 'candidates', 'applications',
-    'requirement_results', 'email_connections', 'inbox_messages', 'cv_files', 'import_jobs', 'ai_keys',
+    'requirement_results', 'email_connections', 'inbox_messages', 'cv_files', 'import_jobs', 'import_items', 'possible_duplicates', 'ai_keys',
     'email_templates', 'sent_emails', 'activity_log'];
   leaks text := '';
   own_missing text := '';
@@ -258,19 +266,16 @@ begin
     execute format('select count(*) from public.%I where workspace_id = $1', t) into n using chenab;
     if n = 0 then own_missing := own_missing || t || ' '; end if;
   end loop;
-  select count(*) into n from storage.objects where bucket_id = 'cv-files' and name like chenab || '/%';
-  if n = 0 then own_missing := own_missing || 'storage '; end if;
-
   perform pg_temp.act_as_test();
   perform pg_temp.record(
-    'Neither company sees any of the other''s rows, in all 15 tables and in CV storage',
+    'Neither company sees any of the other''s rows, in all 17 tables and in CV storage',
     leaks = '',
     coalesce(nullif(leaks, ''), 'Nothing seen either way.')
   );
   perform pg_temp.record(
-    'Ayesha still sees all of her own company''s rows and CV files',
+    'Ayesha still sees all of her own company''s rows',
     own_missing = '',
-    coalesce(nullif('Missing: ' || own_missing, 'Missing: '), 'All 15 tables and storage.')
+    coalesce(nullif('Missing: ' || own_missing, 'Missing: '), 'All 17 tables.')
   );
 end $$;
 
@@ -278,7 +283,8 @@ end $$;
 do $$
 declare
   n_changed int;
-  n_deleted int;
+  n_deleted int := 0;
+  err_delete text;
   err_add text;
   err_link text;
   err_inbox text;
@@ -294,8 +300,11 @@ begin
   update public.jobs set title = 'Changed by Bilal' where id = pg_temp.id('chenab_job');
   get diagnostics n_changed = row_count;
 
-  delete from public.candidates where workspace_id = chenab;
-  get diagnostics n_deleted = row_count;
+  begin
+    delete from public.candidates where workspace_id = chenab;
+    get diagnostics n_deleted = row_count;
+  exception when others then err_delete := sqlstate || ' ' || sqlerrm;
+  end;
 
   begin
     insert into public.jobs (workspace_id, code, title, city, description, min_years, max_years)
@@ -337,7 +346,7 @@ begin
 
   perform pg_temp.act_as_test();
   perform pg_temp.record('Bilal can''t change Chenab Logistics'' jobs', n_changed = 0, format('%s changed.', n_changed));
-  perform pg_temp.record('Bilal can''t delete Chenab Logistics'' candidates', n_deleted = 0, format('%s deleted.', n_deleted));
+  perform pg_temp.record('Bilal can''t delete Chenab Logistics'' candidates', n_deleted = 0 and err_delete like '42501%', coalesce(err_delete, format('%s deleted.', n_deleted)));
   perform pg_temp.record('Bilal can''t add a job to Chenab Logistics', err_add like '42501%', coalesce(err_add, 'It was added.'));
   perform pg_temp.record('Bilal can''t link his rows to a Chenab Logistics job, even knowing its id',
     err_link like '23503%', coalesce(err_link, 'It was linked.'));
@@ -415,23 +424,96 @@ begin
     format('Chenab Logistics %s, Ravi Textiles %s.', n_chenab, n_ravi));
 end $$;
 
--- Ayesha can delete her own company's CV files, the way the Storage service does.
+-- CV files and people go through the server. Even an admin of the same company
+-- can't reach the stored files, add a record, say a file is clean or delete.
 do $$
 declare
-  n int := 0;
-  err text;
+  n_seen bigint;
+  n_deleted int := 0;
+  done text := '';
+  chenab uuid := pg_temp.id('chenab');
+  v_cand uuid := pg_temp.id('chenab_candidate');
 begin
   perform pg_temp.act_as(pg_temp.id('ayesha'));
+  select count(*) into n_seen from storage.objects where bucket_id = 'cv-files';
   begin
     perform set_config('storage.allow_delete_query', 'true', true);
-    delete from storage.objects where bucket_id = 'cv-files' and name like pg_temp.id('chenab') || '/%';
-    get diagnostics n = row_count;
+    delete from storage.objects where bucket_id = 'cv-files';
+    get diagnostics n_deleted = row_count;
+  exception when insufficient_privilege then null; end;
+  perform set_config('storage.allow_delete_query', 'false', true);
+  begin
+    insert into storage.objects (bucket_id, name) values ('cv-files', chenab || '/cvs/planted.pdf');
+    done := done || 'uploaded a file; ';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.cv_files (workspace_id, candidate_id, storage_path, file_name, file_type, size_bytes, source)
+    values (chenab, v_cand, chenab || '/cvs/planted.pdf', 'cv.pdf', 'pdf', 1000, 'upload');
+    done := done || 'added a file record; ';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.cv_files set scan_status = 'clean', virus_scanned_at = now() where workspace_id = chenab;
+    done := done || 'marked a file clean; ';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.cv_files set scan_status = 'clean' where workspace_id = chenab;
+    done := done || 'marked a file clean without a scan; ';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform storage_path from public.cv_files where workspace_id = chenab;
+    done := done || 'read where a file is stored; ';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform extracted_text from public.cv_files where workspace_id = chenab;
+    done := done || 'read the stored text; ';
+  exception when insufficient_privilege then null; end;
+  begin
+    delete from public.cv_files where workspace_id = chenab;
+    done := done || 'deleted a file record; ';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.candidates (workspace_id, full_name) values (chenab, 'Planted Person');
+    done := done || 'added a person; ';
+  exception when insufficient_privilege then null; end;
+  begin
+    delete from public.candidates where id = v_cand;
+    done := done || 'deleted a person; ';
+  exception when insufficient_privilege then null; end;
+  begin
+    delete from public.workspaces where id = chenab;
+    done := done || 'deleted the workspace; ';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.import_jobs (workspace_id, source, total) values (chenab, 'inbox', 1);
+    done := done || 'started an import; ';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.import_items set outcome = 'imported' where workspace_id = chenab;
+    done := done || 'changed the import list; ';
+  exception when insufficient_privilege then null; end;
+  begin
+    delete from public.possible_duplicates where workspace_id = chenab;
+    done := done || 'removed a possible duplicate; ';
+  exception when insufficient_privilege then null; end;
+  perform pg_temp.act_as_test();
+  perform pg_temp.record('Nobody can see, add or delete stored CV files directly, not even their own', n_seen = 0 and n_deleted = 0,
+    format('%s seen, %s deleted.', n_seen, n_deleted));
+  perform pg_temp.record('An admin can''t add files or people, mark a file clean, or delete, except through the app', done = '',
+    coalesce(nullif(done, ''), 'All 12 tries refused.'));
+end $$;
+
+-- Even the server can't call a file clean without a scan.
+do $$
+declare
+  err text;
+begin
+  perform pg_temp.act_as_server();
+  begin
+    update public.cv_files set scan_status = 'clean' where workspace_id = pg_temp.id('chenab');
   exception when others then err := sqlstate || ' ' || sqlerrm;
   end;
-  perform set_config('storage.allow_delete_query', 'false', true);
   perform pg_temp.act_as_test();
-  perform pg_temp.record('Ayesha can delete her own company''s CV files', err is null and n = 1,
-    coalesce(err, format('%s deleted.', n)));
+  perform pg_temp.record('Not even the server can mark a file clean without a scan time', err like '23514%', coalesce(err, 'It could.'));
 end $$;
 
 -- Secrets: no signed-in person can read them, not even an admin of the same company.
@@ -571,8 +653,13 @@ begin
   select count(*) into n_jobs from public.jobs where workspace_id = chenab;
   update public.email_connections set mailbox_delete = true where workspace_id = chenab;
   get diagnostics n_trash = row_count;
-  delete from public.workspaces where id = chenab;
-  get diagnostics n_workspace = row_count;
+  begin
+    delete from public.workspaces where id = chenab;
+    get diagnostics n_workspace = row_count;
+  exception when insufficient_privilege then n_workspace := 0; end;
+  perform pg_temp.act_as_server();
+  if public.delete_workspace(chenab, pg_temp.id('hina')) then n_workspace := 1; end if;
+  perform pg_temp.act_as(pg_temp.id('hina'));
   select count(*) into n_log from public.activity_log where workspace_id = chenab;
   delete from public.ai_keys where workspace_id = chenab;
   get diagnostics n_key = row_count;
@@ -691,6 +778,7 @@ begin
   exception when others then err_move := sqlstate || ' ' || sqlerrm;
   end;
   begin
+    perform pg_temp.act_as_server();
     insert into public.cv_files (workspace_id, candidate_id, storage_path, file_name, file_type, size_bytes, source)
     values (chenab, pg_temp.id('chenab_candidate'), ravi || '/x/cv.pdf', 'cv.pdf', 'pdf', 1000, 'upload');
   exception when others then err_path := sqlstate || ' ' || sqlerrm;
@@ -704,27 +792,38 @@ begin
     coalesce(err_path, 'It could.'));
 end $$;
 
--- Deleting a candidate deletes their details, and their inbox email can be imported again.
+-- Deleting a candidate deletes their details, and their email leaves the Inbox.
 do $$
 declare
-  v_outcome text;
+  m public.inbox_messages;
   n_left bigint;
+  v_other jsonb;
+  v_first jsonb;
+  v_done jsonb;
   chenab uuid := pg_temp.id('chenab');
   v_cand uuid := pg_temp.id('chenab_candidate');
 begin
-  perform pg_temp.act_as(pg_temp.id('ayesha'));
-  delete from public.candidates where id = v_cand;
+  perform pg_temp.act_as_server();
+  -- Ravi Textiles' workspace can't be used to delete Chenab Logistics' person.
+  v_other := public.delete_people(pg_temp.id('ravi'), pg_temp.id('bilal'), array[v_cand], '{}');
+  v_first := public.delete_people(chenab, pg_temp.id('ayesha'), array[v_cand], '{}');
+  v_done := public.delete_people(chenab, pg_temp.id('ayesha'), array[v_cand],
+    array(select public.files_of_people(chenab, array[v_cand])));
   perform pg_temp.act_as_test();
-  select outcome into v_outcome from public.inbox_messages where id = pg_temp.id('chenab_email');
+  select * into m from public.inbox_messages where id = pg_temp.id('chenab_email');
   select (select count(*) from public.applications where candidate_id = v_cand)
        + (select count(*) from public.cv_files where candidate_id = v_cand)
        + (select count(*) from public.sent_emails where candidate_id = v_cand)
+       + (select count(*) from public.possible_duplicates where v_cand in (candidate_id, other_id))
        + (select count(*) from public.requirement_results where application_id = pg_temp.id('chenab_application'))
     into n_left;
-  perform pg_temp.record('Deleting a candidate deletes their scores, CV records and emails', n_left = 0,
+  perform pg_temp.record('One company''s server request can''t delete the other''s person', v_other ->> 'count' = '0', v_other::text);
+  perform pg_temp.record('Nothing is deleted while a stored file is still there', v_first ->> 'answer' = 'look-again', v_first::text);
+  perform pg_temp.record('Deleting a candidate deletes their scores, CV records and emails', n_left = 0 and v_done ->> 'count' = '1',
     format('%s rows left.', n_left));
-  perform pg_temp.record('Their inbox email can be imported again', v_outcome is null,
-    coalesce('Still marked ' || v_outcome, 'Ready to import.'));
+  perform pg_temp.record('Their email leaves the Inbox, and only its fingerprint stays',
+    m.removed_at is not null and m.from_name is null and m.from_email = '' and m.subject = '' and m.attachments = '[]'
+      and m.job_id is null and m.candidate_id is null and m.fingerprint = repeat('a', 64), 'Sender, subject and file names cleared.');
 end $$;
 
 -- Disconnecting the inbox and removing the AI key delete the secrets.
@@ -756,12 +855,12 @@ declare
   v_secrets uuid[];
   ravi uuid := pg_temp.id('ravi');
   tables text[] := array['members', 'jobs', 'job_requirements', 'candidates', 'applications',
-    'requirement_results', 'email_connections', 'inbox_messages', 'cv_files', 'import_jobs', 'ai_keys',
+    'requirement_results', 'email_connections', 'inbox_messages', 'cv_files', 'import_jobs', 'import_items', 'possible_duplicates', 'ai_keys',
     'email_templates', 'sent_emails', 'activity_log'];
 begin
   select array_agg(vault_secret_id) into v_secrets from private.secrets where workspace_id = ravi;
-  perform pg_temp.act_as(pg_temp.id('bilal'));
-  delete from public.workspaces where id = ravi;
+  perform pg_temp.act_as_server();
+  if not public.delete_workspace(ravi, pg_temp.id('bilal')) then left_over := 'Not deleted. '; end if;
   perform pg_temp.act_as_test();
   foreach t in array tables loop
     execute format('select count(*) from public.%I where workspace_id = $1', t) into n using ravi;
