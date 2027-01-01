@@ -1,7 +1,7 @@
 import "server-only";
 
 import { isOurs, isRobotOrJobBoard, type OurAddresses } from "@/lib/cv/addresses";
-import { StoreError, type CvStore } from "@/lib/cv/cv-store";
+import { StoreError, type CvStore, type StoredFile } from "@/lib/cv/cv-store";
 import { asYears, countExperience, jobText } from "@/lib/cv/experience";
 import { readOwner } from "@/lib/cv/owner";
 import { ReaderDidNotStart } from "@/lib/cv/read-file";
@@ -28,7 +28,7 @@ const PEOPLE = 40;
 const SORT_MS = 10_000;
 
 /** Every CV waits: it's not this one's fault. */
-class Wait extends Error {
+export class Wait extends Error {
   readonly reason: HoldReason;
   readonly seconds: number | undefined;
   constructor(reason: HoldReason, seconds?: number) {
@@ -40,7 +40,7 @@ class Wait extends Error {
 }
 
 /** For whoever runs the app. Never the message: it could repeat words from the CV, or a part of the key. */
-function note(what: string, error: unknown, provider: string) {
+export function note(what: string, error: unknown, provider: string) {
   if (error instanceof StoreError) return; // Written down where it happened.
   if (error instanceof AiError) {
     console.error(`AI: ${what} didn't work (${[provider, error.problem, error.status].filter(Boolean).join(", ")}).`);
@@ -51,7 +51,7 @@ function note(what: string, error: unknown, provider: string) {
   console.error(`AI: ${what} didn't work (${[name, code].filter(Boolean).join(", ")}).`, ...(places ?? []));
 }
 
-const isAboutAll = (problem: AiError["problem"]): problem is "key" | "access" | "credit" | "limit" | "down" =>
+export const isAboutAll = (problem: AiError["problem"]): problem is "key" | "access" | "credit" | "limit" | "down" =>
   problem === "key" || problem === "access" || problem === "credit" || problem === "limit" || problem === "down";
 
 /** Finds out which of the new files are CVs, and puts them in the list. */
@@ -74,7 +74,7 @@ async function sortNewFiles(store: ReadingStore): Promise<void> {
 type Work = { store: ReadingStore; files: CvStore; ticket: string; key: AiKey; ours: OurAddresses; started: number };
 
 /** Downloads one CV, checks it for viruses when that wasn't done yet, and gets it ready to send. */
-async function open({ files }: Work, { file }: ClaimedReading): Promise<Ready> {
+export async function openCv(files: CvStore, file: StoredFile): Promise<Ready> {
   const bytes = await files.readFile(file);
   if (file.scan_status === "pending" && scannerConnected()) {
     const answer = await scanFile(bytes).catch(() => "not-working" as const);
@@ -126,7 +126,7 @@ async function saveWell(store: ReadingStore, ticket: string, reading: string, re
 }
 
 async function readOne(work: Work, item: ClaimedReading): Promise<void> {
-  const ready = await open(work, item);
+  const ready = await openCv(work.files, item.file);
   const { provider, key } = work.key;
   const company = companies[provider];
   let answer: CvDetails;
@@ -136,8 +136,8 @@ async function readOne(work: Work, item: ClaimedReading): Promise<void> {
     by = { provider: item.known.provider, model: item.known.model };
   } else {
     if (Date.now() - work.started > ENOUGH_MS) throw new NoTime();
-    answer = checkAnswer(await company.read(key, askAbout(ready.cv)));
-    by = { provider, model: company.model };
+    answer = checkAnswer(await company.ask(key, "read", askAbout(ready.cv)));
+    by = { provider, model: company.models.read };
     // A blank page, or something that isn't a CV. It mustn't replace anything.
     if (answer.jobs.length === 0 && answer.skills.length === 0 && answer.education.length === 0) throw new AiError("empty");
   }
