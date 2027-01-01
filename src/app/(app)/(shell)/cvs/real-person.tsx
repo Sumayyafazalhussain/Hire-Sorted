@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { AiKeyNotice } from "@/components/ai-key-notice";
 import { useImports } from "@/components/imports";
+import { CheckNote, MatchText } from "@/components/match";
 import { AlertIcon, FileIcon, ImageFileIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { useReading } from "@/components/reading";
 import { Badge, CopyButton } from "@/components/ui/bits";
@@ -145,7 +146,8 @@ export function RealCells({
               <span className="font-bold">{jobById.get(a.jobId)?.code}</span>
               <StatusDot status={a.status} />
               <span className="text-ink-soft">{statusLabels[a.status]}</span>
-              <span className="text-muted">Not scored yet</span>
+              <MatchText scored={a.scored} />
+              {a.scored.match ? <CheckNote count={a.scored.match.toCheck} short /> : null}
             </li>
           ))}
         </ul>
@@ -466,6 +468,7 @@ function FileRow({ file: f, added, locked }: { file: CvFile; added: string; lock
 
 function Jobs({ person: p }: { person: RealPerson }) {
   const { jobs } = useStore();
+  const { wake } = useReading();
   const toast = useToast();
   const ids = useId();
   const errorId = useId();
@@ -491,6 +494,8 @@ function Jobs({ person: p }: { person: RealPerson }) {
     if (!result.done) return setError(result.error);
     setJobId("");
     toast({ message: `${p.name} added to ${title}.` });
+    // They're scored for it next.
+    wake();
   }
 
   return (
@@ -510,8 +515,12 @@ function Jobs({ person: p }: { person: RealPerson }) {
                 </p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
                   <StatusBadge status={a.status} />
-                  Not scored yet
+                  <MatchText scored={a.scored} />
+                  <Link href={`/screening?job=${a.jobId}&candidate=${a.id}`} className={linkClass} aria-label={`See how ${p.name} fits ${job?.title}`}>
+                    See why
+                  </Link>
                 </div>
+                {a.scored.match ? <CheckNote count={a.scored.match.toCheck} /> : null}
               </li>
             );
           })}
