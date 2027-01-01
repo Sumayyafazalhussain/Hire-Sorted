@@ -2,8 +2,10 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AiKeyNotice } from "@/components/ai-key-notice";
 import { ImportPanel, NoScannerNote } from "@/components/import-panel";
 import { useImports } from "@/components/imports";
+import { ReadingPanel } from "@/components/reading-panel";
 import { ChevronDownIcon, TrashIcon, UploadIcon } from "@/components/icons";
 import { EmptyState } from "@/components/ui/bits";
 import { StatusDot } from "@/components/ui/brand";
@@ -13,6 +15,8 @@ import { FieldError, SearchField, SelectField } from "@/components/ui/fields";
 import { useToast } from "@/components/ui/toast";
 import { formatDaysAgo, statusLabels, yearsText } from "@/lib/candidates";
 import type { PeopleStart, RealPerson } from "@/lib/cvs";
+import { choicesOf, sameCity, sameSkill } from "@/lib/choices";
+import { jobText } from "@/lib/cv/experience";
 import { educationLabels, type CandidateStatus, type EducationLevel, type Job } from "@/lib/fake-data";
 import { askCvs } from "@/lib/inbox-api";
 import { useClock, type Clock } from "@/lib/local-day";
@@ -21,8 +25,10 @@ import { peopleFrom, type ListedPerson, type Person } from "@/lib/people";
 import { useStore, type DeletedPerson } from "@/lib/store";
 import { PersonDialog } from "./person-dialog";
 import { RealCells, RealPersonDialog } from "./real-person";
+import { SkillList } from "./skill-list";
 import { UploadDialog } from "./upload-dialog";
 
+// In completed years, so "2 years 11 months" is still 2.
 const experienceRanges = [
   { value: "any", label: "Any experience", test: () => true },
   { value: "0", label: "Less than 1 year", test: (y: number) => y < 1 },
@@ -52,6 +58,7 @@ type Filters = {
   experience: (typeof experienceRanges)[number]["value"];
   city: string;
   education: "any" | EducationLevel;
+  skill: string;
   date: (typeof dateRanges)[number]["value"];
 };
 
@@ -64,8 +71,12 @@ const defaults: Filters = {
   experience: "any",
   city: "any",
   education: "any",
+  skill: "any",
   date: "all",
 };
+
+/** What the AI reads from a CV. These only find people whose CV has been read. */
+const READ_FILTERS = ["experience", "city", "education", "skill"] as const;
 
 const PAGE = 20;
 const columns = "xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.25fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_5.5rem]";
@@ -73,15 +84,33 @@ const statuses = Object.keys(statusLabels) as CandidateStatus[];
 /** How many people one request deletes, with all their files. */
 const DELETE_AT_ONCE = 50;
 
-/** Someone in the list: invented, or real with their files. */
-type Shown = ListedPerson & ({ invented: Person; real?: undefined } | { invented?: undefined; real: RealPerson });
+/** What was read from someone's CV, for the filters. */
+type Details = {
+  /** Null when the CV's dates don't say. */
+  months: number | null;
+  city: string | null;
+  level: EducationLevel | null;
+  skills: string[];
+};
+
+/** Someone in the list: invented, or real with their files. `details` is null until their CV is read. */
+type Shown = ListedPerson & { details: Details | null } & ({ invented: Person; real?: undefined } | { invented?: undefined; real: RealPerson });
 
 function shownInvented(p: Person): Shown {
-  return { ...p, invented: p };
+  return { ...p, details: { months: p.years * 12, city: p.city, level: p.profile.level, skills: p.profile.skills }, invented: p };
 }
 
 function shownReal(p: RealPerson, clock: Clock): Shown {
-  return { id: p.id, name: p.name, email: p.email, importedDaysAgo: clock.daysAgo(p.addedAt), cvCount: p.files.length, applications: p.applications, real: p };
+  return {
+    id: p.id,
+    name: p.name,
+    email: p.email,
+    importedDaysAgo: clock.daysAgo(p.addedAt),
+    cvCount: p.files.length,
+    applications: p.applications,
+    details: p.read && { months: p.read.experience.months, city: p.read.city, level: p.read.level, skills: p.read.skills },
+    real: p,
+  };
 }
 
 /** What the search looks through. */
@@ -89,7 +118,12 @@ function searchText({ name, email, invented, real }: Shown): string {
   const more = invented
     ? [invented.currentRole, invented.profile.file.name, ...invented.profile.skills]
     : // A phone number is also found when it's typed without spaces.
-      [real.phone ?? "", (real.phone ?? "").replace(/\D/g, ""), ...real.files.map((f) => f.name)];
+      [
+        real.phone ?? "",
+        (real.phone ?? "").replace(/\D/g, ""),
+        ...real.files.map((f) => f.name),
+        ...(real.read ? [real.read.city ?? "", ...real.read.skills, ...real.read.jobs.map(jobText)] : []),
+      ];
   return [name, email ?? "", ...more].join(" ").toLowerCase();
 }
 
@@ -114,7 +148,7 @@ export function CvsView({
   job?: string;
   person?: string;
 }) {
-  const { invented, today, workspace, jobs, applications, library, profiles, deletePerson, restorePerson } = useStore();
+  const { invented, today, workspace, settings, jobs, applications, library, profiles, deletePerson, restorePerson } = useStore();
   const { canImport } = useImports();
   const router = useRouter();
   const clock = useClock(start?.loadedAt ?? "2026-12-30T00:00:00Z");
@@ -158,7 +192,9 @@ export function CvsView({
     [invented, realPeople, applications, library, profiles, jobs, day],
   );
   const jobById = new Map(jobs.map((j) => [j.id, j]));
-  const cities = [...new Set(people.flatMap((p) => p.invented?.city ?? []))].sort();
+  const anyRead = people.some((p) => p.details);
+  const cities = useMemo(() => choicesOf(people.map((p) => (p.details?.city ? [p.details.city] : [])), sameCity), [people]);
+  const skills = useMemo(() => choicesOf(people.map((p) => p.details?.skills ?? []), sameSkill), [people]);
   const words = filters.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const expTest = experienceRanges.find((r) => r.value === filters.experience)?.test ?? (() => true);
   const days = dateRanges.find((r) => r.value === filters.date)?.days ?? Infinity;
@@ -177,18 +213,17 @@ export function CvsView({
           : p.applications.filter((a) => a.jobId === filters.job);
       if (filters.job !== "any" && filters.job !== "none" && forJob.length === 0) return false;
       if (filters.status !== "any" && !forJob.some((a) => a.status === filters.status)) return false;
-      // The AI reads these three from the CV, so they only work with invented data for now.
-      if (p.invented) {
-        if (!expTest(p.invented.years)) return false;
-        if (filters.city !== "any" && p.invented.city !== filters.city) return false;
-        if (filters.education !== "any" && p.invented.profile.level !== filters.education) return false;
-      }
+      if (filters.experience !== "any" && (p.details?.months == null || !expTest(Math.floor(p.details.months / 12)))) return false;
+      if (filters.city !== "any" && (!p.details?.city || sameCity(p.details.city) !== filters.city)) return false;
+      if (filters.education !== "any" && p.details?.level !== filters.education) return false;
+      if (filters.skill !== "any" && !p.details?.skills.some((skill) => sameSkill(skill) === filters.skill)) return false;
       if (p.importedDaysAgo >= days) return false;
       return true;
     })
     .sort((a, b) => {
       if (sort === "name") return a.name.localeCompare(b.name);
-      if (sort === "experience" && a.invented && b.invented) return b.invented.years - a.invented.years || a.name.localeCompare(b.name);
+      // People whose experience isn't known come last.
+      if (sort === "experience") return (b.details?.months ?? -1) - (a.details?.months ?? -1) || a.name.localeCompare(b.name);
       if (a.real && b.real) return b.real.addedAt.localeCompare(a.real.addedAt) || a.name.localeCompare(b.name);
       return a.importedDaysAgo - b.importedDaysAgo || a.name.localeCompare(b.name);
     });
@@ -196,6 +231,8 @@ export function CvsView({
   const visible = shown.slice(0, limit);
   const activeKeys = (Object.keys(defaults) as (keyof Filters)[]).filter((k) => k !== "query" && filters[k] !== defaults[k]);
   const anyFilter = activeKeys.length > 0 || words.length > 0;
+  // They may fit, but nobody knows yet.
+  const notRead = READ_FILTERS.some((key) => filters[key] !== "any") ? people.filter((p) => !p.details).length : 0;
   const openPerson = people.find((p) => p.id === openId);
 
   // Select all chooses everyone the filters show, not only the first page.
@@ -307,10 +344,12 @@ export function CvsView({
           : key === "experience"
             ? (experienceRanges.find((r) => r.value === filters.experience)?.label ?? "")
             : key === "city"
-              ? `City: ${filters.city}`
+              ? `City: ${cities.find((c) => c.key === filters.city)?.label ?? filters.city}`
               : key === "education"
                 ? educationLabels[filters.education as EducationLevel]
-                : `Added: ${dateRanges.find((r) => r.value === filters.date)?.label ?? ""}`,
+                : key === "skill"
+                  ? `Skill: ${skills.find((s) => s.key === filters.skill)?.label ?? filters.skill}`
+                  : `Added: ${dateRanges.find((r) => r.value === filters.date)?.label ?? ""}`,
   }));
 
   return (
@@ -328,6 +367,14 @@ export function CvsView({
 
       {uploadOn ? null : <NoScannerNote />}
       <ImportPanel />
+      {invented ? null : <ReadingPanel people={start?.people ?? []} />}
+      {invented || settings.ai || people.length === 0 ? null : (
+        <AiKeyNotice>
+          {anyRead
+            ? "No AI key is added, so new CVs aren’t read."
+            : "No AI key is added, so experience, education and skills aren’t read from CVs yet."}
+        </AiKeyNotice>
+      )}
 
       {people.length === 0 ? (
         <EmptyState
@@ -350,7 +397,7 @@ export function CvsView({
             <div className="flex gap-2 lg:hidden">
               <SearchField
                 label="Search"
-                placeholder={invented ? "Name, job title or skill" : "Name, email, phone or file"}
+                placeholder={anyRead ? "Name, job title or skill" : "Name, email, phone or file"}
                 value={filters.query}
                 onValueChange={(v) => set("query", v)}
                 className="flex-1"
@@ -365,16 +412,16 @@ export function CvsView({
               </Button>
             </div>
             <div
-              className={`${filtersOpen ? "toast-in grid" : "hidden"} grid-cols-2 gap-3 rounded-2xl border border-line bg-paper p-4 lg:grid lg:grid-cols-4 lg:border-0 lg:bg-transparent lg:p-0`}
+              className={`${filtersOpen ? "toast-in grid" : "hidden"} grid-cols-2 gap-3 rounded-2xl border border-line bg-paper p-4 lg:grid lg:grid-cols-3 lg:border-0 lg:bg-transparent lg:p-0 xl:grid-cols-5`}
             >
               <SearchField
                 label="Search"
-                placeholder={invented ? "Name, job title or skill" : "Name, email, phone or file"}
+                placeholder={anyRead ? "Name, job title or skill" : "Name, email, phone or file"}
                 value={filters.query}
                 onValueChange={(v) => set("query", v)}
                 className="hidden lg:col-span-2 lg:flex"
               />
-              <SelectField label="Job" value={filters.job} onChange={(e) => set("job", e.target.value)} className="col-span-2 lg:col-span-1">
+              <SelectField label="Job" value={filters.job} onChange={(e) => set("job", e.target.value)} className="col-span-2 lg:col-span-1 xl:col-span-2">
                 <option value="any">Any job</option>
                 <option value="none">Not in a job yet</option>
                 <JobOptions jobs={jobs} />
@@ -387,33 +434,37 @@ export function CvsView({
                   </option>
                 ))}
               </SelectField>
-              {invented ? (
-                <>
-                  <SelectField label="Experience" value={filters.experience} onChange={(e) => set("experience", e.target.value as Filters["experience"])}>
-                    {experienceRanges.map((r) => (
-                      <option key={r.value} value={r.value}>
-                        {r.label}
-                      </option>
-                    ))}
-                  </SelectField>
-                  <SelectField label="City" value={filters.city} onChange={(e) => set("city", e.target.value)}>
-                    <option value="any">Any city</option>
-                    {cities.map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </SelectField>
-                  <SelectField label="Education" value={filters.education} onChange={(e) => set("education", e.target.value as Filters["education"])}>
-                    <option value="any">Any education</option>
-                    {(Object.keys(educationLabels) as EducationLevel[]).map((l) => (
-                      <option key={l} value={l}>
-                        {educationLabels[l]}
-                      </option>
-                    ))}
-                  </SelectField>
-                </>
-              ) : (
-                <LaterFilters />
-              )}
+              <ReadFilter label="Experience" value={filters.experience} onChange={(v) => set("experience", v as Filters["experience"])} on={anyRead}>
+                {experienceRanges.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.label}
+                  </option>
+                ))}
+              </ReadFilter>
+              <ReadFilter label="City" value={filters.city} onChange={(v) => set("city", v)} on={anyRead}>
+                <option value="any">Any city</option>
+                {cities.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label}
+                  </option>
+                ))}
+              </ReadFilter>
+              <ReadFilter label="Education" value={filters.education} onChange={(v) => set("education", v as Filters["education"])} on={anyRead}>
+                <option value="any">Any education</option>
+                {(Object.keys(educationLabels) as EducationLevel[]).map((l) => (
+                  <option key={l} value={l}>
+                    {educationLabels[l]}
+                  </option>
+                ))}
+              </ReadFilter>
+              <ReadFilter label="Skill" value={filters.skill} onChange={(v) => set("skill", v)} on={anyRead}>
+                <option value="any">Any skill</option>
+                {skills.map((s) => (
+                  <option key={s.key} value={s.key}>
+                    {s.label} ({s.count})
+                  </option>
+                ))}
+              </ReadFilter>
               <SelectField label="Added" value={filters.date} onChange={(e) => set("date", e.target.value as Filters["date"])}>
                 {dateRanges.map((r) => (
                   <option key={r.value} value={r.value}>
@@ -448,6 +499,7 @@ export function CvsView({
               <div className="flex flex-wrap items-center gap-x-2">
                 <p role="status" className="text-[15px] text-muted">
                   {countText(shown, people)}
+                  {notRead ? `. ${notRead} ${notRead === 1 ? "person’s CV isn’t" : "people’s CVs aren’t"} read yet, so ${notRead === 1 ? "it’s" : "they’re"} left out` : ""}
                 </p>
                 {anyFilter ? (
                   <Button variant="quiet" size="sm" onClick={clearAll}>
@@ -463,7 +515,7 @@ export function CvsView({
                     onChange={(e) => setSort(e.target.value as Sort)}
                     className="min-h-10 appearance-none rounded-[10px] border border-line-strong bg-paper pl-3 pr-9 text-[15px] text-ink transition-colors hover:border-pencil focus-visible:outline-offset-0"
                   >
-                    {sorts.filter((s) => invented || s.value !== "experience").map((s) => (
+                    {sorts.filter((s) => anyRead || s.value !== "experience").map((s) => (
                       <option key={s.value} value={s.value}>
                         {s.label}
                       </option>
@@ -525,8 +577,8 @@ export function CvsView({
                   <span className="w-11 shrink-0" />
                   <span className={`grid flex-1 gap-4 ${columns}`}>
                     <span>Candidate</span>
-                    <span>{invented ? "Experience and education" : "Email and phone"}</span>
-                    <span>{invented ? "Skills" : "CV files"}</span>
+                    <span>{anyRead ? "Experience and education" : "Email and phone"}</span>
+                    <span>{anyRead ? "Skills" : "CV files"}</span>
                     <span>Jobs</span>
                     <span>Added</span>
                   </span>
@@ -542,7 +594,7 @@ export function CvsView({
                       onDelete={() => askToDelete([p])}
                     >
                       {p.real ? (
-                        <RealCells person={p.real} jobById={jobById} added={formatDaysAgo(p.importedDaysAgo, today)} onOpen={() => setOpenId(p.id)} />
+                        <RealCells person={p.real} jobById={jobById} words={words} added={formatDaysAgo(p.importedDaysAgo, today)} onOpen={() => setOpenId(p.id)} />
                       ) : (
                         <InventedCells person={p.invented} jobById={jobById} words={words} added={formatDaysAgo(p.importedDaysAgo, today)} onOpen={() => setOpenId(p.id)} />
                       )}
@@ -598,7 +650,7 @@ export function CvsView({
         ) : (
           <>
             <p>
-              Their CV files, the text read from them and their place in every job are deleted. Their emails leave the Inbox
+              Their CV files, everything read from them and their place in every job are deleted. Their emails leave the Inbox
               here too, and don’t come back. <strong className="text-ink">This can’t be undone.</strong>
             </p>
             <p>
@@ -641,13 +693,13 @@ export function JobOptions({ jobs }: { jobs: Job[] }) {
   );
 }
 
-/** The three filters the AI is needed for. */
-function LaterFilters() {
-  return ["Experience", "City", "Education"].map((label) => (
-    <SelectField key={label} label={label} disabled>
-      <option>Coming later</option>
+/** A filter for something the AI reads from CVs. Off while no CV is read. */
+function ReadFilter({ label, value, onChange, on, children }: { label: string; value: string; onChange: (value: string) => void; on: boolean; children: ReactNode }) {
+  return (
+    <SelectField label={label} value={on ? value : ""} onChange={(e) => onChange(e.target.value)} disabled={!on}>
+      {on ? children : <option value="">No CVs read yet</option>}
     </SelectField>
-  ));
+  );
 }
 
 /** "20 people, 21 CV files", or how many of them the filters show. */
@@ -727,11 +779,6 @@ function InventedCells({
   added: string;
   onOpen: () => void;
 }) {
-  // Skills that match the search come first, so you can see why it matched.
-  const matches = (skill: string) => words.some((w) => skill.toLowerCase().includes(w));
-  const skills = [...p.profile.skills].sort((a, b) => Number(matches(b)) - Number(matches(a)));
-  const extra = skills.length - 4;
-
   return (
     <>
       <div className="min-w-0">
@@ -758,23 +805,7 @@ function InventedCells({
         <span className="line-clamp-2 text-muted">{p.profile.education}</span>
       </div>
 
-      {skills.length ? (
-        <ul className="flex flex-wrap gap-1.5" aria-label="Skills">
-          {skills.slice(0, 4).map((skill) => (
-            <li
-              key={skill}
-              className={`rounded-md border px-2 py-0.5 text-[13px] ${
-                matches(skill) ? "border-ink font-bold text-ink" : "border-line text-ink-soft"
-              }`}
-            >
-              {skill}
-            </li>
-          ))}
-          {extra > 0 ? <li className="px-1 py-0.5 text-[13px] text-muted">and {extra} more</li> : null}
-        </ul>
-      ) : (
-        <span className="text-sm text-muted">No skills read yet</span>
-      )}
+      <SkillList skills={p.profile.skills} words={words} />
 
       {p.applications.length ? (
         <ul className="flex flex-col gap-1" aria-label="Jobs">
