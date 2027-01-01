@@ -2,6 +2,7 @@ import { constants, inflateSync } from "node:zlib";
 import { getDocumentProxy } from "unpdf";
 import { READING } from "./limits";
 import { Unreadable, type ReadResult } from "./read-result";
+import { takeOutHidden } from "./visible-pdf";
 
 // Takes the words out of a PDF, line by line. Runs only inside the reader's
 // own thread (see reader-thread.ts), which is stopped when it takes too long.
@@ -39,7 +40,8 @@ function measureInside(bytes: Buffer) {
 
 type TextItem = { str?: string; hasEOL?: boolean; transform?: number[] };
 
-export async function readPdf(bytes: Buffer): Promise<ReadResult> {
+/** With `visibleOnly`, words nobody can see on the page are left out. */
+export async function readPdf(bytes: Buffer, visibleOnly = false): Promise<ReadResult> {
   measureInside(bytes);
 
   let pdf;
@@ -58,11 +60,13 @@ export async function readPdf(bytes: Buffer): Promise<ReadResult> {
   const pages: string[] = [];
   let letters = 0;
   let broken = 0;
+  let hidden = 0;
   for (let number = 1; number <= pdf.numPages; number++) {
     let items: TextItem[];
     try {
       const page = await pdf.getPage(number);
       items = (await page.getTextContent()).items as TextItem[];
+      if (visibleOnly && items.some((item) => item.str?.trim())) hidden += await takeOutHidden(page, items);
       page.cleanup();
     } catch {
       broken++;
@@ -82,5 +86,5 @@ export async function readPdf(bytes: Buffer): Promise<ReadResult> {
     pages.push(text);
   }
   if (broken === pdf.numPages) throw new Unreadable("damaged");
-  return { type: "pdf", text: pages.join("\n\n"), pages: pdf.numPages };
+  return { type: "pdf", text: pages.join("\n\n"), pages: pdf.numPages, hidden };
 }
