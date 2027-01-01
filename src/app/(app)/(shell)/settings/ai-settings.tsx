@@ -1,7 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { CheckIcon, LockIcon, PencilIcon } from "@/components/icons";
+import { AlertIcon, CheckIcon, LockIcon, PencilIcon } from "@/components/icons";
+import { useReading } from "@/components/reading";
 import { Button, linkClass } from "@/components/ui/button";
 import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
 import { FieldError, PasswordField } from "@/components/ui/fields";
@@ -16,18 +18,28 @@ import {
   providerById,
   type AiProviderId,
 } from "@/lib/ai-providers";
+import { holdText } from "@/lib/ai/readings";
 import { formatDaysAgoInSentence } from "@/lib/candidates";
-import { TODAY, type AiSetting } from "@/lib/fake-data";
+import type { AiSetting } from "@/lib/fake-data";
+import { askAi } from "@/lib/inbox-api";
 import { useStore } from "@/lib/store";
 import { SettingRow, SettingsPanel } from "./settings-panel";
 
-/** The workspace's own AI key: which company it is from, and replacing or removing it. */
+const pretend = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The workspace's own AI key: which company it is from, and testing, replacing or removing it. */
 export function AiSettings() {
-  const { settings, setSettings } = useStore();
+  const { settings, setSettings, invented, isAdmin, today } = useStore();
+  const { hold: liveHold, progress, tryNow } = useReading();
+  const router = useRouter();
   const toast = useToast();
   const [changeOpen, setChangeOpen] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  // Two clicks in the same instant both come before `testing` is set.
+  const sent = useRef(false);
   const ai = settings.ai;
 
   // Next.js keeps this page alive after you leave it. Close pop-ups then.
@@ -35,12 +47,46 @@ export function AiSettings() {
     () => () => {
       setChangeOpen(false);
       setConfirmRemove(false);
+      setProblem(undefined);
     },
     [],
   );
 
-  function save(next: AiSetting) {
-    setSettings({ ...settings, ai: next });
+  /** A real key is already saved on the server by now, so the page only loads what may be shown of it. */
+  function saved(next: AiSetting) {
+    setProblem(undefined);
+    if (invented) setSettings({ ...settings, ai: next });
+    else router.refresh();
+  }
+
+  async function test() {
+    if (sent.current || !ai) return;
+    sent.current = true;
+    setTesting(true);
+    setProblem(undefined);
+    const result: { works?: boolean; error?: string } = invented ? await pretend(1200).then(() => ({ works: true })) : await askAi<{ works: boolean }>("test");
+    sent.current = false;
+    setTesting(false);
+    if (!result.works) setProblem(result.error ?? "The key couldn’t be tested. Try again.");
+    else toast({ message: `The key works. ${providerById(ai.provider).company} accepted it.` });
+    if (invented) return;
+    router.refresh();
+    if (result.works) tryNow();
+  }
+
+  async function remove() {
+    if (sent.current) return;
+    sent.current = true;
+    setRemoving(true);
+    setProblem(undefined);
+    const result: { removed?: boolean; error?: string } = invented ? { removed: true } : await askAi<{ removed: boolean }>("remove");
+    sent.current = false;
+    setRemoving(false);
+    if (!result.removed) return setProblem(result.error ?? "The key couldn’t be removed. Try again.");
+    setConfirmRemove(false);
+    if (invented) setSettings({ ...settings, ai: null });
+    else router.refresh();
+    toast({ message: "AI key removed." });
   }
 
   if (!ai) {
@@ -49,40 +95,60 @@ export function AiSettings() {
         <div role="note" className="flex gap-3 rounded-2xl border border-line bg-paper p-4 text-[15px] md:p-5">
           <PencilIcon className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />
           <p>
-            No AI key is added, so HireSorted can’t read or score CVs, or draft emails and job descriptions. Add a key
-            from one of the companies below.
+            {invented
+              ? "No AI key is added, so HireSorted can’t read or score CVs, or draft emails and job descriptions. Add a key from one of the companies below."
+              : isAdmin
+                ? "No AI key is added, so experience, education and skills aren’t read from CVs yet. You can already import CVs. They’re read as soon as you save a key."
+                : "No AI key is added, so experience, education and skills aren’t read from CVs yet. Only an admin of your workspace can add one."}
           </p>
         </div>
-        <SettingsPanel
-          title="Add an AI key"
-          description="HireSorted uses your company’s own key, so you choose the AI and pay that company directly."
-        >
-          <AiKeyForm
-            onSaved={(next) => {
-              save(next);
-              toast({ message: `${providerById(next.provider).short} key saved. HireSorted can read and score CVs.` });
-            }}
-          />
-        </SettingsPanel>
+        {isAdmin ? (
+          <SettingsPanel
+            title="Add an AI key"
+            description="HireSorted uses your company’s own key, so you choose the AI and pay that company directly."
+          >
+            <AiKeyForm
+              onSaved={(next) => {
+                saved(next);
+                toast({
+                  message: `${providerById(next.provider).short} key saved. HireSorted ${invented ? "can read and score CVs" : "reads your CVs now"}.`,
+                });
+              }}
+            />
+          </SettingsPanel>
+        ) : null}
         <AiNotes />
       </div>
     );
   }
 
   const provider = providerById(ai.provider);
+  // While CVs are being read, the page knows it sooner than the last reload.
+  const hold = progress ? (liveHold?.reason ?? null) : (ai.hold ?? null);
+  const stopped = hold === "key" || hold === "access" || hold === "credit";
 
   return (
     <div className="flex flex-col gap-5">
-      <SettingsPanel title="Your AI key" description="Reads and scores CVs, and drafts emails and job descriptions.">
+      <SettingsPanel
+        title="Your AI key"
+        description={invented ? "Reads and scores CVs, and drafts emails and job descriptions." : "Reads the details in CVs. Scoring CVs and drafting with AI are coming later."}
+      >
         <SettingRow
           label="Company"
           value={
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="font-bold">{provider.label}</span>
-              <span className="inline-flex items-center gap-1 text-sm text-status-hired">
-                <CheckIcon width={14} height={14} />
-                Working
-              </span>
+              {hold ? (
+                <span className={`inline-flex items-center gap-1 text-sm ${stopped ? "text-danger" : "text-muted"}`}>
+                  <AlertIcon width={14} height={14} />
+                  {stopped ? "Not working" : "Waiting"}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-sm text-status-hired">
+                  <CheckIcon width={14} height={14} />
+                  Working
+                </span>
+              )}
             </span>
           }
         />
@@ -91,32 +157,37 @@ export function AiSettings() {
           value={
             <span className="flex flex-col">
               <span className="break-all tabular-nums">{maskedKey(ai.keyStart, ai.keyEnd)}</span>
-              <span className="text-sm text-muted">Added {formatDaysAgoInSentence(ai.addedDaysAgo, TODAY)}</span>
+              <span className="text-sm text-muted">Added {formatDaysAgoInSentence(ai.addedDaysAgo, today)}</span>
             </span>
           }
         />
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <Button
-            variant="secondary"
-            busy={testing}
-            busyLabel="Testing…"
-            onClick={() => {
-              setTesting(true);
-              setTimeout(() => {
-                setTesting(false);
-                toast({ message: `The key works. ${provider.company} accepted it.` });
-              }, 1200);
-            }}
-          >
-            Test key
-          </Button>
-          <Button variant="secondary" onClick={() => setChangeOpen(true)}>
-            Change company or key
-          </Button>
-          <Button variant="danger" onClick={() => setConfirmRemove(true)}>
-            Remove key
-          </Button>
-        </div>
+        {hold ? <p className={`text-[15px] ${stopped ? "text-danger" : "text-muted"}`}>{holdText(hold, ai.provider, isAdmin)}</p> : null}
+        {isAdmin ? (
+          <>
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+              <Button variant="secondary" busy={testing} busyLabel="Testing…" onClick={() => void test()}>
+                Test key
+              </Button>
+              <Button variant="secondary" onClick={() => setChangeOpen(true)}>
+                Change company or key
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  setProblem(undefined);
+                  setConfirmRemove(true);
+                }}
+              >
+                Remove key
+              </Button>
+            </div>
+            <div role="alert" className="empty:hidden">
+              {problem && !confirmRemove ? <FieldError>{problem}</FieldError> : null}
+            </div>
+          </>
+        ) : (
+          <p className="text-sm text-muted">Only an admin of your workspace can change the key.</p>
+        )}
       </SettingsPanel>
 
       <AiNotes />
@@ -133,7 +204,7 @@ export function AiSettings() {
             onCancel={() => setChangeOpen(false)}
             onSaved={(next) => {
               setChangeOpen(false);
-              save(next);
+              saved(next);
               const changed = next.provider !== ai.provider;
               toast({
                 message: changed
@@ -150,20 +221,21 @@ export function AiSettings() {
         title={`Remove the ${provider.short} key?`}
         confirmLabel="Remove key"
         danger
-        onConfirm={() => {
-          setConfirmRemove(false);
-          setSettings({ ...settings, ai: null });
-          toast({ message: "AI key removed." });
-        }}
+        busy={removing}
+        onConfirm={() => void remove()}
         onCancel={() => setConfirmRemove(false)}
       >
         <p>
-          HireSorted won’t be able to read, score or import new CVs, or draft with AI, until you add a key again. Scores
-          you already have stay.
+          {invented
+            ? "HireSorted won’t be able to read, score or import new CVs, or draft with AI, until you add a key again. Scores you already have stay."
+            : "New CVs aren’t read until you add a key again. You can still import them, and everything already read from CVs stays."}
         </p>
         <p>
           The key is deleted from HireSorted. It still works at {provider.company} until you delete it there too.
         </p>
+        <div role="alert" className="empty:hidden">
+          {problem ? <FieldError>{problem}</FieldError> : null}
+        </div>
       </ConfirmDialog>
     </div>
   );
@@ -171,24 +243,33 @@ export function AiSettings() {
 
 /** What HR should know before choosing, shown with or without a key. */
 function AiNotes() {
+  const { invented } = useStore();
   return (
     <SettingsPanel title="How your key is used">
       <ul className="flex flex-col gap-3 text-[15px] leading-relaxed">
         <li>
           <span className="font-bold">You pay the AI company directly.</span>{" "}
           <span className="text-ink-soft">
-            They charge your account for each CV read and each draft. You can set a monthly spending limit in their
-            settings.
+            {invented
+              ? "They charge your account for each CV read and each draft."
+              : "They charge your account for each CV that’s read. Each CV is read once."}{" "}
+            You can set a monthly spending limit in their settings.
           </span>
         </li>
         <li>
           <span className="font-bold">CVs are sent to that company to be read.</span>{" "}
-          <span className="text-ink-soft">Check their terms for how they handle and keep data.</span>
+          <span className="text-ink-soft">
+            Only the CV is sent, without the email it came with. ID card numbers and dates of birth are taken out first,
+            except in scans and photos, where that isn’t possible. Check the company’s terms for how they handle and keep
+            data.
+          </span>
         </li>
         <li>
-          <span className="font-bold">Changing company keeps your scores.</span>{" "}
+          <span className="font-bold">{invented ? "Changing company keeps your scores." : "Changing company keeps what’s already read."}</span>{" "}
           <span className="text-ink-soft">
-            Only CVs imported after the change are read by the new one, so scores can differ a little between them.
+            {invented
+              ? "Only CVs imported after the change are read by the new one, so scores can differ a little between them."
+              : "Only CVs that aren’t read yet go to the new one."}
           </span>
         </li>
       </ul>
@@ -205,6 +286,7 @@ function AiKeyForm({
   onSaved: (setting: AiSetting) => void;
   onCancel?: () => void;
 }) {
+  const { invented } = useStore();
   const id = useId();
   const [providerId, setProviderId] = useState<AiProviderId | null>(initial ?? null);
   // True while the company was picked from the key itself rather than by HR.
@@ -213,6 +295,8 @@ function AiKeyForm({
   const [providerError, setProviderError] = useState<string>();
   const [keyError, setKeyError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  // Two clicks in the same instant both come before `busy` is set.
+  const sent = useRef(false);
   const keyRef = useRef<HTMLInputElement>(null);
   const firstRadioRef = useRef<HTMLInputElement>(null);
   const chosen = providerId ? providerById(providerId) : undefined;
@@ -226,9 +310,21 @@ function AiKeyForm({
     [],
   );
 
-  function submit(event: FormEvent) {
+  /** Says what's wrong, or null when the key works. A real one is saved by then. */
+  async function testAndSave(provider: AiProviderId, trimmed: string): Promise<string | null> {
+    if (!invented) {
+      const result = await askAi<{ saved: boolean }>("key", { provider, key: trimmed });
+      return result.saved ? null : (result.error ?? "The key couldn’t be saved. Try again.");
+    }
+    // A key ending in 0000 stands in for one the company turns down.
+    await pretend(1200);
+    if (!trimmed.endsWith("0000")) return null;
+    return `${providerById(provider).company} didn’t accept this key. It may have been deleted, or the account may have no credit left. Create a new key and try again.`;
+  }
+
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (sent.current) return;
     if (!providerId) {
       setProviderError("Choose the company your key is from.");
       firstRadioRef.current?.focus();
@@ -241,32 +337,29 @@ function AiKeyForm({
       return;
     }
     const trimmed = key.trim();
+    sent.current = true;
     setBusy(true);
-    // No real AI yet: pretend the test takes a moment. A key ending in 0000
-    // stands in for one the company turns down.
-    setTimeout(() => {
-      setBusy(false);
-      if (trimmed.endsWith("0000")) {
-        setKeyError(
-          `${providerById(providerId).company} didn’t accept this key. It may have been deleted, or the account may have no credit left. Create a new key and try again.`,
-        );
-        keyRef.current?.focus();
-        return;
-      }
-      // Only how it starts and its last 4 characters are kept. The full key never stays in the browser.
-      const provider = providerById(providerId);
-      setKey("");
-      onSaved({
-        provider: providerId,
-        keyStart: keyStart(provider, trimmed) ?? provider.prefixes[0],
-        keyEnd: trimmed.slice(-4),
-        addedDaysAgo: 0,
-      });
-    }, 1200);
+    const refused = await testAndSave(providerId, trimmed);
+    sent.current = false;
+    setBusy(false);
+    if (refused) {
+      setKeyError(refused);
+      keyRef.current?.focus();
+      return;
+    }
+    // Only how it starts and its last 4 characters are kept. The full key never stays in the browser.
+    const provider = providerById(providerId);
+    setKey("");
+    onSaved({
+      provider: providerId,
+      keyStart: keyStart(provider, trimmed) ?? provider.prefixes[0],
+      keyEnd: trimmed.slice(-4),
+      addedDaysAgo: 0,
+    });
   }
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-5">
+    <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-5">
       {/* Three across when there is room, one under another in a narrow window. */}
       <fieldset aria-describedby={providerError ? `${id}-provider-error` : undefined} className="@container">
         <legend className="mb-2 font-bold">Company</legend>
@@ -305,6 +398,14 @@ function AiKeyForm({
           </div>
         ) : null}
       </fieldset>
+
+      {providerId === "google" ? (
+        <p role="note" className="flex items-start gap-2 rounded-xl bg-[#fdf3e2] p-3 text-[15px] text-[#7a4a05]">
+          <AlertIcon width={18} height={18} className="mt-0.5 shrink-0" />
+          Google’s free plan isn’t meant for personal data, and Google may use what’s sent with it. Turn on billing in
+          Google AI Studio before you read real CVs.
+        </p>
+      ) : null}
 
       <PasswordField
         ref={keyRef}
