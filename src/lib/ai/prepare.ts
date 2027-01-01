@@ -22,7 +22,7 @@ import { takeOutWordsForAi } from "./words-for-ai";
 
 export type Note = "hidden-text" | "for-ai" | "long";
 export type Ready = {
-  cv: Question["cv"];
+  cv: NonNullable<Question["cv"]>;
   /** The words a person can see, to compare the answer with. Null for a scan. */
   words: string | null;
   notes: Note[];
