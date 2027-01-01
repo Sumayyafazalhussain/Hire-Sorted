@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireWorkspace } from "@/lib/auth";
+import { getApplications } from "@/lib/cvs";
+import { inventedDataOn } from "@/lib/invented-data-server";
 import { ScreeningView } from "./screening-view";
 
 export const metadata: Metadata = { title: "AI screening" };
@@ -10,7 +12,8 @@ export const instant = false;
 
 export default async function ScreeningPage() {
   // Checked on the server for every page, not only in the layout.
-  await requireWorkspace();
+  const { workspace } = await requireWorkspace();
+  const start = (await inventedDataOn()) ? null : await getApplications(workspace.id, true);
   return (
     // The chosen job and candidate are in the page address, which is only
     // known in the browser. Show a quiet placeholder until then.
@@ -23,7 +26,7 @@ export default async function ScreeningPage() {
         </div>
       }
     >
-      <ScreeningView />
+      <ScreeningView start={start} />
     </Suspense>
   );
 }
