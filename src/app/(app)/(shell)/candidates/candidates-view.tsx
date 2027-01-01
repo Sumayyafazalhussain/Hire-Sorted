@@ -3,20 +3,16 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ChevronDownIcon, SendIcon } from "@/components/icons";
+import { CheckNote, MatchText } from "@/components/match";
 import { Badge, EmptyState, Segmented } from "@/components/ui/bits";
-import { Score, StatusDot } from "@/components/ui/brand";
+import { StatusBadge, StatusDot } from "@/components/ui/brand";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/fields";
 import { useToast } from "@/components/ui/toast";
-import {
-  assessAll,
-  byBestMatch,
-  formatDaysAgo,
-  statusHelp,
-  statusLabels,
-  type Assessed,
-} from "@/lib/candidates";
-import { TODAY, type CandidateStatus } from "@/lib/fake-data";
+import { byBestMatch, formatDaysAgo, inventedInJobs, statusHelp, statusLabels, type InJob } from "@/lib/candidates";
+import type { ApplicationsStart } from "@/lib/cvs";
+import type { CandidateStatus } from "@/lib/fake-data";
+import { useClock } from "@/lib/local-day";
 import { useStore } from "@/lib/store";
 
 const tabs: CandidateStatus[] = ["new", "shortlisted", "pending", "hired", "rejected", "saved"];
@@ -38,22 +34,35 @@ const dateOptions = [
 type ScoreValue = (typeof scoreOptions)[number]["value"];
 type DateValue = (typeof dateOptions)[number]["value"];
 
-export function CandidatesView() {
-  const { invented, jobs, applications, setStatus } = useStore();
+/** Everyone in every job, by status. `start` holds the real people. It's null when invented data is on. */
+export function CandidatesView({ start }: { start: ApplicationsStart | null }) {
+  const { invented, today, jobs, applications, setStatus } = useStore();
+  const clock = useClock(start?.loadedAt ?? "2026-12-30T00:00:00Z");
+  const day = clock.today.getTime();
   const toast = useToast();
   const [tab, setTab] = useState<CandidateStatus>("new");
   const [jobId, setJobId] = useState("any");
   const [score, setScore] = useState<ScoreValue>("any");
   const [date, setDate] = useState<DateValue>("all");
 
-  const assessed = useMemo(() => assessAll(applications, jobs), [applications, jobs]);
+  const real = start?.applications;
+  const everyone = useMemo<InJob[]>(
+    () => (invented || !real ? inventedInJobs(applications, jobs) : real.map((a) => ({ ...a, importedDaysAgo: clock.daysAgo(a.addedAt) }))),
+    // The clock's functions only change with the day.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [invented, real, applications, jobs, day],
+  );
   const jobById = new Map(jobs.map((j) => [j.id, j]));
 
   // Job, score and date apply first, so the counts on the tabs match them.
   const scoreTest = scoreOptions.find((o) => o.value === score)?.test ?? (() => true);
   const days = dateOptions.find((o) => o.value === date)?.days ?? Infinity;
-  const filtered = assessed.filter(
-    (a) => (jobId === "any" || a.jobId === jobId) && scoreTest(a.score) && a.importedDaysAgo < days,
+  const filtered = everyone.filter(
+    (a) =>
+      (jobId === "any" || a.jobId === jobId) &&
+      // Nobody without a score has "80 and up", or "below 40".
+      (score === "any" || (a.match !== null && scoreTest(a.match.score))) &&
+      a.importedDaysAgo < days,
   );
   const counts = Object.fromEntries(tabs.map((t) => [t, filtered.filter((a) => a.status === t).length])) as Record<
     CandidateStatus,
@@ -63,10 +72,7 @@ export function CandidatesView() {
   const filtersOn = jobId !== "any" || score !== "any" || date !== "all";
   const jobName = jobId === "any" ? "all jobs" : jobById.get(jobId)?.title;
 
-  // Real people, counted by the database. Working with their statuses comes later.
-  const waiting = invented ? 0 : jobs.reduce((sum, j) => sum + (j.counts?.total ?? 0), 0);
-
-  function move(a: Assessed, status: CandidateStatus) {
+  function move(a: InJob, status: CandidateStatus) {
     const before = a.status;
     setStatus({ [a.id]: status });
     toast({
@@ -75,30 +81,16 @@ export function CandidatesView() {
     });
   }
 
-  const heading = (
-    <div>
-      <h1 className="text-[30px] font-bold leading-tight">Candidates</h1>
-      <p className="mt-1 text-muted">Work through each status. A status belongs to a candidate and a job together.</p>
-    </div>
-  );
-
-  if (waiting) {
-    return (
-      <div className="flex flex-col gap-6">
-        {heading}
-        <EmptyState
-          title={`${waiting} ${waiting === 1 ? "candidate is" : "candidates are"} waiting to be scored.`}
-          action={<ButtonLink href="/cvs">See their CVs</ButtonLink>}
-        >
-          Working through candidates and changing their status is coming later. Until then, everyone is in All CVs.
-        </EmptyState>
-      </div>
-    );
-  }
-
   return (
     <div className="flex flex-col gap-6">
-      {heading}
+      <div>
+        <h1 className="text-[30px] font-bold leading-tight">Candidates</h1>
+        <p className="mt-1 text-muted">
+          {invented
+            ? "Work through each status. A status belongs to a candidate and a job together."
+            : "Everyone in your jobs, the best match first. Changing a status is coming later."}
+        </p>
+      </div>
 
       <div className="grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
         <SelectField label="Job" value={jobId} onChange={(e) => setJobId(e.target.value)} className="col-span-2 sm:w-64">
@@ -116,7 +108,7 @@ export function CandidatesView() {
             </option>
           ))}
         </SelectField>
-        <SelectField label="Imported" value={date} onChange={(e) => setDate(e.target.value as DateValue)} className="sm:w-40">
+        <SelectField label={invented ? "Imported" : "Added"} value={date} onChange={(e) => setDate(e.target.value as DateValue)} className="sm:w-40">
           {dateOptions.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
@@ -153,7 +145,7 @@ export function CandidatesView() {
           <span className="hidden sm:inline">. {statusHelp[tab]}</span>.
         </p>
         {/* New candidates haven't been decided on yet, so there is nothing to tell them. */}
-        {tab !== "new" && shown.length > 0 ? (
+        {invented && tab !== "new" && shown.length > 0 ? (
           <ButtonLink
             href={`/emails?${new URLSearchParams({
               write: "1",
@@ -192,7 +184,9 @@ export function CandidatesView() {
           }
         >
           {tab === "new"
-            ? "Everyone has been reviewed. New CVs show up here after you import them."
+            ? everyone.length || invented
+              ? "Everyone has been reviewed. New CVs show up here after you import them."
+              : "Import CVs for a job from your inbox, or upload them in All CVs. They show up here with their score."
             : tab === "hired"
               ? "When you change someone’s status to Hired, they show up here."
               : `When you mark someone as ${statusLabels[tab].toLowerCase()} in AI screening, they show up here.`}
@@ -206,7 +200,7 @@ export function CandidatesView() {
             <span>Candidate</span>
             <span>Job</span>
             <span>AI score</span>
-            <span>Imported</span>
+            <span>{invented ? "Imported" : "Added"}</span>
             <span>Status</span>
           </div>
           <ul className="divide-y divide-line-soft">
@@ -222,9 +216,9 @@ export function CandidatesView() {
                       href={`/screening?job=${a.jobId}&candidate=${a.id}`}
                       className="font-bold decoration-2 underline-offset-[3px] hover:text-pen hover:underline"
                     >
-                      {a.name}
+                      <bdi>{a.name}</bdi>
                     </Link>
-                    <p className="truncate text-sm text-muted">{a.currentRole}</p>
+                    {a.currentRole ? <p className="truncate text-sm text-muted">{a.currentRole}</p> : null}
                     {a.savedEarlier ? (
                       <span className="mt-1 inline-block">
                         <Badge tone="saved">Saved earlier</Badge>
@@ -240,13 +234,16 @@ export function CandidatesView() {
                     </span>
                   </p>
                   <div className="flex items-center justify-between gap-3 md:contents">
-                    <Score score={a.score} label={a.label} size="sm" />
+                    <span className="flex flex-col gap-1">
+                      <MatchText scored={a} />
+                      {a.match ? <CheckNote count={a.match.toCheck} short /> : null}
+                    </span>
                     <span className="text-sm text-muted md:text-[15px]">
-                      <span className="md:hidden">Imported </span>
-                      {formatDaysAgo(a.importedDaysAgo, TODAY)}
+                      <span className="md:hidden">{invented ? "Imported" : "Added"} </span>
+                      {formatDaysAgo(a.importedDaysAgo, today)}
                     </span>
                   </div>
-                  <StatusSelect candidate={a} onChange={(s) => move(a, s)} />
+                  {invented ? <StatusSelect candidate={a} onChange={(s) => move(a, s)} /> : <StatusBadge status={a.status} />}
                 </li>
               );
             })}
@@ -257,7 +254,7 @@ export function CandidatesView() {
   );
 }
 
-function StatusSelect({ candidate, onChange }: { candidate: Assessed; onChange: (s: CandidateStatus) => void }) {
+function StatusSelect({ candidate, onChange }: { candidate: InJob; onChange: (s: CandidateStatus) => void }) {
   return (
     <div className="relative">
       <StatusDot status={candidate.status} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
