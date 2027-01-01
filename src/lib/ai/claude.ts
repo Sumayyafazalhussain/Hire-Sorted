@@ -1,12 +1,12 @@
 import "server-only";
 
 import Anthropic from "@anthropic-ai/sdk";
-import { asAiError, AiError, CHECK_MS, fromJson, MOST_TOKENS, READ_MS, type AiProblem, type Company } from "./company";
+import { asAiError, AiError, CHECK_MS, fromJson, MOST_TOKENS, READ_MS, type AiProblem, type Company, type Question } from "./company";
 
-// Claude, by Anthropic. The model and its price, checked on 1 January 2027:
+// Claude, by Anthropic. The models and their prices, checked on 1 January 2027:
 // https://platform.claude.com/docs/en/about-claude/pricing
 
-const MODEL = "claude-haiku-5-5";
+const MODELS = { read: "claude-haiku-5-5", judge: "claude-sonnet-5-6" } as const;
 
 /** Everything is set here, so nothing on the computer can send a CV or a key anywhere else. */
 const open = (key: string, timeout: number) =>
@@ -21,32 +21,33 @@ function ownProblem(status: number | undefined, message: string, code: unknown):
 const problemOf = (error: unknown) => asAiError(error, (status, message) => ownProblem(status, message, (error as { errorCode?: unknown }).errorCode));
 
 export const claude: Company = {
-  model: MODEL,
+  models: MODELS,
   together: 4,
 
   async checkKey(key) {
     try {
-      await open(key, CHECK_MS).models.retrieve(MODEL);
+      const { models } = open(key, CHECK_MS);
+      await Promise.all(Object.values(MODELS).map((model) => models.retrieve(model)));
     } catch (error) {
       throw problemOf(error);
     }
   },
 
-  async read(key, { instructions, cv, ask, form }) {
-    const file =
-      "text" in cv
-        ? ({ type: "text", text: cv.text } as const)
-        : cv.type === "application/pdf"
-          ? ({ type: "document", source: { type: "base64", media_type: cv.type, data: cv.base64 } } as const)
-          : ({ type: "image", source: { type: "base64", media_type: cv.type, data: cv.base64 } } as const);
+  async ask(key, work, { instructions, cv, ask, form }, most = READ_MS) {
+    const file = (given: NonNullable<Question["cv"]>) =>
+      "text" in given
+        ? ({ type: "text", text: given.text } as const)
+        : given.type === "application/pdf"
+          ? ({ type: "document", source: { type: "base64", media_type: given.type, data: given.base64 } } as const)
+          : ({ type: "image", source: { type: "base64", media_type: given.type, data: given.base64 } } as const);
     try {
-      const answer = await open(key, READ_MS).messages.create({
-        model: MODEL,
+      const answer = await open(key, most).messages.create({
+        model: MODELS[work],
         max_tokens: MOST_TOKENS,
         system: instructions,
-        messages: [{ role: "user", content: [file, { type: "text", text: ask }] }],
-        // Copying details needs little thinking.
-        output_config: { effort: "low", format: { type: "json_schema", schema: form } },
+        messages: [{ role: "user", content: [...(cv ? [file(cv)] : []), { type: "text", text: ask }] }],
+        // Copying details needs little thinking. Checking requirements needs more.
+        output_config: { effort: work === "read" ? "low" : "medium", format: { type: "json_schema", schema: form } },
       });
       if (answer.stop_reason === "refusal") throw new AiError("refused");
       if (answer.stop_reason === "max_tokens" || answer.stop_reason === "model_context_window_exceeded") throw new AiError("long");
