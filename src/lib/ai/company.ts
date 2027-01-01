@@ -4,22 +4,29 @@ import "server-only";
 // inputs and outputs. HireSorted chooses the model, in that company's file.
 
 export type Company = {
-  /** The model that reads CVs. */
-  model: string;
-  /** How many CVs are read at the same time. */
+  /** The model for each kind of work. */
+  models: Record<Work, string>;
+  /** How many CVs are sent at the same time. */
   together: number;
-  /** Asks about our model with this key. That's free. Throws an AiError when it can't be used. */
+  /** Asks about our models with this key. That's free. Throws an AiError when one can't be used. */
   checkKey(key: string): Promise<void>;
-  /** Reads one CV and gives back the filled-in form, which still has to be checked. Throws an AiError. */
-  read(key: string, question: Question): Promise<unknown>;
+  /** Asks one question and gives back the filled-in form, which still has to be checked. Throws an AiError. */
+  ask(key: string, work: Work, question: Question, most?: number): Promise<unknown>;
 };
+
+/**
+ * "read" copies details out of a CV, so a small model is enough. "judge"
+ * checks a CV against the requirements of a job, or drafts a job. A mistake
+ * there puts a good person too low, so that's a stronger model.
+ */
+export type Work = "read" | "judge";
 
 export type Question = {
   /** What to do. Written by us, never by a stranger. */
   instructions: string;
-  /** The CV's words, or the file itself when it's a scan or a photo. */
-  cv: { text: string } | { type: "application/pdf" | "image/jpeg"; base64: string };
-  /** The last line, after the CV. */
+  /** The CV's words, or the file itself when it's a scan or a photo. Without a CV for a job draft. */
+  cv: { text: string } | { type: "application/pdf" | "image/jpeg"; base64: string } | null;
+  /** The last part, after the CV. */
   ask: string;
   /** The form that must be filled in, as a JSON Schema. */
   form: Record<string, unknown>;
