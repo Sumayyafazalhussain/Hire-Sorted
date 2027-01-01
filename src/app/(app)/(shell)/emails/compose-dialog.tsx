@@ -122,7 +122,9 @@ function Compose({
   const [body, setBody] = useState(startTemplate?.body ?? "");
   const [aiUsed, setAiUsed] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
-  const aiReady = useAiReady();
+  // Real drafts come later. Until then, only the invented data has pretend ones.
+  const hasKey = useAiReady();
+  const aiReady = store.invented && hasKey;
   const [aiRequest, setAiRequest] = useState("");
   const [aiError, setAiError] = useState<string>();
   const [aiWriting, setAiWriting] = useState(false);
@@ -389,7 +391,11 @@ function Compose({
               </Button>
             ) : null}
           </div>
-          {aiReady ? null : <AiKeyNotice small>To draft emails with AI, add a key first.</AiKeyNotice>}
+          {aiReady ? null : store.invented ? (
+            <AiKeyNotice small>To draft emails with AI, add a key first.</AiKeyNotice>
+          ) : (
+            <p className="text-sm text-muted">Drafting emails with AI is coming later.</p>
+          )}
 
           {aiOpen ? (
             <section aria-label="Draft with AI" className="toast-in flex flex-col gap-3 rounded-xl border border-line bg-mist p-4">
