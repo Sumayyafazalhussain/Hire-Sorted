@@ -4,17 +4,20 @@ import { PencilIcon } from "@/components/icons";
 import { linkClass } from "@/components/ui/button";
 import { useStore } from "@/lib/store";
 
-/** True when the workspace has an AI key, so CVs can be read and drafts written. */
+/** True when the workspace has an AI key, so CVs can be read. */
 export function useAiReady() {
   return useStore().settings.ai !== null;
 }
 
-/** Says that something needs an AI key, with a link to add one. */
+/** Says that something needs an AI key, with a link to add one. Only admins can. */
 export function AiKeyNotice({ children, small = false }: { children: ReactNode; small?: boolean }) {
-  const link = (
+  const { isAdmin } = useStore();
+  const link = isAdmin ? (
     <Link href="/settings?section=ai" className={linkClass}>
       Add an AI key
     </Link>
+  ) : (
+    "Ask an admin of your workspace to add one."
   );
   if (small) {
     return (
