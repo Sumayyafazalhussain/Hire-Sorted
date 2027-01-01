@@ -8,8 +8,9 @@ import { getMembership, getUser } from "@/lib/auth";
 //
 // There's one way in, openForMyWorkspace(). It checks who is signed in and
 // which workspace is theirs, on every request. A workspace id sent by the
-// browser is never used. Three files build on it, and list everything the key
-// is used for: mail/inbox-store.ts, cv/cv-store.ts and ai/reading-store.ts.
+// browser is never used. Four files build on it, and list everything the key
+// is used for: mail/inbox-store.ts, cv/cv-store.ts, ai/reading-store.ts and
+// ai/score-store.ts.
 
 export type MyWorkspace = NonNullable<Awaited<ReturnType<typeof openForMyWorkspace>>>;
 
