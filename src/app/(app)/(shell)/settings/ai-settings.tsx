@@ -19,6 +19,7 @@ import {
   type AiProviderId,
 } from "@/lib/ai-providers";
 import { holdText } from "@/lib/ai/readings";
+import { scoreHoldText } from "@/lib/ai/scores";
 import { formatDaysAgoInSentence } from "@/lib/candidates";
 import type { AiSetting } from "@/lib/fake-data";
 import { askAi } from "@/lib/inbox-api";
@@ -30,7 +31,7 @@ const pretend = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)
 /** The workspace's own AI key: which company it is from, and testing, replacing or removing it. */
 export function AiSettings() {
   const { settings, setSettings, invented, isAdmin, today } = useStore();
-  const { hold: liveHold, progress, tryNow } = useReading();
+  const { hold: liveHold, progress, scoring, scoreHold: liveScoreHold, tryNow } = useReading();
   const router = useRouter();
   const toast = useToast();
   const [changeOpen, setChangeOpen] = useState(false);
@@ -98,8 +99,8 @@ export function AiSettings() {
             {invented
               ? "No AI key is added, so HireSorted can’t read or score CVs, or draft emails and job descriptions. Add a key from one of the companies below."
               : isAdmin
-                ? "No AI key is added, so experience, education and skills aren’t read from CVs yet. You can already import CVs. They’re read as soon as you save a key."
-                : "No AI key is added, so experience, education and skills aren’t read from CVs yet. Only an admin of your workspace can add one."}
+                ? "No AI key is added, so CVs aren’t read or scored yet, and job descriptions can’t be drafted. You can already import CVs. They’re read and scored as soon as you save a key."
+                : "No AI key is added, so CVs aren’t read or scored yet. Only an admin of your workspace can add one."}
           </p>
         </div>
         {isAdmin ? (
@@ -111,7 +112,7 @@ export function AiSettings() {
               onSaved={(next) => {
                 saved(next);
                 toast({
-                  message: `${providerById(next.provider).short} key saved. HireSorted ${invented ? "can read and score CVs" : "reads your CVs now"}.`,
+                  message: `${providerById(next.provider).short} key saved. HireSorted ${invented ? "can read and score CVs" : "reads and scores your CVs now"}.`,
                 });
               }}
             />
@@ -124,14 +125,16 @@ export function AiSettings() {
 
   const provider = providerById(ai.provider);
   // While CVs are being read, the page knows it sooner than the last reload.
-  const hold = progress ? (liveHold?.reason ?? null) : (ai.hold ?? null);
+  const readHold = progress ? (liveHold?.reason ?? null) : (ai.hold ?? null);
+  const scoreHold = scoring.length ? (liveScoreHold?.reason ?? null) : (ai.scoreHold ?? null);
+  const hold = readHold ?? scoreHold;
   const stopped = hold === "key" || hold === "access" || hold === "credit";
 
   return (
     <div className="flex flex-col gap-5">
       <SettingsPanel
         title="Your AI key"
-        description={invented ? "Reads and scores CVs, and drafts emails and job descriptions." : "Reads the details in CVs. Scoring CVs and drafting with AI are coming later."}
+        description={invented ? "Reads and scores CVs, and drafts emails and job descriptions." : "Reads CVs, scores people for your jobs and drafts job descriptions. Drafting emails with AI is coming later."}
       >
         <SettingRow
           label="Company"
@@ -161,7 +164,7 @@ export function AiSettings() {
             </span>
           }
         />
-        {hold ? <p className={`text-[15px] ${stopped ? "text-danger" : "text-muted"}`}>{holdText(hold, ai.provider, isAdmin)}</p> : null}
+        {hold ? <p className={`text-[15px] ${stopped ? "text-danger" : "text-muted"}`}>{readHold ? holdText(readHold, ai.provider, isAdmin) : scoreHoldText(hold, ai.provider, isAdmin)}</p> : null}
         {isAdmin ? (
           <>
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -228,7 +231,7 @@ export function AiSettings() {
         <p>
           {invented
             ? "HireSorted won’t be able to read, score or import new CVs, or draft with AI, until you add a key again. Scores you already have stay."
-            : "New CVs aren’t read until you add a key again. You can still import them, and everything already read from CVs stays."}
+            : "New CVs aren’t read or scored until you add a key again. You can still import them. Everything already read and every score stays."}
         </p>
         <p>
           The key is deleted from HireSorted. It still works at {provider.company} until you delete it there too.
@@ -252,24 +255,25 @@ function AiNotes() {
           <span className="text-ink-soft">
             {invented
               ? "They charge your account for each CV read and each draft."
-              : "They charge your account for each CV that’s read. Each CV is read once."}{" "}
+              : "They charge your account for each CV that’s read, each person who’s scored for a job and each job draft. Each CV is read once, and each person is scored once for a job."}{" "}
             You can set a monthly spending limit in their settings.
           </span>
         </li>
         <li>
           <span className="font-bold">CVs are sent to that company to be read.</span>{" "}
           <span className="text-ink-soft">
-            Only the CV is sent, without the email it came with. ID card numbers and dates of birth are taken out first,
-            except in scans and photos, where that isn’t possible. Check the company’s terms for how they handle and keep
-            data.
+            For reading, only the CV is sent, without the email it came with. For scoring, the job’s title and requirements
+            go with it. ID card numbers and dates of birth are taken out first, and for scoring the name, email address and
+            phone number too. In scans and photos that isn’t possible. Check the company’s terms for how they handle and
+            keep data.
           </span>
         </li>
         <li>
-          <span className="font-bold">{invented ? "Changing company keeps your scores." : "Changing company keeps what’s already read."}</span>{" "}
+          <span className="font-bold">{invented ? "Changing company keeps your scores." : "Changing company keeps what’s already done."}</span>{" "}
           <span className="text-ink-soft">
             {invented
               ? "Only CVs imported after the change are read by the new one, so scores can differ a little between them."
-              : "Only CVs that aren’t read yet go to the new one."}
+              : "Only CVs that aren’t read yet and people who aren’t scored yet go to the new one, so scores can differ a little between them."}
           </span>
         </li>
       </ul>
