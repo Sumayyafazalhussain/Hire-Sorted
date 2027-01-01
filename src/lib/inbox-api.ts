@@ -41,9 +41,9 @@ export async function askCvs<T extends object>(
   return { ...(data as Partial<T> & { error?: string }), status };
 }
 
-/** The same for /api/ai: the AI key, and reading CVs with it. */
+/** The same for /api/ai: the AI key, and what's done with it. */
 export async function askAi<T extends object>(
-  path: "key" | "test" | "remove" | "next" | "retry",
+  path: "key" | "test" | "remove" | "next" | "retry" | "score" | "proof" | "draft",
   body: object = {},
 ): Promise<Partial<T> & { error?: string; status: number }> {
   const { data, status } = await post(`/api/ai/${path}`, body);
