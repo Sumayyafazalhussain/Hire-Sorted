@@ -25,8 +25,9 @@ This file records everything built so far, screen by screen, with the exact word
 15. [Step 4: Jobs](#step-4-jobs)
 16. [Step 5A: Connecting the inbox and real emails](#step-5a-connecting-the-inbox-and-real-emails)
 17. [Step 5B: Importing and uploading CVs](#step-5b-importing-and-uploading-cvs)
-18. [Not built yet](#not-built-yet)
-19. [Project history](#project-history)
+18. [Step 6A: The AI key and reading CVs](#step-6a-the-ai-key-and-reading-cvs)
+19. [Not built yet](#not-built-yet)
+20. [Project history](#project-history)
 
 ## Where the project is
 
@@ -42,6 +43,8 @@ This file records everything built so far, screen by screen, with the exact word
 
 **Step 5B, the second half, is done, so step 5 of 10 is complete.** CVs are imported from the inbox and uploaded for real, without AI. All CVs, Jobs and the Dashboard show real people. In the live app importing and uploading stay switched off until a virus scanner is connected (step 9). See [Step 5B](#step-5b-importing-and-uploading-cvs).
 
+**Step 6A, the first half of step 6 of 10, is done.** An admin can save the company's own AI key (OpenAI, Claude or Gemini), and each CV is then read once: name, email, phone, city, jobs, education and skills. Our own code counts the years of experience. Scoring isn't built yet: that is step 6B. See [Step 6A](#step-6a-the-ai-key-and-reading-cvs).
+
 ### What works now
 
 - Real accounts: sign up with a 6-digit code, log in, log out, forgot password and choosing a new password (see [Step 3](#step-3-database-and-login)).
@@ -50,31 +53,30 @@ This file records everything built so far, screen by screen, with the exact word
 - Jobs, saved in the database: add, edit, close, reopen and delete, with the real jobs on the Dashboard and in the job lists of the other screens (see [Step 4](#step-4-jobs)).
 - Connecting the company inbox, changing its app password, testing it and disconnecting it, and an Inbox with its real job applications (see [Step 5A](#step-5a-connecting-the-inbox-and-real-emails)).
 - Importing CVs from the inbox and uploading them, with private files, one person for each email address, and "Possible duplicate" (see [Step 5B](#step-5b-importing-and-uploading-cvs)). On your own computer it works now. The live app needs a virus scanner first.
-- All CVs with the real people: search, the Job, Status and Added filters, opening files, adding someone to a job, and deleting people for good.
+- All CVs with the real people: search, every filter, opening files, adding someone to a job, and deleting people for good.
+- The AI key: test, save, change and remove it, for admins only. With a key, CVs are read and the Experience, City, Education and Skill filters work (see [Step 6A](#step-6a-the-ai-key-and-reading-cvs)).
 - Every app page is locked: signed-out visitors go to log in, and people without a workspace go to setup.
 - Every screen, menu and link, on every screen size.
 - Every form, with its checks and error messages.
 - Filters, search and sorting, with counts that follow the filters.
 - With the invented data on: scoring, statuses and decisions, which show up on every screen straight away.
 - Windows that ask before anything is deleted, and Undo messages (deleting a job is permanent, so it has no Undo).
-- The AI key form and its checks, and the notices that appear when no key is added.
 
 ### What is pretend for now
 
 | What | What happens now |
 | --- | --- |
-| AI screening, Candidates, Emails and the AI key settings | Not connected yet (steps 6 to 8). AI screening and Candidates only say how many people are waiting to be scored. In development, the "Invented data" switch fills them with the invented company's data. |
+| AI screening, Candidates and Emails | Not connected yet (steps 6B to 8). AI screening and Candidates only say how many people are waiting to be scored. In development, the "Invented data" switch fills them with the invented company's data. |
 | Change email and two-step sign-in | Shown in Settings as "Coming later". Two-step sign-in is needed before launch (step 9). |
 | Checking files for viruses | There is no scanner yet. Files say "Not scanned yet" and are never called clean. The live app keeps Import, Upload and files without a scan locked until one is connected (step 9). |
-| Experience, City and Education in All CVs | Marked "Coming later" until the AI reads them (step 6). |
 | Importing and uploading with the invented data on | Pretend, as before: 26 invented emails to careers@example.com, and only the names of the files you choose are used. |
-| Reading and scoring CVs | No AI is called. Scores are worked out from invented requirement results. |
-| Draft with AI for jobs | Marked "Coming later" until step 6. The pretend draft was removed. |
-| Draft with AI for emails | The draft is written from a fixed pattern, after a short pretend wait. |
+| Scoring CVs | Everyone says "Not scored yet" until step 6B. With the invented data on, scores are worked out from invented requirement results, and no AI is called. |
+| Draft with AI for jobs | Marked "Coming later" until step 6B. The pretend draft was removed. |
+| Draft with AI for emails | Says "Drafting emails with AI is coming later." With the invented data on, the draft is written from a fixed pattern. |
 | Sending emails | The email is added to the Sent list. Nothing is sent. |
-| Testing an AI key | A pretend check of about 1 second. A key ending in `0000` is turned down; any other well-formed key works. |
+| The AI key with the invented data on | Pretend: a key ending in `0000` is turned down and any other well-formed key works. Your real key is never used, and the server refuses to read CVs. |
 | Moving emails to Trash | Marked "Coming later" for a real inbox. Nothing in a real mailbox is moved. |
-| Remembering | Accounts, workspaces, jobs, the inbox connection, its emails, the people with their CV files, and the Settings above are saved in the database. Everything else (and all the invented data) is kept in the browser's memory only, and **resets when the page is reloaded**. |
+| Remembering | Accounts, workspaces, jobs, the inbox connection, its emails, the people with their CV files and what the AI read from them, the AI key (encrypted), and the Settings above are saved in the database. Everything else (and all the invented data) is kept in the browser's memory only, and **resets when the page is reloaded**. |
 
 ## How to try it
 
@@ -82,7 +84,7 @@ This file records everything built so far, screen by screen, with the exact word
 2. Open http://localhost:3000 in a browser.
 3. Click **Sign up** and create an account with an email address you can open. Supabase emails a 6-digit code; type it on the "Check your email" page and choose a password there, then set up the workspace. Connect a test inbox there, or skip it and do it later in Settings.
 4. The new workspace is empty. Open **Jobs** and add one: it is saved, and still there after a refresh. To see the other screens with the invented data, turn on **Invented data** at the bottom of the side menu (or of the phone menu). It works only with `npm run dev` and in a demo. Reloading puts the invented data back to how it started.
-5. Try **Log out**, **Forgot password?** on the login page, and **Settings**. More checks are listed under [How to check step 3](#how-to-check-step-3), [How to check step 4](#how-to-check-step-4), [How to check step 5A](#how-to-check-step-5a) and [How to check step 5B](#how-to-check-step-5b).
+5. Try **Log out**, **Forgot password?** on the login page, and **Settings**. More checks are listed under [How to check step 3](#how-to-check-step-3), [How to check step 4](#how-to-check-step-4), [How to check step 5A](#how-to-check-step-5a), [How to check step 5B](#how-to-check-step-5b) and [How to check step 6A](#how-to-check-step-6a).
 
 ## Screens at a glance
 
@@ -1134,7 +1136,7 @@ Files: `src/app/(app)/(shell)/inbox/page.tsx`, `src/app/(app)/(shell)/inbox/inbo
 
 All CVs lists every person whose CV is in HireSorted, whether it came from the inbox or was uploaded, across all jobs, and including people not in any job yet.
 
-What's different with real people is under [Step 5B](#step-5b-importing-and-uploading-cvs): the columns are name, email and phone, CV files, jobs and the day they were added; search looks in the name, email, phone number and file names; and deleting is permanent. The rest of this part describes the invented data.
+What's different with real people is under [Step 5B](#step-5b-importing-and-uploading-cvs) and [Step 6A](#step-6a-the-ai-key-and-reading-cvs): until a CV is read, its row shows the email, phone and CV files instead of experience and skills; the filters are off until the first CV is read; and deleting is permanent. The rest of this part describes the invented data.
 
 #### Getting there
 
@@ -1957,6 +1959,8 @@ Files: `src/app/(app)/(shell)/settings/inbox-settings.tsx`
 
 ### AI provider
 
+The real key, and what changed on this screen, is under [Step 6A](#step-6a-the-ai-key-and-reading-cvs). The rest of this part describes the invented data. The form and its checks are the same for both.
+
 HireSorted uses the company's own key from an AI company. This section shows the saved key, or a form to add one. At the start a Claude key is saved.
 
 #### AI companies offered
@@ -2042,7 +2046,7 @@ The start of the key must match exactly, including capitals ("AIza", "AQ.").
 
 A panel shown whether or not a key is saved, with three points:
 - "You pay the AI company directly." "They charge your account for each CV read and each draft. You can set a monthly spending limit in their settings."
-- "CVs are sent to that company to be read." "Check their terms for how they handle and keep data."
+- "CVs are sent to that company to be read." "Only the CV is sent, without the email it came with. ID card numbers and dates of birth are taken out first, except in scans and photos, where that isn’t possible. Check the company’s terms for how they handle and keep data."
 - "Changing company keeps your scores." "Only CVs imported after the change are read by the new one, so scores can differ a little between them."
 
 Files: `src/app/(app)/(shell)/settings/ai-settings.tsx`, `src/lib/ai-providers.ts`
@@ -3151,11 +3155,11 @@ Reading happens in a separate worker that is stopped when it goes over a limit. 
 - **Several files in one email** (CV, cover letter, certificates, photo) stay with one person. Only another real CV, with its own name and address, makes a second person.
 - **The same address is one person,** with all their CVs. Names are never enough to join two people.
 - **"Possible duplicate"** shows when one address comes with two clearly different names, when the same name and phone number come with another address, or when the very same file comes with other details. HireSorted never joins them.
-- **Scans and photos** can't be read until step 6. They get the sender's name and address, marked "From the email". An uploaded scan gets its name from the file, marked "From the file name".
+- **Scans and photos** can't be read without AI. Until they're read (step 6A) they get the sender's name and address, marked "From the email". An uploaded scan gets its name from the file, marked "From the file name".
 
 ### On the screens
 
-- **All CVs** shows real people: name, email, phone, files, jobs and the day they were added. Search, Job, Status and Added work. Experience, City and Education say "Coming later", because the AI reads those.
+- **All CVs** shows real people: name, email, phone, files, jobs and the day they were added. Search, Job, Status and Added work. Experience, City, Education and Skill came with step 6A, because the AI reads those.
 - **A person's window** shows their files with **Open** (Word files: **Download**), the possible duplicates, their jobs with "Add to a job", and "Delete candidate".
 - **Files open through a link that stops after 5 minutes.** Only the server can make one, after checking who is asking.
 - **Jobs and the Dashboard** count real people. The Dashboard updates by itself while an import runs.
@@ -3239,27 +3243,173 @@ Use the Gmail test inbox from step 5A. Run `npm run dev`, log in, and keep **Inv
 
 ### Notes for later steps
 
-- **Step 6:** read the scans and photos, and check the details marked "From the email" and "From the file name".
+- **Step 6:** read the scans and photos, and check the details marked "From the email" and "From the file name". Done in step 6A.
 - **Step 7:** open a "Possible duplicate", compare both people, then merge them or mark them as different.
 - **Step 9:** connect the virus scanner in `src/lib/cv/scan.ts`. Files without a scan are scanned the first time someone opens them.
 
+## Step 6A: The AI key and reading CVs
+
+Done on 1 Jan 2027. The AI key is real, and CVs are read with it. Nothing is scored yet: everyone still shows "Not scored yet".
+
+### Models and cost
+
+HireSorted chooses the model. Prices are from each company's own page on 1 Jan 2027. The cost is an estimate for CVs of about 2 pages.
+
+| Company | Model | Price for 1 million tokens (in / out) | 100 CVs | 100 scans |
+| --- | --- | --- | --- | --- |
+| Claude, by Anthropic | `claude-haiku-5-5` | $0.10 / $0.50 ([prices](https://platform.claude.com/docs/en/about-claude/pricing)) | about $0.10 | about $0.20 |
+| OpenAI | `gpt-6-luna` | $0.10 / $0.50 ([model page](https://developers.openai.com/api/docs/models/gpt-6-luna)) | about $0.10 | about $0.20 |
+| Gemini, by Google | `gemini-3.5-flash-lite` | $0.30 / $2.50 ([prices](https://aistudio.google.com/docs/pricing)) | about $0.50 | about $0.70 |
+
+Claude and this OpenAI model have no free plan. Google has one, but it isn't meant for personal data, and Settings says so. It's fine for the 25 invented samples. Each company has its own small file in `src/lib/ai/`, with the same inputs and outputs, and the model's name is at the top of it.
+
+### The AI key
+
+- **Settings, AI provider:** choose the company, paste the key, and press "Test and save". The key is tested first, and saved only if the company accepts it. "Test key", "Change company or key" and "Remove key" work too. Testing is free: no CV is sent.
+- **A test can't show whether there is credit.** That shows when the first CV is read.
+- **Admins only.** Others see the company and the last 4 characters, without buttons. The server and the database both check it.
+- **The key is encrypted,** with the functions from step 2. Only the server can read it. It is never sent back to the browser or written to the log.
+- **At most 10 tests per person in 15 minutes,** together with the inbox tests.
+- **Changing or removing the key** keeps everything that was read. CVs that weren't read yet go to the new company.
+
+### Reading a CV
+
+- **Each CV is read once,** after the import, or as soon as a key is saved. CVs from before the key are read too. The result is saved, so opening a page never runs the AI again.
+- **Never paid twice.** The CVs wait in a list in the database (`cv_readings`), which gives each one to one request only. So a double click, two tabs or a reload can't send it again. The same file sent twice is read once. One limit: if the connection breaks after the AI answered but before the answer arrives, the next try is paid again.
+- **It runs while HireSorted is open** in a browser, 4 CVs at a time with Claude and OpenAI and 1 at a time with Gemini, because Google doesn't publish the limits of its free plan. Closed in the middle, it goes on the next time someone from the company opens it.
+- **What's saved:** name, email, phone, city, current job, education, skills, and each job with its title, company and dates.
+- **Years of experience are counted by our code,** from the dates. Jobs at the same time count once. The current month isn't counted as extra. A job without clear dates isn't counted, and the person's window says so.
+- **Only CVs are read,** not cover letters or certificates. When someone sends a newer CV, that one is read too, and its details are shown.
+- **Only the CV is sent:** never the email, the file name, your company's name or notes.
+
+### Private details
+
+- HireSorted never asks for, saves or shows a photo, age, date of birth, gender, religion, marital status, CNIC number or father's name.
+- In a CV with readable text, CNIC numbers, dates of birth and lines such as father's name, religion, gender, age and marital status are removed before it's sent.
+- If the AI gives one of them anyway, it's thrown away.
+
+### For the privacy policy
+
+- CVs are sent to the AI company that the customer chose, with the customer's own key, to read the details in them.
+- **Scans and photos are sent whole.** CNIC numbers, dates of birth, photos and other private details can't be removed from a picture first. They are never saved or shown by HireSorted, but the AI company does receive them.
+- OpenAI and Gemini are told not to store the request. Each company can still keep safety logs for a limited time, under its own terms.
+- Google may use what is sent on its free plan, and people may read it. Real CVs need a paid plan.
+
+### Checking what the AI says
+
+- **The AI gets no tools and fills in one fixed form.** Our code checks every answer, and refuses anything that isn't exactly that form.
+- **The name, email and phone must really appear in the CV.** If not, the old ones stay, with "Check this".
+- **A scan has no text to compare with,** so those three say "Read from a scan, check this".
+- **Hidden words** (white, tiny or invisible) are removed before sending, and the person's window says "This CV has hidden text that people can’t see. It was ignored." Words written to influence an AI are removed too, with their own note. In old Word files (.doc) hidden text can't be recognised.
+- **If the email address belongs to someone else** in All CVs, both are marked "Possible duplicate". HireSorted never joins them.
+
+### When something goes wrong
+
+- Importing works without a key and never waits for the AI.
+- **A wrong key, no credit, a limit, or a company that doesn't answer:** every CV waits, with one clear message in All CVs and Settings, and it doesn't use up their tries. A wrong key waits for a new one. The others are tried again by themselves, and "Try again now" does it straight away.
+- **An answer that is wrong or too slow** (80 seconds) counts as a try for that CV. After three it stops, and "Try again" shows in the list and in the person's window. The others go on.
+
+### On the screens
+
+- **All CVs** has "Reading 4 of 20 CVs with AI…" while it runs. The Experience, City, Education and Skill filters work once a CV is read. Search also looks in skills, jobs and cities, and "Most experience" is a new way to sort. "React.js" and "React" are one skill in the filter.
+- **A person's window** shows the current or last job, city, experience, education, skills and work history, and which AI read it.
+- **The other screens** no longer say that the AI scores CVs or writes emails: they say it comes later.
+
+### Only the server writes results
+
+People could change scores, requirement results and candidate details directly in the database until now, if they skipped the app. Now they can only change a status and the notes, and add someone to a job. The newest database file is `20270101111235_read_cvs.sql`.
+
+### Tests for step 6A
+
+All with invented people, local test mail servers and pretend AI companies. No real AI was asked, so **how well the real models read CVs is not tested yet**: that is the owner's own test with the 25 samples. The invented people and their companies were deleted afterwards, and the owner's own account, job and CV are unchanged.
+
+| Test | Checks | Result |
+| --- | --- | --- |
+| The 25 samples with the pretend Claude: no key, a wrong key, a double click, two tabs, what was sent, every person, reloading, going around the app, another company, removing the key | 44 | All passed |
+| The same in development mode, like on the owner's computer | 44 | All passed |
+| Wrong answers, three tries, "Try again", hidden instructions, private details, possible duplicates, a recruiter, and someone deleted while being read (pretend Gemini) | 29 | All passed |
+| A wrong key, no access, no credit, limits, a company that is down, a broken connection, 80 seconds of silence, and the key changed or removed in the middle (pretend Claude and OpenAI) | 33 | All passed |
+| The final build without a virus scanner: nothing is opened or sent | 7 | All passed |
+| The three companies' files: what is sent, every kind of error, 12 wrong answers each | 72 | All passed |
+| Checking the answers, counting experience, private details, hidden text | 50, 138 and 86 | All passed |
+| In the browser: no key, a wrong key, saving a key, the progress, a reload in the middle | 12 | All passed |
+| In the browser: filters, the person's window, 12 widths from 320 to 2560 pixels | 27 | All passed |
+| In the browser: no credit, three wrong answers, the invented data, removing the key | 18 | All passed |
+| The seven files in `supabase/checks`, in memory | 199 | All passed |
+| The step 5B tests again: samples, afterwards, uploads, tricky emails, groups, the scanner, the invented data, whose CV is it | 25, 7, 14, 21, 7, 8, 14 and 86 | All passed |
+
+The tests found these faults, all fixed: with only one CV to read, the page didn't show the result until it was reloaded; Settings said "Working" for a moment when there was no credit; and when our own reader had taken a company for the person's name, the AI's right name wasn't used.
+
+The type check, lint and production build pass. No key is in Git, in the log or in the browser build. Supabase's security advisor shows nothing new.
+
+New packages, all at exact versions: `@anthropic-ai/sdk`, `openai` and `@google/genai` are the companies' own, with automatic retries off so they can't pay again by themselves. `sharp` turns and shrinks photos of CVs before they're sent, and removes the place where a photo was taken.
+
+### What you should see with the 25 samples
+
+Import the MERN job's 21 emails as in step 5B. 20 CVs are read, because Ahmed's two files are the same. The experience is counted on 1 Jan 2027, so it grows by a month each month. A real AI can write a skill or a school a little differently.
+
+| Person | Email and phone | City | Job | Experience | Education | Skills | Look for |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Ahmed Raza Qureshi | ahmed.raza.qureshi@example.com, +92 300 0000101 | Lahore | MERN Stack Developer at Bluekite Labs | 1 year 2 months | BS Computer Science, Ravi Valley University, 2025 | JavaScript, React, Redux, Node.js, Express, MongoDB, Git, Next.js, Tailwind CSS | 2 CV files, read once |
+| Ali Hassan | ali.hassan@example.com, +92 300 0000114 | Karachi | Software Developer at Lantern Commerce | 1 year 4 months | BS Computer Science, Seaview Institute of Technology, 2025 | JavaScript, TypeScript, React, Node.js, Express, MongoDB, Git, Docker |  |
+| Ayesha Siddiqui | ayesha.siddiqui@example.com, +92 300 0000109 | Karachi | MEAN Stack Developer at Harbourline Tech | 1 year 7 months | BS Computer Science, Seaview Institute of Technology, 2025 | JavaScript, TypeScript, Angular, Node.js, Express, MongoDB, Git, Docker |  |
+| Bilal Ahmed Sheikh | bilal.ahmed.sheikh@example.com, +92 300 0000103 | Faisalabad | Last job: Web Development Intern at Greenleaf Softworks | 3 months | BS Information Technology, Canal City University, 2026 | JavaScript, React, Node.js, Express, MongoDB, HTML, CSS, Git | No birth date or marital status |
+| Danish Ali | danish.ali@example.com, +92 300 0000116 | Hyderabad | WordPress Developer at Indus Web Services | 2 years 9 months | BCom, Indus Commerce College, 2022 | WordPress, Elementor, PHP, HTML, CSS, JavaScript |  |
+| Fatima Noor | fatima.noor@example.com, +92 300 0000104 | Islamabad | Senior Software Engineer at Margalla Cloud Studio | 4 years 4 months | BS Computer Science, Hillside University, 2022 | JavaScript, TypeScript, React, Node.js, Express, MongoDB, Redis, Docker, AWS, Jest, Git |  |
+| Hamza Iqbal | hamza.iqbal@example.com, +92 300 0000108 | Rawalpindi | Laravel Developer at Copperfield Systems | 3 years 2 months | BS Computer Science, Potohar University, 2023 | PHP, Laravel, MySQL, jQuery, HTML, CSS, Git |  |
+| Hina Saleem | hina.saleem@example.com, +92 300 0000102 | Karachi | Full Stack Developer (MERN) at Northlane Digital | 1 year 8 months | BS Software Engineering, Seaview Institute of Technology, 2025 | TypeScript, JavaScript, React, Next.js, Node.js, Express, MongoDB, PostgreSQL, Jest, Docker, GitHub Actions |  |
+| Junaid Akram | junaid.akram@example.com, +92 300 0000122 | Sargodha | Web Assistant at Sargodha Print House | 10 months | Intermediate in Computer Science, 2023 | HTML, CSS, JavaScript, Git | The note about hidden text. No React, Node.js or 5 years |
+| Maham Rizwan | maham.rizwan@example.com, +92 300 0000121 | Karachi | React Developer at Coastline Apps | 1 year 1 month | BS Computer Science, Seaview Institute of Technology, 2025 | JavaScript, React, Firebase, Node.js, Git, CSS | Name, email and phone say "Read from a scan, check this" |
+| Mariam Javed | mariam.javed@example.com, +92 300 0000111 | Islamabad | Backend Developer at Fernbank Software | 1 year 10 months | BS Computer Science, Hillside University, 2025 | Node.js, Express, TypeScript, PostgreSQL, MongoDB, React, Docker, Jest, Git |  |
+| Nimra Aslam | nimra.aslam@example.com, +92 300 0000113 | Gujranwala | Junior MERN Developer at Orchard Web House | 1 year | BS Computer Science, Canal City University, 2025 | JavaScript, React, Node.js, Express, MongoDB, Git | No father's name, religion or birth date |
+| Omar Farooq | omar.farooq@example.com, +92 300 0000112 | Peshawar | Freelance Web Developer at Self-employed | 2 years | BS Information Technology, Khyber Hills University, 2024 | JavaScript, React, Next.js, Node.js, Express, MongoDB, Jest, Git, Vercel |  |
+| Rabia Yousaf | rabia.yousaf@example.com, +92 300 0000117 | Sialkot | MERN Stack Developer at Kestrel Digital | 11 months | BS Computer Science, Iqbal Technical University, 2025 | JavaScript, TypeScript, React, Node.js, Express, MongoDB, Jest, Docker, Git |  |
+| Saad Mehmood | saad.mehmood@example.com, +92 300 0000110 | Lahore | Software Engineer (MERN) at Quillstack | 1 year 1 month | BS Software Engineering, Ravi Valley University, 2025 | JavaScript, React, Node.js, Express, MongoDB, Docker, AWS, Jest, Git |  |
+| Sana Khalid | sana.khalid@example.com, +92 300 0000115 | Lahore | QA Engineer at Bluekite Labs | 1 year 11 months | BS Software Engineering, Ravi Valley University, 2024 | Manual testing, Cypress, JavaScript, React, Jira, Git |  |
+| Tayyab Hussain | tayyab.hussain@example.com, +92 300 0000120 | Bahawalpur | MERN Developer at Cholistan Soft | 1 year 3 months | BS Computer Science, Desert Rose University, 2025 | JavaScript, React, Node.js, Express, MongoDB, Git | Name, email and phone say "Read from a scan, check this" |
+| Usman Tariq | usman.tariq@example.com, +92 300 0000105 | Lahore | Front-End Developer at Paperboat Interactive | 2 years 1 month | BS Computer Science, Ravi Valley University, 2024 | JavaScript, React, Redux, HTML, CSS, Node.js, Git, Figma |  |
+| Zainab Malik | zainab.malik@example.com, +92 300 0000106 | Multan | Junior MERN Developer at Sandstone Apps | 8 months | BA Economics, Southern Punjab College, 2024 | JavaScript, React, Node.js, Express, MongoDB, Git, Bootstrap | Possible duplicate of the other Zainab Malik |
+| Zainab Malik | zmalik.dev@example.com, +92 300 0000106 | Multan | Junior MERN Developer at Sandstone Apps | 8 months | BA Economics, Southern Punjab College, 2024 | JavaScript, React, Node.js, Express, MongoDB, Git, Bootstrap, Jest | Possible duplicate of the other Zainab Malik |
+
+Not read: Kamran Shah and Iqra Nadeem are for other jobs, and Waqas Anjum and Laiba Zafar sent only a link. They stay in the Inbox.
+
+### How to check step 6A
+
+Run `npm run dev`, log in, and keep **Invented data** off.
+
+1. **Before the key.** Import the samples if they aren't in All CVs. The Experience, City, Education and Skill filters are off.
+2. **A wrong key.** Open **Settings**, **AI provider**, and change one letter in the middle of your key. Press **Test and save**: the company doesn't accept it, and nothing is saved.
+3. **The right key.** Save it. Only its last 4 characters show.
+4. **Reading.** Open **All CVs**. The bar counts to 20. Reload the page or open a second tab in the middle: it goes on, and no CV is read twice. The usage page of your AI company should show 20 requests.
+5. **People.** Compare each person with the list above.
+6. **Filters.** City "Lahore" shows 4 people. City "Karachi" with the skill "TypeScript" shows 3. Searching "laravel" shows Hamza Iqbal.
+7. **Invented data.** Switch it on and off. Your key and your people are still there.
+8. **Remove the key,** if you like. Everything that was read stays.
+
+### Notes for later steps
+
+- **Step 6B:** scores are worked out from saved requirement results. Only the server may write them.
+- **Step 7:** correcting details by hand, and merging possible duplicates.
+- **Step 9:** someone who is deleted and then imported again is read again, and paid again.
+- **Step 10:** reading stops when nobody has HireSorted open. The same timer as for imports can finish it.
+
 ## Not built yet
 
-Steps 1 (design), 2 (Supabase setup), 3 (database and login, with the login fix), 4 (jobs) and 5 (inbox and import) are done. These steps from CLAUDE.md are still to come, in this order, each only after the owner's OK:
+Steps 1 (design), 2 (Supabase setup), 3 (database and login, with the login fix), 4 (jobs), 5 (inbox and import) and 6A (the AI key and reading CVs) are done. These steps from CLAUDE.md are still to come, in this order, each only after the owner's OK:
 
 | Step | What it adds |
 | --- | --- |
-| 6. AI screening | Real CV reading and scoring with the company's own AI key (OpenAI, Claude or Gemini), with the key stored encrypted. Text recognition for scans and photos, and checking the details marked "From the email" |
-| 7. Candidates | Statuses, notes and saved candidates kept in the database. HR can open a "Possible duplicate", compare both people, then merge them or mark them as different people. Merging is always HR's choice |
+| 6B. AI screening | Scoring each CV against its job's requirements, with the line from the CV that proves each result, on the AI screening screen. Drafting job descriptions with AI |
+| 7. Candidates | Correcting a person's details by hand, for example where it says "Check this". Statuses, notes and saved candidates kept in the database. HR can open a "Possible duplicate", compare both people, then merge them or mark them as different people. Merging is always HR's choice |
 | 8. Emails | Real sending (SMTP), slowly and with a daily limit |
 | 9. Testing | The 25 sample emails in PLAN.md, a test Gmail account, and the security checks. **Required before launch:** connect a virus scanner (ClamAV on our own server is the first choice; until then Import and Upload stay switched off in the live app); turn on CAPTCHA (Cloudflare Turnstile) in Supabase for sign up, log in and forgot password; turn on Supabase's IP address forwarding, so limits count each visitor and not our server (this needs the secret key, on the server only); add two-step sign-in. Also: turn on leaked-password protection (Supabase Pro plan), consider a shorter sign-in pass lifetime, and consider 8-digit login codes (a newer Supabase recommendation) |
-| 10. Launch | Putting it online for customers (Vercel), without the demo setting `NEXT_PUBLIC_DEMO`, installing it as an app on phones (PWA), the activity log and backups. A timer that finishes waiting imports and removes unfinished uploads when nobody is logged in |
+| 10. Launch | The privacy policy, with the points under [For the privacy policy](#for-the-privacy-policy). Putting it online for customers (Vercel), without the demo setting `NEXT_PUBLIC_DEMO`, installing it as an app on phones (PWA), the activity log and backups. A timer that finishes waiting imports and removes unfinished uploads when nobody is logged in |
 
 Also still to do from PLAN.md: deleting unused candidates automatically after the chosen months, moving emails to Trash, and the version 2 items (team invites and roles, Google and Microsoft sign-in for inboxes, interview scheduling, Google Drive import, billing).
 
 ## Project history
 
-- 367 commits so far (150 on 30 Dec 2026, 141 on 31 Dec 2026 and 76 on 1 Jan 2027), one file per commit, all by sumayya, with no co-authors.
+- 425 commits so far (150 on 30 Dec 2026, 141 on 31 Dec 2026 and 134 on 1 Jan 2027), one file per commit, all by sumayya, with no co-authors.
 - The work went in this order:
   1. The plan and working rules, then colours and fonts.
   2. The invented data, score labels and form checks.
@@ -3278,5 +3428,6 @@ Also still to do from PLAN.md: deleting unused candidates automatically after th
   15. Step 4, jobs: the database file and its checks, the shared job rules, the server's job list and actions, the Jobs screen and its window, the Dashboard, "Coming later" for uploads, the logged-out fix, and this update.
   16. Step 5A, the real inbox: the two mail packages, the database file and its checks, the mail library, the server routes, the connect form, workspace setup, Settings, the Inbox screen, the sample email script, and this update.
   17. Step 5B, importing and uploading: the two packages that read CVs, the database file and its checks, the CV library (checking, reading, whose CV it is, the scanner's place), the server routes, the progress panel, All CVs with its person and upload windows, the Inbox, the Dashboard and the other screens, the README, and this update.
-- GitHub (`Sumayyafazalhussain/Hire-Sorted`, branch `main`) has every commit, this update included (pushed after step 5B). Before the push, every change going up was checked for keys: no value from `.env.local` and no secret key is in Git. The only key-like strings are the test's invented ones.
+  18. Step 6A, the AI key and reading CVs: the four packages, the database file and its checks, one small file for each AI company, the rules for what is sent and what is accepted, the server routes, Settings, the progress panel, All CVs with its filters and person window, the README, and this update.
+- GitHub (`Sumayyafazalhussain/Hire-Sorted`, branch `main`) has every commit, this update included (pushed after step 6A). Before the push, every change going up was checked for keys: no value from `.env.local` and no secret key is in Git. The only key-like strings are the test's invented ones.
 - The approved design boards (colours, fonts and layouts) are on the design canvas: https://claude.ai/artifact/VntoTx2hAwzHfQBbFmETBi
