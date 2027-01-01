@@ -1,12 +1,13 @@
 import "server-only";
 
 import OpenAI from "openai";
-import { asAiError, AiError, CHECK_MS, fromJson, MOST_TOKENS, READ_MS, type AiProblem, type Company } from "./company";
+import { asAiError, AiError, CHECK_MS, fromJson, MOST_TOKENS, READ_MS, type AiProblem, type Company, type Question } from "./company";
 
-// OpenAI. The model and its price, checked on 1 January 2027:
+// OpenAI. The models and their prices, checked on 1 January 2027:
 // https://developers.openai.com/api/docs/models/gpt-6-luna
+// https://developers.openai.com/api/docs/models/gpt-6.1-terra
 
-const MODEL = "gpt-6-luna";
+const MODELS = { read: "gpt-6-luna", judge: "gpt-6.1-terra" } as const;
 
 /** Everything is set here, so nothing on the computer can send a CV or a key anywhere else. */
 const open = (key: string, timeout: number) =>
@@ -25,32 +26,34 @@ const problemOf = (error: unknown) => {
 };
 
 export const openai: Company = {
-  model: MODEL,
+  models: MODELS,
   together: 4,
 
   async checkKey(key) {
     try {
-      await open(key, CHECK_MS).models.retrieve(MODEL);
+      const { models } = open(key, CHECK_MS);
+      await Promise.all(Object.values(MODELS).map((model) => models.retrieve(model)));
     } catch (error) {
       throw problemOf(error);
     }
   },
 
-  async read(key, { instructions, cv, ask, form }) {
-    const file =
-      "text" in cv
-        ? ({ type: "input_text", text: cv.text } as const)
-        : cv.type === "application/pdf"
+  async ask(key, work, { instructions, cv, ask, form }, most = READ_MS) {
+    const file = (given: NonNullable<Question["cv"]>) =>
+      "text" in given
+        ? ({ type: "input_text", text: given.text } as const)
+        : given.type === "application/pdf"
           ? // Never the file's own name, which often has the person's name in it.
-            ({ type: "input_file", filename: "cv.pdf", file_data: `data:${cv.type};base64,${cv.base64}` } as const)
-          : ({ type: "input_image", image_url: `data:${cv.type};base64,${cv.base64}`, detail: "high" } as const);
+            ({ type: "input_file", filename: "cv.pdf", file_data: `data:${given.type};base64,${given.base64}` } as const)
+          : ({ type: "input_image", image_url: `data:${given.type};base64,${given.base64}`, detail: "high" } as const);
     try {
-      const answer = await open(key, READ_MS).responses.create({
-        model: MODEL,
+      const answer = await open(key, most).responses.create({
+        model: MODELS[work],
         instructions,
-        input: [{ role: "user", content: [file, { type: "input_text", text: ask }] }],
-        text: { format: { type: "json_schema", name: "cv", schema: form, strict: true } },
-        reasoning: { effort: "low" },
+        input: [{ role: "user", content: [...(cv ? [file(cv)] : []), { type: "input_text", text: ask }] }],
+        text: { format: { type: "json_schema", name: "form", schema: form, strict: true } },
+        // Copying details needs little thinking. Checking requirements needs more.
+        reasoning: { effort: work === "read" ? "low" : "medium" },
         max_output_tokens: MOST_TOKENS,
         // They don't keep the CV to look at later.
         store: false,
