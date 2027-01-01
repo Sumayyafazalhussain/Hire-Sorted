@@ -35,7 +35,8 @@ export type Job = {
   counts?: { total: number; notReviewed: number; shortlisted: number };
 };
 
-export type Result = "met" | "partly" | "missing";
+/** "check" is when the AI says it's there, but its proof isn't in the CV. */
+export type Result = "met" | "partly" | "missing" | "check";
 
 export type CandidateStatus =
   | "new"
@@ -515,6 +516,8 @@ export type AiSetting = {
   addedAt?: string;
   /** Why CVs are waiting right now, if that's because of the key or the company. */
   hold?: HoldReason | null;
+  /** The same for scoring people. */
+  scoreHold?: HoldReason | null;
 };
 
 export type Settings = {
