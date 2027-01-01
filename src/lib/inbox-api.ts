@@ -1,7 +1,8 @@
 import type { InboxFormErrors } from "./inbox-rules";
 
-// Calls our own /api/inbox and /api/cv routes from the browser. They're separate from the
-// page's own actions, so a slow mail server never holds up anything else.
+// Calls our own /api/inbox, /api/cv and /api/ai routes from the browser. They're
+// separate from the page's own actions, so a slow mail server or AI company
+// never holds up anything else.
 
 export type Failed = { error?: string; errors?: InboxFormErrors; field?: "password" | "host" | null };
 
@@ -37,5 +38,14 @@ export async function askCvs<T extends object>(
   body: object = {},
 ): Promise<Partial<T> & { error?: string; status: number }> {
   const { data, status } = await post(`/api/cv/${path}`, body);
+  return { ...(data as Partial<T> & { error?: string }), status };
+}
+
+/** The same for /api/ai: the AI key, and reading CVs with it. */
+export async function askAi<T extends object>(
+  path: "key" | "test" | "remove" | "next" | "retry",
+  body: object = {},
+): Promise<Partial<T> & { error?: string; status: number }> {
+  const { data, status } = await post(`/api/ai/${path}`, body);
   return { ...(data as Partial<T> & { error?: string }), status };
 }
