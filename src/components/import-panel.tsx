@@ -135,6 +135,7 @@ const SHOWN_PROBLEMS = 6;
 
 function Result({ done: i }: { done: ShownImport }) {
   const { dismiss } = useImports();
+  const { ai } = useStore().settings;
   const title = useJobTitle(i.jobId);
   const listId = useId();
   const inbox = i.source === "inbox";
@@ -146,7 +147,8 @@ function Result({ done: i }: { done: ShownImport }) {
 
   const lines = [
     ending === "failed" || ending === "nothing" ? "No CVs were saved." : null,
-    i.newPeople ? `${i.newPeople} new ${i.newPeople === 1 ? "person" : "people"}${title ? ", with the status New" : " in All CVs"}. Not scored yet.` : null,
+    i.newPeople ? `${i.newPeople} new ${i.newPeople === 1 ? "person" : "people"}${title ? ", with the status New" : " in All CVs"}.` : null,
+    i.newPeople && ai ? `The AI reads ${i.newPeople === 1 ? "this CV" : "these CVs"} next${title ? ", then scores them" : ""}.` : null,
     i.joined.length ? `${and(i.joined)} ${i.joined.length === 1 ? "has" : "have"} another CV now. ${i.joined.length === 1 ? "Kept as one person" : "Each is kept as one person"}, with every CV.` : null,
     counts["same-file"] ? one(counts["same-file"], "1 file was already in All CVs, so it isn’t kept twice.", "# files were already in All CVs, so they aren’t kept twice.") : null,
     counts["not-cv"] ? one(counts["not-cv"], "1 email or file has nothing that looks like a CV.", "# emails or files have nothing that looks like a CV.") : null,
