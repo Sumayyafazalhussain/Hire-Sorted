@@ -970,6 +970,7 @@ function ChooseJobDialog({
   onClose: () => void;
   onChoose: (jobId: string) => void;
 }) {
+  const { settings } = useStore();
   const open = ids !== null;
   return (
     <Dialog
@@ -978,7 +979,7 @@ function ChooseJobDialog({
       title={`Import ${ids?.length ?? 0} ${ids?.length === 1 ? "email" : "emails"}`}
       description={
         real
-          ? "Each person is added to the job you choose, with the status New. Their CVs aren’t scored yet."
+          ? `Each person is added to the job you choose, with the status New. ${settings.ai ? "The AI reads their CVs and scores them next." : "They’re scored once an AI key is added."}`
           : "Each CV is read and scored against the job you choose."
       }
     >
