@@ -73,7 +73,7 @@ Each job gets a short code, such as MERN-01. Asking applicants to put it in the 
 
 ## AI screening
 
-Each CV is read once at import and the result is saved, so reopening the app does not run the AI again. For each job requirement, the AI answers met, partly met or missing, with the line from the CV that proves it. The app then calculates the score itself, so every candidate is scored the same way.
+Each CV is read once at import and the result is saved, so reopening the app does not run the AI again. For each job requirement, the AI answers met, partly met or missing, with the line from the CV that proves it. The app then calculates the score itself, so every candidate is scored the same way. Each person is checked once for each job. If a requirement changes, only that requirement is checked again.
 
 | Label | Starting score range |
 | --- | --- |
@@ -148,11 +148,12 @@ The signup codes also need an email sending service connected to Supabase before
 | ai\_keys | Which AI company the workspace uses and its encrypted key |
 | jobs | Title, description, job code, open or closed |
 | job\_requirements | Each must-have and nice-to-have |
+| requirement\_results | The AI’s answer for each person and requirement, with the line that proves it |
 | inbox\_messages | Sender, subject, date and attachment names |
 | import\_jobs | Import progress and any errors |
 | candidates | Name, contact details, skills, experience, education |
 | cv\_files | Where each CV is stored and where it came from |
-| applications | One candidate for one job: status, score, labels and reasons |
+| applications | One candidate for one job: status and notes. The score is worked out from the saved requirement results |
 | email\_templates | Shortlisted, rejected, saved and custom templates |
 | sent\_emails | What was sent, to whom and when |
 | activity\_log | Who did what and when |
