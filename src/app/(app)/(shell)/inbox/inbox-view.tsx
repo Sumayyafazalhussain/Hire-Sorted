@@ -379,7 +379,7 @@ export function InboxView({ initial }: { initial?: Partial<Pick<Filters, "job" |
 
       {details ? <CheckStatus details={details} checking={checking} onLook={lookAtSkipped} /> : null}
 
-      {aiReady || details ? null : (
+      {aiReady || !invented ? null : (
         <AiKeyNotice>No AI key is added, so CVs can’t be read, scored or imported.</AiKeyNotice>
       )}
       {details && !imports.canImport ? <NoScannerNote /> : null}
