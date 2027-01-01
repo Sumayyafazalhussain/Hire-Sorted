@@ -188,7 +188,7 @@ export function ScreeningView() {
           title={`${job.counts.total} ${job.counts.total === 1 ? "candidate is" : "candidates are"} waiting to be scored.`}
           action={<ButtonLink href={`/cvs?job=${job.id}`}>See their CVs</ButtonLink>}
         >
-          Reading and scoring CVs with AI is coming later. Until then, everyone in {job.title} is in All CVs.
+          Scoring CVs with AI is coming later. Until then, everyone in {job.title} is in All CVs.
         </EmptyState>
       ) : all.length === 0 ? (
         <EmptyState
