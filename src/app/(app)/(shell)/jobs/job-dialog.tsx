@@ -1,8 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, useTransition, type FormEvent, type Ref } from "react";
-import { CloseIcon, PencilIcon, PlusIcon } from "@/components/icons";
-import { Badge } from "@/components/ui/bits";
+import { AlertIcon, CloseIcon, PlusIcon } from "@/components/icons";
 import { Button, linkClass } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { FieldError, TextArea, TextField } from "@/components/ui/fields";
@@ -18,7 +17,11 @@ import {
   type JobField,
   type JobValues,
 } from "@/lib/job-rules";
+import { checkOf, privateTopic, privateWarning } from "@/lib/requirements";
 import type { SaveJobResult } from "./actions";
+import { CheckAgainDialog } from "./check-again-dialog";
+import { DraftPanel, type Draft } from "./draft-panel";
+import { YearsInput } from "./years-input";
 
 type Form = {
   title: string;
@@ -83,8 +86,12 @@ export function JobDialog({
   /** Every job in the workspace, to keep the codes apart. */
   jobs: Job[];
   onClose: () => void;
-  /** Saves the job. The form stays open and shows what's wrong if it fails. */
-  onSave: (job: JobToSave) => Promise<SaveJobResult>;
+  /**
+   * Saves the job. The form stays open and shows what's wrong if it fails.
+   * When people would have to be checked again, it asks first, and is called
+   * again with what HR chose.
+   */
+  onSave: (job: JobToSave, confirmed?: "now" | "later") => Promise<SaveJobResult>;
 }) {
   const [saving, startSaving] = useTransition();
   // Two clicks in the same instant both come before `saving` is set. A second
@@ -115,12 +122,12 @@ export function JobDialog({
           jobs={jobs}
           saving={saving}
           onCancel={close}
-          onSave={(toSave, onResult) => {
+          onSave={(toSave, confirmed, onResult) => {
             if (sending.current) return;
             sending.current = true;
             startSaving(async () => {
               try {
-                onResult(await onSave(toSave));
+                onResult(await onSave(toSave, confirmed));
               } finally {
                 sending.current = false;
               }
@@ -143,7 +150,7 @@ function JobForm({
   jobs: Job[];
   saving: boolean;
   onCancel: () => void;
-  onSave: (job: JobToSave, onResult: (result: SaveJobResult) => void) => void;
+  onSave: (job: JobToSave, confirmed: "now" | "later" | undefined, onResult: (result: SaveJobResult) => void) => void;
 }) {
   const formId = useId();
   const [id] = useState(() => job?.id ?? newJobId());
@@ -155,6 +162,8 @@ function JobForm({
   const [errors, setErrors] = useState<JobErrors>({});
   const [formError, setFormError] = useState<string>();
   const [freeCode, setFreeCode] = useState<string>();
+  // Waits for HR to say whether people are checked again.
+  const [question, setQuestion] = useState<{ ask: NonNullable<SaveJobResult["ask"]>; toSave: JobToSave } | null>(null);
 
   const titleRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
@@ -210,12 +219,29 @@ function JobForm({
       return showErrors({ code: CODE_TAKEN }, freeCodeLike(values.code, codesInUse));
     }
 
-    onSave({ id, isNew: !job, values }, (result) => {
+    send({ id, isNew: !job, values });
+  }
+
+  function send(toSave: JobToSave, confirmed?: "now" | "later") {
+    onSave(toSave, confirmed, (result) => {
       if (result.saved) return;
+      setQuestion(result.ask ? { ask: result.ask, toSave } : null);
+      if (result.ask) return;
       showErrors(result.errors ?? {}, result.freeCode);
       setFormError(result.error);
     });
   }
+
+  /** Puts the draft in the form. Nothing is saved yet. */
+  function putInForm(draft: Draft) {
+    const items = (labels: string[]) => labels.map((label) => ({ id: newId(label), label }));
+    setForm((f) => ({ ...f, description: draft.description, must: items(draft.must), nice: items(draft.nice) }));
+    setErrors((e) => ({ ...e, description: undefined, must: undefined, nice: undefined }));
+    setFormError(undefined);
+  }
+
+  const all = [...form.must, ...form.nice];
+  const nothingCounts = all.length > 0 && all.every((r) => checkOf(r.label) !== "cv");
 
   return (
     <form id={formId} noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
@@ -228,11 +254,15 @@ function JobForm({
           onChange={(e) => update("title", e.target.value)}
           error={errors.title}
         />
-        <p className="flex flex-wrap items-center gap-2 text-[15px] text-muted">
-          <PencilIcon width={16} height={16} className="shrink-0" />
-          Draft with AI
-          <Badge>Coming later</Badge>
-        </p>
+        <DraftPanel
+          title={form.title.trim()}
+          city={form.city.trim()}
+          min={form.min}
+          max={form.max}
+          hasContent={Boolean(form.description.trim()) || all.length > 0}
+          onYears={update}
+          onUse={putInForm}
+        />
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
@@ -315,6 +345,16 @@ function JobForm({
         error={errors.nice}
         onChange={(items) => update("nice", items)}
       />
+      {nothingCounts ? <p className="text-sm text-muted">Nobody can get a score for this job yet, because a CV can’t prove any of these requirements.</p> : null}
+
+      <CheckAgainDialog
+        ask={question?.ask ?? null}
+        saving={saving}
+        onSave={(when) => question && send(question.toSave, when)}
+        onCancel={() => {
+          if (!saving) setQuestion(null);
+        }}
+      />
 
       <div className="sticky -bottom-5 -mx-5 -mb-5 flex flex-col gap-3 border-t border-line-soft bg-paper px-5 py-4 sm:-mx-6 sm:px-6">
         {formError ? (
@@ -332,35 +372,6 @@ function JobForm({
         </div>
       </div>
     </form>
-  );
-}
-
-function YearsInput({
-  label,
-  value,
-  invalid,
-  onChange,
-  inputRef,
-}: {
-  label: string;
-  value: string;
-  invalid: boolean;
-  onChange: (value: string) => void;
-  inputRef?: Ref<HTMLInputElement>;
-}) {
-  return (
-    <input
-      ref={inputRef}
-      aria-label={label}
-      inputMode="numeric"
-      value={value}
-      onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 2))}
-      aria-invalid={invalid || undefined}
-      placeholder="0"
-      className={`min-h-12 w-20 rounded-[10px] border bg-paper px-3 text-center text-base tabular-nums focus-visible:outline-offset-0 ${
-        invalid ? "border-danger" : "border-line-strong hover:border-pencil"
-      }`}
-    />
   );
 }
 
@@ -434,6 +445,7 @@ function RequirementList({
           ))}
         </ul>
       ) : null}
+      <NotForTheAi items={items} />
       <div className="flex gap-2">
         <input
           ref={inputRef}
@@ -463,5 +475,30 @@ function RequirementList({
       </div>
       {shownError ? <FieldError id={`${id}-error`}>{shownError}</FieldError> : null}
     </div>
+  );
+}
+
+/** Under a list: requirements that a CV can't prove, and ones that may not be asked. */
+function NotForTheAi({ items }: { items: { id: string; label: string }[] }) {
+  const special = items.filter((item) => checkOf(item.label) !== "cv");
+  if (special.length === 0) return null;
+  return (
+    <ul className="flex flex-col gap-2 text-sm" aria-label="About these requirements">
+      {special.map((item) => {
+        const topic = privateTopic(item.label);
+        return topic ? (
+          <li key={item.id} className="flex items-start gap-2 rounded-lg bg-[#fdf3e2] p-3 text-[#7a4a05]">
+            <AlertIcon width={16} height={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 wrap-anywhere">
+              <span className="font-bold">{item.label}.</span> {privateWarning(topic)}
+            </span>
+          </li>
+        ) : (
+          <li key={item.id} className="text-muted">
+            <span className="font-bold">{item.label}.</span> A CV can’t prove this. It shows “Check in interview” and doesn’t change the score.
+          </li>
+        );
+      })}
+    </ul>
   );
 }
