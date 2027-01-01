@@ -4,13 +4,15 @@ import { io } from "next/cache";
 import { cache } from "react";
 import type { AiProviderId } from "@/lib/ai-providers";
 import type { ReadingProblem } from "@/lib/ai/readings";
+import { roleText, scoredFrom, type InJob, type Scored, type ScoringRow } from "@/lib/candidates";
 import { countExperience, type Experience, type Job } from "@/lib/cv/experience";
-import type { CandidateStatus, EducationLevel, FileType } from "@/lib/fake-data";
+import type { CandidateStatus, EducationLevel, FileType, Result } from "@/lib/fake-data";
+import { getJobs } from "@/lib/jobs";
 import { createClient } from "@/lib/supabase/server";
 
-// The real people and their CVs, for All CVs and the Dashboard. Everything is
-// read with the signed-in person's own pass, so the database rules decide
-// what comes back. Call requireWorkspace() first.
+// The real people, their CVs and how they fit their jobs. Everything is read
+// with the signed-in person's own pass, so the database rules decide what
+// comes back. Nothing here asks the AI. Call requireWorkspace() first.
 
 /** The database gives at most this many lines at once. */
 const PAGE = 1000;
@@ -74,7 +76,7 @@ export type RealPerson = {
   addedAt: string;
   /** Newest first. */
   files: CvFile[];
-  applications: { id: string; jobId: string; status: CandidateStatus }[];
+  applications: { id: string; jobId: string; status: CandidateStatus; scored: Scored }[];
   duplicates: { id: string; name: string; email: string | null; reason: DuplicateReason }[];
 };
 
@@ -85,6 +87,11 @@ export type PeopleStart = {
   /** When the server read this. */
   loadedAt: string;
 };
+
+/** What the AI found for someone in a job, without the lines from the CV. */
+const SCORED =
+  "scoring:scorings (status, problem, reading_id, provider, from_scan, relevant_work, compared_title, finished_at), results:requirement_results (requirement_id, result)";
+type ScoredRow = { scoring: ScoringRow | null; results: { requirement_id: string; result: Result }[] };
 
 type PersonRow = {
   id: string;
@@ -101,6 +108,7 @@ type PersonRow = {
   skills: string[];
   work_history: Job[];
   readings: {
+    id: string;
     status: "waiting" | "working" | "done" | "failed" | "skipped";
     problem: ReadingProblem | null;
     provider: AiProviderId | null;
@@ -120,7 +128,7 @@ type PersonRow = {
     scan_status: CvFile["scanStatus"];
     created_at: string;
   }[];
-  applications: { id: string; job_id: string; status: CandidateStatus; imported_at: string }[];
+  applications: ({ id: string; job_id: string; status: CandidateStatus; imported_at: string } & ScoredRow)[];
 };
 type DuplicateRow = { candidate_id: string; other_id: string; reason: DuplicateReason };
 
@@ -159,7 +167,9 @@ export const getPeople = cache(async (workspaceId: string): Promise<PeopleStart>
       const { data, error, count } = await supabase
         .from("candidates")
         .select(
-          "id, full_name, email, phone, details_from, scanned, created_at, current_job, city, education, education_level, skills, work_history, files:cv_files (id, file_name, file_type, size_bytes, source, scanned, scan_status, created_at), readings:cv_readings (status, problem, provider, from_scan, shown, notes, to_check, queued_at), applications (id, job_id, status, imported_at)",
+          "id, full_name, email, phone, details_from, scanned, created_at, current_job, city, education, education_level, skills, work_history, files:cv_files (id, file_name, file_type, size_bytes, source, scanned, scan_status, created_at), readings:cv_readings (id, status, problem, provider, from_scan, shown, notes, to_check, queued_at), applications (id, job_id, status, imported_at, " +
+            SCORED +
+            ")",
           { count: "exact" },
         )
         .eq("workspace_id", workspaceId)
@@ -167,7 +177,7 @@ export const getPeople = cache(async (workspaceId: string): Promise<PeopleStart>
         .order("id")
         .range(from, from + PAGE - 1);
       if (error) throw new Error(NOT_LOADED);
-      rows.push(...(data as PersonRow[]));
+      rows.push(...(data as unknown as PersonRow[]));
       total = count ?? rows.length;
       if (rows.length >= total || data.length === 0) break;
     }
@@ -185,7 +195,8 @@ export const getPeople = cache(async (workspaceId: string): Promise<PeopleStart>
     return data as DuplicateRow[];
   }
 
-  const [{ rows, total }, pairs] = await Promise.all([loadPeople(), loadDuplicates()]);
+  const [{ rows, total }, pairs, jobs] = await Promise.all([loadPeople(), loadDuplicates(), getJobs(workspaceId)]);
+  const jobById = new Map(jobs.map((job) => [job.id, job]));
   const byId = new Map(rows.map((row) => [row.id, row]));
   const duplicates = new Map<string, RealPerson["duplicates"]>();
   for (const { candidate_id, other_id, reason } of pairs) {
@@ -227,59 +238,82 @@ export const getPeople = cache(async (workspaceId: string): Promise<PeopleStart>
       })),
       applications: [...row.applications]
         .sort((a, b) => b.imported_at.localeCompare(a.imported_at))
-        .map((a) => ({ id: a.id, jobId: a.job_id, status: a.status })),
+        .flatMap((a) => {
+          const job = jobById.get(a.job_id);
+          const cv = { reading: row.readings.find((r) => r.shown)?.id ?? null, work: row.work_history };
+          return job ? [{ id: a.id, jobId: a.job_id, status: a.status, scored: scoredFrom(a, job, cv, today) }] : [];
+        }),
       duplicates: duplicates.get(row.id) ?? [],
     };
   });
   return { people, hidden: Math.max(0, total - people.length), loadedAt };
 });
 
-/** One person in one job, for the counts and the short lists on the Dashboard. */
-export type RealApplication = {
-  id: string;
-  personId: string;
-  name: string;
-  email: string | null;
-  jobId: string;
-  status: CandidateStatus;
-  addedAt: string;
-};
-export type ApplicationsStart = { applications: RealApplication[]; loadedAt: string };
+/** A real person in a job. The page works out the days from `addedAt`, by the clock of the person looking. */
+export type RealInJob = Omit<InJob, "importedDaysAgo"> & { addedAt: string };
+export type ApplicationsStart = { applications: RealInJob[]; loadedAt: string };
 
-/** Everyone in an open job, the newest first. */
-export const getApplications = cache(async (workspaceId: string): Promise<ApplicationsStart> => {
+type InJobRow = {
+  id: string;
+  job_id: string;
+  status: CandidateStatus;
+  imported_at: string;
+  person: {
+    id: string;
+    full_name: string;
+    email: string | null;
+    city: string | null;
+    current_job: string | null;
+    scanned: boolean;
+    work_history: Job[];
+    readings: { id: string }[];
+    files: { id: string }[];
+  };
+} & ScoredRow;
+
+/** Everyone in a job with how they fit it, the newest first. Only open jobs, unless `closed` is set. */
+export const getApplications = cache(async (workspaceId: string, closed: boolean): Promise<ApplicationsStart> => {
   await io();
   const loadedAt = new Date().toISOString();
+  const today = new Date(loadedAt);
   const supabase = await createClient();
-  const applications: RealApplication[] = [];
+  const jobById = new Map((await getJobs(workspaceId)).map((job) => [job.id, job]));
+  const applications: RealInJob[] = [];
   for (let from = 0; from < MOST_APPLICATIONS; from += PAGE) {
     const { data, error } = await supabase
       .from("applications")
-      .select("id, job_id, status, imported_at, person:candidates!inner (id, full_name, email), job:jobs!inner (status)")
+      .select(
+        "id, job_id, status, imported_at, job:jobs!inner (status), person:candidates!inner (id, full_name, email, city, current_job, scanned, work_history, readings:cv_readings (id), files:cv_files (id)), " +
+          SCORED,
+      )
       .eq("workspace_id", workspaceId)
-      .eq("job.status", "open")
+      .in("job.status", closed ? ["open", "closed"] : ["open"])
+      .eq("person.readings.shown", true)
       .order("imported_at", { ascending: false })
       .order("id")
       .range(from, from + PAGE - 1);
     if (error) throw new Error("Couldn't load your candidates. Refresh the page to try again.");
-    const rows = data as unknown as {
-      id: string;
-      job_id: string;
-      status: CandidateStatus;
-      imported_at: string;
-      person: { id: string; full_name: string; email: string | null };
-    }[];
-    applications.push(
-      ...rows.map((row) => ({
+    const rows = data as unknown as InJobRow[];
+    for (const row of rows) {
+      const job = jobById.get(row.job_id);
+      if (!job) continue;
+      const { person } = row;
+      applications.push({
         id: row.id,
-        personId: row.person.id,
-        name: row.person.full_name,
-        email: row.person.email,
+        personId: person.id,
         jobId: row.job_id,
+        name: person.full_name,
+        email: person.email,
+        currentRole: roleText(person.current_job, person.work_history),
+        city: person.city,
         status: row.status,
         addedAt: row.imported_at,
-      })),
-    );
+        savedEarlier: false,
+        scanned: person.scanned,
+        cvCount: person.files.length,
+        ...scoredFrom(row, job, { reading: person.readings[0]?.id ?? null, work: person.work_history }, today),
+      });
+    }
     if (rows.length < PAGE) break;
   }
   return { applications, loadedAt };
