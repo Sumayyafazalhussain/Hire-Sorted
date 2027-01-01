@@ -8,6 +8,7 @@
 // data instead, which is never saved.
 
 import { createContext, useContext, useMemo, useReducer, type ReactNode } from "react";
+import type { AiKeyStart } from "./ai-key";
 import { resultFromSeed, resultsFromSeed } from "./candidates";
 import { fillIn, valuesFor } from "./emails";
 import {
@@ -483,6 +484,8 @@ export function planUpload(state: State, files: UploadFile[], jobId: string | nu
 type Store = State & {
   /** Development only: the screens show invented data, and nothing is saved. */
   invented: boolean;
+  /** Admins can change the company's settings. */
+  isAdmin: boolean;
   /** The day it is for the person looking. Invented data has its own fixed day. */
   today: Date;
   setStatus: (changes: Record<string, CandidateStatus>) => void;
@@ -586,6 +589,9 @@ export type StoreStart = {
   jobs: Job[];
   /** The connected inbox and its emails. Null when `invented` is on. */
   inbox: InboxStart | null;
+  /** The AI key, without the key itself. Null when there is none, or `invented` is on. */
+  ai: AiKeyStart | null;
+  isAdmin: boolean;
   /** Development only: fill the screens with invented jobs and candidates. */
   invented: boolean;
 };
@@ -609,7 +615,7 @@ let emailCounter = 0;
 
 export function StoreProvider({ start, children }: { start: StoreStart; children: ReactNode }) {
   const [memory, dispatch] = useReducer(reducer, start, startingState);
-  const { invented, jobs, inbox } = start;
+  const { invented, isAdmin, jobs, inbox, ai } = start;
   const clock = useClock(inbox?.loadedAt ?? "2026-12-30T00:00:00Z");
   const { today } = clock;
   const day = today.getTime();
@@ -621,6 +627,7 @@ export function StoreProvider({ start, children }: { start: StoreStart; children
       return {
         ...memory,
         jobs,
+        settings: { ...memory.settings, ai: ai && { ...ai, addedDaysAgo: clock.daysAgo(ai.addedAt) } },
         workspace: {
           ...memory.workspace,
           inbox: inbox?.connection
@@ -634,12 +641,13 @@ export function StoreProvider({ start, children }: { start: StoreStart; children
     },
     // The clock's functions only change with the day.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [memory, invented, jobs, inbox, day],
+    [memory, invented, jobs, inbox, ai, day],
   );
   const store = useMemo<Store>(
     () => ({
       ...state,
       invented,
+      isAdmin,
       today: invented ? TODAY : new Date(day),
       setStatus: (changes) => dispatch({ type: "setStatus", changes }),
       saveJob: (job) => dispatch({ type: "saveJob", job }),
@@ -749,7 +757,7 @@ export function StoreProvider({ start, children }: { start: StoreStart; children
       },
       resetWorkspace: () => dispatch({ type: "resetWorkspace" }),
     }),
-    [state, invented, day],
+    [state, invented, isAdmin, day],
   );
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }
