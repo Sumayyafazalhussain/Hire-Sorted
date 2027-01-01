@@ -71,5 +71,41 @@ export function takeOutPrivate(text: string): string {
   return lines.join("\n");
 }
 
+/** +92 300 1234567, 0300-1234567, 042 35761234, or any number that starts with a +. Never dates such as "2021 - 2023". */
+const PHONE = /(?<![\d/-])(?:\+\d[\d ().\-–]{7,17}\d|(?:0092|92|0)[ -]?\(?3\d{2}\)?[ .\-–]?\d{3}[ .\-–]?\d{4}|\(?0\d{2,3}\)?[ .\-–]?\d{7,8})(?![\d/])/g;
+const EMAIL = /[^\s@<>"(),:;|]+ ?@ ?[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi;
+/** linkedin.com/in/ali-hassan, https://alihassan.dev */
+const LINK = /(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:\/\S*)?/gi;
+const bare = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+/**
+ * The text without who it's about: the name, and every email address, phone
+ * number and link with the name in it. They don't matter for a score.
+ */
+export function takeOutContact(text: string, person: { full_name: string; phone: string | null }): string {
+  const names = person.full_name.split(/[\s.]+/).filter((word) => bare(word).length > 0);
+  const own = new Set(names.map(bare));
+  const long = [...own].filter((word) => word.length >= 4);
+  const digits = (person.phone ?? "").replace(/\D/g, "").slice(-10);
+  const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  let left = text.replace(EMAIL, "").replace(LINK, (link) => {
+    if (!long.some((word) => bare(link).includes(word))) return link;
+    const site = link.replace(/^https?:\/\//i, "").split("/")[0];
+    return long.some((word) => bare(site).includes(word)) ? "" : site;
+  });
+  left = left.replace(PHONE, "");
+  if (digits.length >= 7) left = left.replace(new RegExp(`[+(]?[\\d ().–-]{0,6}${[...digits].join("[ ().–-]{0,3}")}(?!\\d)`, "g"), "");
+  // The whole name anywhere. One word alone is often a place or a company too.
+  if (names.length > 1) left = left.replace(new RegExp(`(?<![\\p{L}\\d])${names.map(escape).join("[\\s.]+")}(?![\\p{L}\\d])`, "giu"), "");
+  const lines = left.split("\n");
+  // The name over two lines, or in letters with spaces between them.
+  const all = [...own].join("");
+  for (let i = 0; i < Math.min(lines.length, 12); i++) {
+    const words = lines[i].split(/[\s.]+/).map(bare).filter(Boolean);
+    if (words.length > 0 && (words.every((word) => own.has(word)) || (words.length > 3 && words.join("") === all))) lines[i] = "";
+  }
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 /** True when a short text from the AI holds something that may not be saved. */
 export const holdsPrivate = (text: string) => takeOutPrivate(text) !== text;
