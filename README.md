@@ -39,6 +39,8 @@ SUPABASE_SECRET_KEY=
 
 `SUPABASE_SECRET_KEY` is for the server only. It is needed to read the inbox and to import, upload and open CVs. Never put a secret key in this file under a `NEXT_PUBLIC_` name: anything named that way is sent to the browser.
 
+The key for the AI that reads CVs (OpenAI, Claude or Gemini) doesn't go in this file. Each company adds its own in **Settings, AI provider**, where it's stored encrypted in the database.
+
 ## Checks
 
 ```bash
