@@ -12,5 +12,5 @@ export const instant = false;
 export default async function DashboardPage() {
   // Checked on the server for every page, not only in the layout.
   const { workspace } = await requireWorkspace();
-  return <DashboardView start={(await inventedDataOn()) ? null : await getApplications(workspace.id)} />;
+  return <DashboardView start={(await inventedDataOn()) ? null : await getApplications(workspace.id, false)} />;
 }
