@@ -2,7 +2,7 @@ import "server-only";
 
 import { inventedDataOn } from "@/lib/invented-data-server";
 
-// What every /api/inbox and /api/cv route does first. Then each one checks
+// What every /api/inbox, /api/cv and /api/ai route does first. Then each one checks
 // who is asking.
 
 export function answer(body: object, status = 200): Response {
@@ -39,7 +39,7 @@ export async function readRequest(request: Request, most = 10_000): Promise<Reco
   }
   // The switch only changes what's shown. The real inbox stays as it is.
   if (await inventedDataOn()) {
-    return answer({ error: "Invented data is switched on, so your real inbox and CVs aren’t used. Switch it off first." }, 409);
+    return answer({ error: "Invented data is switched on, so your real inbox, CVs and AI key aren’t used. Switch it off first." }, 409);
   }
   try {
     const text = await request.text();
