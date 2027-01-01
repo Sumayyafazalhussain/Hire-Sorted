@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import { PhoneHeader, PhoneTabs } from "@/components/app-shell/phone-nav";
 import { Sidebar } from "@/components/app-shell/sidebar";
 import { ImportsProvider } from "@/components/imports";
+import { ReadingProvider } from "@/components/reading";
+import { getAiKey } from "@/lib/ai-key";
 import { requireWorkspace } from "@/lib/auth";
 import { canImport } from "@/lib/cv/scan";
 import { getInbox } from "@/lib/inbox";
@@ -23,10 +25,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 
 async function SignedInShell({ children }: { children: React.ReactNode }) {
   // Signed-out people go to log in, and people without a workspace to setup.
-  const { user, fullName, workspace } = await requireWorkspace();
+  const { user, fullName, workspace, role } = await requireWorkspace();
   const invented = await inventedDataOn();
   // With invented data on, only the invented jobs and emails show.
-  const [jobs, inbox] = invented ? [[], null] : await Promise.all([getJobs(workspace.id), getInbox(workspace.id)]);
+  const [jobs, inbox, ai] = invented
+    ? [[], null, null]
+    : await Promise.all([getJobs(workspace.id), getInbox(workspace.id), getAiKey(workspace.id)]);
 
   return (
     // A different person, workspace or data setting starts a fresh store.
@@ -43,26 +47,30 @@ async function SignedInShell({ children }: { children: React.ReactNode }) {
         retentionMonths: workspace.retentionMonths,
         jobs,
         inbox,
+        ai,
+        isAdmin: role === "admin",
         invented,
       }}
     >
       <ImportsProvider canImport={canImport()}>
-        <div className="min-h-dvh bg-desk md:flex">
-          <a
-            href="#content"
-            className="sr-only z-50 rounded-lg bg-paper px-4 py-3 font-bold text-pen focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
-          >
-            Skip to content
-          </a>
-          <Sidebar invented={invented} />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <PhoneHeader invented={invented} />
-            <main id="content" className={`${pageWidth} flex-1 pb-28 pt-6 md:pb-12 md:pt-8`}>
-              {children}
-            </main>
+        <ReadingProvider>
+          <div className="min-h-dvh bg-desk md:flex">
+            <a
+              href="#content"
+              className="sr-only z-50 rounded-lg bg-paper px-4 py-3 font-bold text-pen focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+            >
+              Skip to content
+            </a>
+            <Sidebar invented={invented} />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <PhoneHeader invented={invented} />
+              <main id="content" className={`${pageWidth} flex-1 pb-28 pt-6 md:pb-12 md:pt-8`}>
+                {children}
+              </main>
+            </div>
+            <PhoneTabs />
           </div>
-          <PhoneTabs />
-        </div>
+        </ReadingProvider>
       </ImportsProvider>
     </StoreProvider>
   );
