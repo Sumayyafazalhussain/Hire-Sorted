@@ -109,8 +109,11 @@ begin
   insert into public.candidates (workspace_id, full_name) values (ws, 'Hira Baig') returning id into cand;
   perform pg_temp.act_as(ayesha);
   insert into public.applications (workspace_id, job_id, candidate_id) values (ws, job, cand) returning id into app;
+  -- So do the results.
+  execute 'set local role service_role';
   insert into public.requirement_results (workspace_id, application_id, requirement_id, result)
   values (ws, app, react, 'met'), (ws, app, node, 'partly'), (ws, app, figma, 'missing');
+  perform pg_temp.act_as(ayesha);
 
   -- Edit: Node.js goes, Figma becomes a must-have, TypeScript is new, the title changes
   perform public.save_job(ws, job, false, 'MERN-01', 'Senior MERN Developer', 'Karachi', 'New words.', 3, 6,
