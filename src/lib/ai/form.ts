@@ -14,9 +14,9 @@ import { takeOutWordsForAi } from "./words-for-ai";
 const LEVELS = ["none", "school", "bachelor", "master", "professional"] as const;
 export type EducationLevel = Exclude<(typeof LEVELS)[number], "none">;
 
-const text = (description: string) => ({ type: "string", description });
-const number = (description: string) => ({ type: "integer", description });
-const object = <T extends Record<string, unknown>>(properties: T) => ({
+export const text = (description: string) => ({ type: "string", description });
+export const number = (description: string) => ({ type: "integer", description });
+export const object = <T extends Record<string, unknown>>(properties: T) => ({
   type: "object",
   properties,
   required: Object.keys(properties),
@@ -65,18 +65,18 @@ Rules:
 /** Longer CVs are cut here. That's about ten full pages. */
 export const MOST_LETTERS = 30_000;
 
-/** The question for one CV. `cv` is its cleaned words, or the file of a scan. */
-export function askAbout(cv: Question["cv"]): Question {
-  const form = FORM;
-  if (!("text" in cv)) return { instructions: INSTRUCTIONS, cv, form, ask: "The file above is the CV. Fill in the form from it." };
+/** The CV between two marks, and the line for the instructions that says so. */
+export function marked(cv: NonNullable<Question["cv"]>): { cv: NonNullable<Question["cv"]>; where: string } {
+  if (!("text" in cv)) return { cv, where: "The CV is the file." };
   // A CV can't guess this name, so it can't pretend to end early.
   const mark = `cv-${randomUUID()}`;
-  return {
-    instructions: `${INSTRUCTIONS}\n\nThe CV is everything between <${mark}> and </${mark}>.`,
-    cv: { text: `<${mark}>\n${cv.text}\n</${mark}>` },
-    form,
-    ask: "Fill in the form from the CV above.",
-  };
+  return { cv: { text: `<${mark}>\n${cv.text}\n</${mark}>` }, where: `The CV is everything between <${mark}> and </${mark}>.` };
+}
+
+/** The question for one CV. `cv` is its cleaned words, or the file of a scan. */
+export function askAbout(cv: NonNullable<Question["cv"]>): Question {
+  const one = marked(cv);
+  return { instructions: `${INSTRUCTIONS}\n\n${one.where}`, cv: one.cv, form: FORM, ask: "Fill in the form from the CV above." };
 }
 
 // ---------------------------------------------------------------------------
@@ -102,19 +102,19 @@ const wrong = (): never => {
 };
 
 /** The fields of an object, when it has exactly these. */
-function fields(value: unknown, names: readonly string[]): Record<string, unknown> {
+export function fields(value: unknown, names: readonly string[]): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return wrong();
   const own = Object.keys(value);
   if (own.length !== names.length || names.some((name) => !Object.hasOwn(value, name))) return wrong();
   return value as Record<string, unknown>;
 }
-const asString = (value: unknown): string => (typeof value === "string" && value.length <= 5000 ? value : wrong());
-const asNumber = (value: unknown): number => (Number.isInteger(value) ? (value as number) : wrong());
+export const asString = (value: unknown): string => (typeof value === "string" && value.length <= 5000 ? value : wrong());
+export const asNumber = (value: unknown): number => (Number.isInteger(value) ? (value as number) : wrong());
 const asBoolean = (value: unknown): boolean => (typeof value === "boolean" ? value : wrong());
-const asList = (value: unknown): unknown[] => (Array.isArray(value) && value.length <= 300 ? value : wrong());
+export const asList = (value: unknown): unknown[] => (Array.isArray(value) && value.length <= 300 ? value : wrong());
 
 /** One safe line, without private details and without words for an AI. */
-function line(value: unknown, most: number): string {
+export function line(value: unknown, most: number): string {
   const said = cleanLine(takeOutPrivate(cleanLine(asString(value), 2000)), most).replace(/^[\s|•·,;:\-–]+|[\s|•·,;:\-–]+$/g, "");
   return takeOutWordsForAi(said).found ? "" : said;
 }
@@ -130,7 +130,7 @@ function date(year: unknown, month: unknown, thisYear: number): string | null {
   return m >= 1 && m <= 12 ? `${y}-${String(m).padStart(2, "0")}` : String(y);
 }
 
-const unique = (list: string[]) => {
+export const unique = (list: string[]) => {
   const seen = new Set<string>();
   return list.filter((item) => {
     const same = asWords(item) || item;
