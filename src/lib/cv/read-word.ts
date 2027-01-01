@@ -2,6 +2,7 @@ import { inflateRawSync } from "node:zlib";
 import WordExtractor from "word-extractor";
 import { READING } from "./limits";
 import { Unreadable, type ReadResult } from "./read-result";
+import { readStyles, visibleWords } from "./visible-word";
 
 // Takes the words out of Word files. Runs only inside the reader's own
 // thread (see reader-thread.ts).
@@ -77,7 +78,8 @@ function wordsOf(xml: string): string {
   return text;
 }
 
-export function readDocx(zip: Buffer): ReadResult {
+/** With `visibleOnly`, words nobody can see on the page are left out. */
+export function readDocx(zip: Buffer, visibleOnly = false): ReadResult {
   let entries: Entry[];
   try {
     entries = listZip(zip);
@@ -93,13 +95,22 @@ export function readDocx(zip: Buffer): ReadResult {
     const xml = unpack(zip, entry, left);
     left -= xml.length;
     if (left <= 0) throw new Unreadable("limits");
-    return wordsOf(xml.toString("utf8"));
+    return xml.toString("utf8");
   };
   // Many people put their name and address at the top of every page.
-  const headers = entries.filter((e) => /^word\/header\d*\.xml$/.test(e.name)).slice(0, 6).map(read);
-  const text = [...new Set(headers), read(body)].join("\n");
+  const parts = [...entries.filter((e) => /^word\/header\d*\.xml$/.test(e.name)).slice(0, 6), body].map(read);
+  const styles = entries.find((e) => e.name === "word/styles.xml");
+  const looks = visibleOnly ? readStyles(styles ? read(styles) : "", parts) : null;
+  let hidden = 0;
+  const words = parts.map((xml) => {
+    if (!looks) return wordsOf(xml);
+    const seen = visibleWords(xml, looks, decode);
+    hidden += seen.letters;
+    return seen.text;
+  });
+  const text = [...new Set(words.slice(0, -1)), words.at(-1)].join("\n");
   if (text.length > READING.letters) throw new Unreadable("limits");
-  return { type: "word", text, pages: 0 };
+  return { type: "word", text, pages: 0, hidden };
 }
 
 // ---------------------------------------------------------------------------
