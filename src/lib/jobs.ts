@@ -55,7 +55,7 @@ export const getJobs = cache(async (workspaceId: string): Promise<Job[]> => {
       description: row.description,
       requirements: [...row.requirements]
         .sort((a, b) => a.position - b.position)
-        // Lines from CVs that prove each one come with the AI screening step.
+        // The lines that prove each one belong to a person, so AI screening asks for them.
         .map(({ id, label, kind }) => ({ id, label, kind, met: [], partly: [] })),
       counts: {
         total: count?.total ?? 0,
