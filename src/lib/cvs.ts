@@ -2,7 +2,10 @@ import "server-only";
 
 import { io } from "next/cache";
 import { cache } from "react";
-import type { CandidateStatus, FileType } from "@/lib/fake-data";
+import type { AiProviderId } from "@/lib/ai-providers";
+import type { ReadingProblem } from "@/lib/ai/readings";
+import { countExperience, type Experience, type Job } from "@/lib/cv/experience";
+import type { CandidateStatus, EducationLevel, FileType } from "@/lib/fake-data";
 import { createClient } from "@/lib/supabase/server";
 
 // The real people and their CVs, for All CVs and the Dashboard. Everything is
@@ -21,7 +24,7 @@ export type CvFile = {
   type: FileType;
   size: number;
   source: "email" | "upload";
-  /** A scan or a photo: its text can't be read yet. */
+  /** A scan or a photo: only the AI can read it. */
   scanned: boolean;
   /** "pending" means not scanned for viruses yet. */
   scanStatus: "pending" | "clean" | "infected";
@@ -31,6 +34,28 @@ export type CvFile = {
 /** Why two people may be the same: one address with two names, one name and phone with two addresses, or the same file. */
 export type DuplicateReason = "email" | "phone" | "file";
 
+/** What the AI read from someone's CV. */
+export type ReadCv = {
+  /** The job they have now, such as "Accountant at Gulberg Traders". */
+  currentJob: string | null;
+  city: string | null;
+  /** Counted by us, from the dates of the jobs. */
+  experience: Experience;
+  /** Newest first. */
+  education: string[];
+  level: EducationLevel | null;
+  skills: string[];
+  /** Newest first. */
+  jobs: Job[];
+  /** Which AI read it. */
+  provider: AiProviderId;
+  /** Read from a picture, so the name, email and phone couldn't be compared with its text. */
+  fromScan: boolean;
+  /** What the AI said about these isn't in the CV, so the old ones were kept. */
+  toCheck: ("name" | "email" | "phone")[];
+  notes: ("hidden-text" | "for-ai" | "long")[];
+};
+
 export type RealPerson = {
   id: string;
   name: string;
@@ -39,6 +64,12 @@ export type RealPerson = {
   /** Where the name and address came from. Only "cv" was read from the CV itself. */
   detailsFrom: "cv" | "email" | "file";
   scanned: boolean;
+  /** Null until the AI has read a CV of theirs. */
+  read: ReadCv | null;
+  /** A CV of theirs is in the list to be read. */
+  waiting: boolean;
+  /** Why their newest CV couldn't be read, after three tries. */
+  failed: ReadingProblem | null;
   /** When their last CV came in. */
   addedAt: string;
   /** Newest first. */
@@ -63,6 +94,22 @@ type PersonRow = {
   details_from: RealPerson["detailsFrom"];
   scanned: boolean;
   created_at: string;
+  current_job: string | null;
+  city: string | null;
+  education: string | null;
+  education_level: EducationLevel | null;
+  skills: string[];
+  work_history: Job[];
+  readings: {
+    status: "waiting" | "working" | "done" | "failed" | "skipped";
+    problem: ReadingProblem | null;
+    provider: AiProviderId | null;
+    from_scan: boolean;
+    shown: boolean;
+    notes: ReadCv["notes"];
+    to_check: ReadCv["toCheck"];
+    queued_at: string;
+  }[];
   files: {
     id: string;
     file_name: string;
@@ -79,6 +126,26 @@ type DuplicateRow = { candidate_id: string; other_id: string; reason: DuplicateR
 
 const NOT_LOADED = "Couldn't load your CVs. Refresh the page to try again.";
 
+/** What the AI read, when it has read a CV of theirs. */
+function readCv(row: PersonRow, today: Date): ReadCv | null {
+  const shown = row.readings.find((r) => r.shown);
+  if (!shown?.provider) return null;
+  return {
+    currentJob: row.current_job,
+    city: row.city,
+    // Counted again each time, because a current job goes on.
+    experience: countExperience(row.work_history, today),
+    education: row.education?.split("\n") ?? [],
+    level: row.education_level,
+    skills: row.skills,
+    jobs: row.work_history,
+    provider: shown.provider,
+    fromScan: shown.from_scan,
+    toCheck: shown.to_check,
+    notes: shown.notes,
+  };
+}
+
 /** Everyone in All CVs, with their files, jobs and possible duplicates. The last ones to send a CV come first. */
 export const getPeople = cache(async (workspaceId: string): Promise<PeopleStart> => {
   await io();
@@ -92,7 +159,7 @@ export const getPeople = cache(async (workspaceId: string): Promise<PeopleStart>
       const { data, error, count } = await supabase
         .from("candidates")
         .select(
-          "id, full_name, email, phone, details_from, scanned, created_at, files:cv_files (id, file_name, file_type, size_bytes, source, scanned, scan_status, created_at), applications (id, job_id, status, imported_at)",
+          "id, full_name, email, phone, details_from, scanned, created_at, current_job, city, education, education_level, skills, work_history, files:cv_files (id, file_name, file_type, size_bytes, source, scanned, scan_status, created_at), readings:cv_readings (status, problem, provider, from_scan, shown, notes, to_check, queued_at), applications (id, job_id, status, imported_at)",
           { count: "exact" },
         )
         .eq("workspace_id", workspaceId)
@@ -132,7 +199,10 @@ export const getPeople = cache(async (workspaceId: string): Promise<PeopleStart>
     }
   }
 
+  const today = new Date(loadedAt);
   const people = rows.map((row): RealPerson => {
+    const waiting = row.readings.some((r) => r.status === "waiting" || r.status === "working");
+    const failed = row.readings.filter((r) => r.status === "failed").sort((a, b) => b.queued_at.localeCompare(a.queued_at))[0];
     const files = [...row.files].sort((a, b) => b.created_at.localeCompare(a.created_at) || a.file_name.localeCompare(b.file_name));
     return {
       id: row.id,
@@ -141,6 +211,9 @@ export const getPeople = cache(async (workspaceId: string): Promise<PeopleStart>
       phone: row.phone,
       detailsFrom: row.details_from,
       scanned: row.scanned,
+      read: readCv(row, today),
+      waiting,
+      failed: failed ? (failed.problem ?? "ours") : null,
       addedAt: files[0]?.created_at ?? row.created_at,
       files: files.map((f) => ({
         id: f.id,
