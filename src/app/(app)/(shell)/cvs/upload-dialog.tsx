@@ -109,7 +109,7 @@ export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => 
 
 function UploadBody({ step, setStep, onDone }: { step: Step; setStep: (s: Step) => void; onDone: () => void }) {
   const store = useStore();
-  const { invented } = store;
+  const { invented, settings } = store;
   const { startUpload } = useImports();
   // Only the pretend upload reads CVs with AI. A real one saves them without.
   const aiReady = useAiReady() || !invented;
@@ -352,7 +352,7 @@ function UploadBody({ step, setStep, onDone }: { step: Step; setStep: (s: Step) 
           ? "The CVs stay in All CVs. You can add them to a job later."
           : invented
             ? "The AI reads each CV and scores it against this job."
-            : "Each person is added to this job, with the status New. Their CVs aren’t scored yet."}{" "}
+            : `Each person is added to this job, with the status New. ${settings.ai ? "The AI reads their CVs and scores them next." : "They’re scored once an AI key is added."}`}{" "}
         Someone who is already in All CVs stays one person, with both CVs stored.
       </p>
 
