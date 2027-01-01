@@ -128,14 +128,20 @@ begin
   returning id into v_twin;
   insert into public.possible_duplicates (workspace_id, candidate_id, other_id, reason)
   values (v_ws, least(v_cand, v_twin), greatest(v_cand, v_twin), 'phone');
+  insert into public.cv_readings (workspace_id, candidate_id, cv_file_id)
+  select v_ws, v_cand, f.id from public.cv_files f where f.candidate_id = v_cand;
   perform pg_temp.act_as(pg_temp.id('ayesha'));
 
-  insert into public.applications (workspace_id, job_id, candidate_id, score, score_label)
-  values (v_ws, v_job, v_cand, 91, 'strong')
+  insert into public.applications (workspace_id, job_id, candidate_id)
+  values (v_ws, v_job, v_cand)
   returning id into v_app;
 
+  -- Scores and results come from the server too.
+  perform pg_temp.act_as_server();
+  update public.applications set score = 91, score_label = 'strong' where id = v_app;
   insert into public.requirement_results (workspace_id, application_id, requirement_id, result, evidence)
   values (v_ws, v_app, v_req, 'met', 'Built React dashboards for 3 years.');
+  perform pg_temp.act_as(pg_temp.id('ayesha'));
 
   insert into public.sent_emails (workspace_id, candidate_id, application_id, job_id, job_title, source,
     to_name, to_email, subject, body)
@@ -234,7 +240,7 @@ declare
   chenab uuid := pg_temp.id('chenab');
   ravi uuid := pg_temp.id('ravi');
   tables text[] := array['members', 'jobs', 'job_requirements', 'candidates', 'applications',
-    'requirement_results', 'email_connections', 'inbox_messages', 'cv_files', 'import_jobs', 'import_items', 'possible_duplicates', 'ai_keys',
+    'requirement_results', 'email_connections', 'inbox_messages', 'cv_files', 'import_jobs', 'import_items', 'possible_duplicates', 'cv_readings', 'ai_keys',
     'email_templates', 'sent_emails', 'activity_log'];
   leaks text := '';
   own_missing text := '';
@@ -268,14 +274,14 @@ begin
   end loop;
   perform pg_temp.act_as_test();
   perform pg_temp.record(
-    'Neither company sees any of the other''s rows, in all 17 tables and in CV storage',
+    'Neither company sees any of the other''s rows, in all 18 tables and in CV storage',
     leaks = '',
     coalesce(nullif(leaks, ''), 'Nothing seen either way.')
   );
   perform pg_temp.record(
     'Ayesha still sees all of her own company''s rows',
     own_missing = '',
-    coalesce(nullif('Missing: ' || own_missing, 'Missing: '), 'All 17 tables.')
+    coalesce(nullif('Missing: ' || own_missing, 'Missing: '), 'All 18 tables.')
   );
 end $$;
 
@@ -855,7 +861,7 @@ declare
   v_secrets uuid[];
   ravi uuid := pg_temp.id('ravi');
   tables text[] := array['members', 'jobs', 'job_requirements', 'candidates', 'applications',
-    'requirement_results', 'email_connections', 'inbox_messages', 'cv_files', 'import_jobs', 'import_items', 'possible_duplicates', 'ai_keys',
+    'requirement_results', 'email_connections', 'inbox_messages', 'cv_files', 'import_jobs', 'import_items', 'possible_duplicates', 'cv_readings', 'ai_keys',
     'email_templates', 'sent_emails', 'activity_log'];
 begin
   select array_agg(vault_secret_id) into v_secrets from private.secrets where workspace_id = ravi;
