@@ -23,13 +23,17 @@ export class ReaderDidNotStart extends Error {
 
 let turn: Promise<unknown> = Promise.resolve();
 
-export function readFile(bytes: Uint8Array): Promise<FileRead> {
-  const mine = turn.then(() => readNow(bytes));
+/**
+ * With `visibleOnly`, words nobody can see on the page are left out. That's
+ * for what is sent to the AI. An import keeps everything.
+ */
+export function readFile(bytes: Uint8Array, { visibleOnly = false } = {}): Promise<FileRead> {
+  const mine = turn.then(() => readNow(bytes, visibleOnly));
   turn = mine.catch(() => {});
   return mine;
 }
 
-function readNow(bytes: Uint8Array): Promise<FileRead> {
+function readNow(bytes: Uint8Array, visibleOnly: boolean): Promise<FileRead> {
   return new Promise((resolve, reject) => {
     const before = process.memoryUsage().rss;
     const file = new Uint8Array(bytes);
@@ -37,7 +41,7 @@ function readNow(bytes: Uint8Array): Promise<FileRead> {
     try {
       thread = new Worker(new URL("./reader-thread.ts", import.meta.url), {
         // Inside an object: Next.js adds a note of its own to what's sent here.
-        workerData: { file },
+        workerData: { file, visibleOnly },
         transferList: [file.buffer],
         // It gets none of the app's settings or keys, and can't print anything.
         env: {},
