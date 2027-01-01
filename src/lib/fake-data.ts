@@ -2,6 +2,7 @@
 // invented. Email addresses use example.com, which can never reach a real
 // person. This file goes away once the screens read from the database.
 
+import type { HoldReason } from "./ai/readings";
 import type { AiProviderId } from "./ai-providers";
 import type { MailProblem } from "./mail/problems";
 
@@ -505,7 +506,16 @@ export const sentEmailSeeds: (Pick<SentEmail, "id" | "applicationId" | "template
 export const DAILY_EMAIL_LIMIT = 200;
 
 /** The workspace's own AI key. Only how it starts and its last 4 characters are kept here. */
-export type AiSetting = { provider: AiProviderId; keyStart: string; keyEnd: string; addedDaysAgo: number };
+export type AiSetting = {
+  provider: AiProviderId;
+  keyStart: string;
+  keyEnd: string;
+  addedDaysAgo: number;
+  /** When it was saved. Only for a real key. */
+  addedAt?: string;
+  /** Why CVs are waiting right now, if that's because of the key or the company. */
+  hold?: HoldReason | null;
+};
 
 export type Settings = {
   /** Unused candidates are deleted after this many months. */
