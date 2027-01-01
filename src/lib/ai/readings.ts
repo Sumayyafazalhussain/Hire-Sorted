@@ -71,7 +71,7 @@ export function keyProblemText(reason: HoldReason | "slow", provider: AiProvider
     case "key":
       return `${company} didn’t accept this key. Check that it’s complete and hasn’t been deleted.`;
     case "access":
-      return `The key works, but it can’t use ${short}’s model for reading CVs. Check what it may use in your ${company} account.`;
+      return `The key works, but it can’t use all the ${short} models that HireSorted needs. Check what it may use in your ${company} account.`;
     case "credit":
       return `There’s no credit at ${company}, or a spending limit was reached. Add credit there, then try again.`;
     case "limit":
