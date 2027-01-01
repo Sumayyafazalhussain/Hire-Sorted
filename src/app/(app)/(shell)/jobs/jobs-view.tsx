@@ -8,6 +8,7 @@ import { CopyButton, EmptyState, Segmented } from "@/components/ui/bits";
 import { Button, ButtonLink, linkClass } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { SearchField } from "@/components/ui/fields";
+import { useReading } from "@/components/reading";
 import { useToast } from "@/components/ui/toast";
 import { FieldError } from "@/components/ui/fields";
 import { formatDaysAgoInSentence, genericEvidence, yearsRange } from "@/lib/candidates";
@@ -47,6 +48,7 @@ function inventedJob({ id, values }: JobToSave, old: Job | null): Job {
 
 export function JobsView() {
   const { invented, jobs, applications, sent, saveJob, setJobStatus, deleteJob } = useStore();
+  const { wake, score } = useReading();
   const toast = useToast();
   const [status, setStatus] = useState<JobStatus>("open");
   const [query, setQuery] = useState("");
@@ -115,6 +117,8 @@ export function JobsView() {
 
   async function changeStatus(job: Job, next: JobStatus) {
     if (!(await applyStatus(job, next))) return;
+    // People who were added while it was closed are scored now.
+    if (next === "open") wake();
     toast({
       message: next === "closed" ? `${job.title} closed.` : `${job.title} reopened.`,
       action: { label: "Undo", onClick: () => void applyStatus(job, job.status) },
@@ -147,7 +151,7 @@ export function JobsView() {
     });
   }
 
-  async function save(toSave: JobToSave): Promise<server.SaveJobResult> {
+  async function save(toSave: JobToSave, confirmed?: "now" | "later"): Promise<server.SaveJobResult> {
     const { id, isNew, values } = toSave;
     if (invented) saveJob(inventedJob(toSave, editing));
     else {
@@ -157,6 +161,7 @@ export function JobsView() {
           ...rest,
           id,
           isNew,
+          confirmed: confirmed !== undefined,
           min: String(min),
           max: String(max),
           must: requirements.filter((r) => r.kind === "must"),
@@ -164,6 +169,9 @@ export function JobsView() {
         }),
       );
       if (!("saved" in result)) return result;
+      // HR has seen how many people this is.
+      if (confirmed === "now") void score(id, "again");
+      else wake();
     }
     setDialogOpen(false);
     if (isNew) {
