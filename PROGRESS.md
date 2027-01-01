@@ -26,8 +26,9 @@ This file records everything built so far, screen by screen, with the exact word
 16. [Step 5A: Connecting the inbox and real emails](#step-5a-connecting-the-inbox-and-real-emails)
 17. [Step 5B: Importing and uploading CVs](#step-5b-importing-and-uploading-cvs)
 18. [Step 6A: The AI key and reading CVs](#step-6a-the-ai-key-and-reading-cvs)
-19. [Not built yet](#not-built-yet)
-20. [Project history](#project-history)
+19. [Step 6B: Scoring CVs for each job](#step-6b-scoring-cvs-for-each-job)
+20. [Not built yet](#not-built-yet)
+21. [Project history](#project-history)
 
 ## Where the project is
 
@@ -43,7 +44,9 @@ This file records everything built so far, screen by screen, with the exact word
 
 **Step 5B, the second half, is done, so step 5 of 10 is complete.** CVs are imported from the inbox and uploaded for real, without AI. All CVs, Jobs and the Dashboard show real people. In the live app importing and uploading stay switched off until a virus scanner is connected (step 9). See [Step 5B](#step-5b-importing-and-uploading-cvs).
 
-**Step 6A, the first half of step 6 of 10, is done.** An admin can save the company's own AI key (OpenAI, Claude or Gemini), and each CV is then read once: name, email, phone, city, jobs, education and skills. Our own code counts the years of experience. Scoring isn't built yet: that is step 6B. See [Step 6A](#step-6a-the-ai-key-and-reading-cvs).
+**Step 6A, the first half of step 6 of 10, is done.** An admin can save the company's own AI key (OpenAI, Claude or Gemini), and each CV is then read once: name, email, phone, city, jobs, education and skills. Our own code counts the years of experience. See [Step 6A](#step-6a-the-ai-key-and-reading-cvs).
+
+**Step 6B, the second half of step 6 of 10, is done.** Everyone in an open job is checked against its requirements. The AI answers met, partly met or missing, with the line from the CV that proves it, and our own code works out the score, the label and the relevant experience. Draft with AI for jobs is real too. See [Step 6B](#step-6b-scoring-cvs-for-each-job).
 
 ### What works now
 
@@ -55,28 +58,29 @@ This file records everything built so far, screen by screen, with the exact word
 - Importing CVs from the inbox and uploading them, with private files, one person for each email address, and "Possible duplicate" (see [Step 5B](#step-5b-importing-and-uploading-cvs)). On your own computer it works now. The live app needs a virus scanner first.
 - All CVs with the real people: search, every filter, opening files, adding someone to a job, and deleting people for good.
 - The AI key: test, save, change and remove it, for admins only. With a key, CVs are read and the Experience, City, Education and Skill filters work (see [Step 6A](#step-6a-the-ai-key-and-reading-cvs)).
+- Scoring: the ranked list with proof lines on AI screening, and real scores on the Dashboard, All CVs and Candidates. Draft with AI for jobs (see [Step 6B](#step-6b-scoring-cvs-for-each-job)).
 - Every app page is locked: signed-out visitors go to log in, and people without a workspace go to setup.
 - Every screen, menu and link, on every screen size.
 - Every form, with its checks and error messages.
 - Filters, search and sorting, with counts that follow the filters.
-- With the invented data on: scoring, statuses and decisions, which show up on every screen straight away.
+- With the invented data on: statuses and decisions, which show up on every screen straight away.
 - Windows that ask before anything is deleted, and Undo messages (deleting a job is permanent, so it has no Undo).
 
 ### What is pretend for now
 
 | What | What happens now |
 | --- | --- |
-| AI screening, Candidates and Emails | Not connected yet (steps 6B to 8). AI screening and Candidates only say how many people are waiting to be scored. In development, the "Invented data" switch fills them with the invented company's data. |
+| Changing a status, notes, and Emails | Not connected yet (steps 7 and 8). AI screening and Candidates show real people with their scores and statuses, but a status can't be changed yet. In development, the "Invented data" switch fills these screens with the invented company's data. |
 | Change email and two-step sign-in | Shown in Settings as "Coming later". Two-step sign-in is needed before launch (step 9). |
 | Checking files for viruses | There is no scanner yet. Files say "Not scanned yet" and are never called clean. The live app keeps Import, Upload and files without a scan locked until one is connected (step 9). |
 | Importing and uploading with the invented data on | Pretend, as before: 26 invented emails to careers@example.com, and only the names of the files you choose are used. |
-| Scoring CVs | Everyone says "Not scored yet" until step 6B. With the invented data on, scores are worked out from invented requirement results, and no AI is called. |
-| Draft with AI for jobs | Marked "Coming later" until step 6B. The pretend draft was removed. |
+| Scoring with the invented data on | Scores are worked out from invented requirement results, and no AI is called. |
+| Draft with AI for jobs with the invented data on | The draft is written from a fixed pattern. No AI is called. |
 | Draft with AI for emails | Says "Drafting emails with AI is coming later." With the invented data on, the draft is written from a fixed pattern. |
 | Sending emails | The email is added to the Sent list. Nothing is sent. |
 | The AI key with the invented data on | Pretend: a key ending in `0000` is turned down and any other well-formed key works. Your real key is never used, and the server refuses to read CVs. |
 | Moving emails to Trash | Marked "Coming later" for a real inbox. Nothing in a real mailbox is moved. |
-| Remembering | Accounts, workspaces, jobs, the inbox connection, its emails, the people with their CV files and what the AI read from them, the AI key (encrypted), and the Settings above are saved in the database. Everything else (and all the invented data) is kept in the browser's memory only, and **resets when the page is reloaded**. |
+| Remembering | Accounts, workspaces, jobs, the inbox connection, its emails, the people with their CV files what the AI read from them and their requirement results, the AI key (encrypted), and the Settings above are saved in the database. Everything else (and all the invented data) is kept in the browser's memory only, and **resets when the page is reloaded**. |
 
 ## How to try it
 
@@ -84,7 +88,7 @@ This file records everything built so far, screen by screen, with the exact word
 2. Open http://localhost:3000 in a browser.
 3. Click **Sign up** and create an account with an email address you can open. Supabase emails a 6-digit code; type it on the "Check your email" page and choose a password there, then set up the workspace. Connect a test inbox there, or skip it and do it later in Settings.
 4. The new workspace is empty. Open **Jobs** and add one: it is saved, and still there after a refresh. To see the other screens with the invented data, turn on **Invented data** at the bottom of the side menu (or of the phone menu). It works only with `npm run dev` and in a demo. Reloading puts the invented data back to how it started.
-5. Try **Log out**, **Forgot password?** on the login page, and **Settings**. More checks are listed under [How to check step 3](#how-to-check-step-3), [How to check step 4](#how-to-check-step-4), [How to check step 5A](#how-to-check-step-5a), [How to check step 5B](#how-to-check-step-5b) and [How to check step 6A](#how-to-check-step-6a).
+5. Try **Log out**, **Forgot password?** on the login page, and **Settings**. More checks are listed under [How to check step 3](#how-to-check-step-3), [How to check step 4](#how-to-check-step-4), [How to check step 5A](#how-to-check-step-5a), [How to check step 5B](#how-to-check-step-5b), [How to check step 6A](#how-to-check-step-6a) and [How to check step 6B](#how-to-check-step-6b).
 
 ## Screens at a glance
 
@@ -674,7 +678,7 @@ Files: `src/app/(app)/layout.tsx`, `src/app/(app)/(shell)/layout.tsx`, `src/app/
 
 This is the first screen after login. It gives an overview of CVs for **open** jobs only. Closed jobs and their candidates are left out of every number on it.
 
-With real people, "Imported" is called "Added", "CVs imported" is "Candidates", and "Recently imported CVs" is "Newest candidates". Instead of a score each shows "Not scored yet", and a job's button is "See CVs" while its people wait for a score. The rest of this part describes the invented data.
+With real people, "Imported" is called "Added", "CVs imported" is "Candidates", and "Recently imported CVs" is "Newest candidates". Someone who has no score yet shows why, such as "Waiting to be scored" (see [Step 6B](#step-6b-scoring-cvs-for-each-job)). The rest of this part describes the invented data.
 
 #### Filters
 
@@ -870,7 +874,7 @@ Files: `src/app/(app)/(shell)/jobs/page.tsx`, `src/app/(app)/(shell)/jobs/jobs-v
 | Field | What it is |
 |---|---|
 | "Job title" | Placeholder "For example, Graphic Designer". |
-| Draft with AI | Grey text with a "Coming later" tag, until step 6. It can't be pressed. |
+| Draft with AI | Appears once a title is typed. It opens a small form for the years and key skills (see [Step 6B](#draft-with-ai-for-jobs)). |
 | "City" | Placeholder "For example, Lahore". As you type it suggests Lahore, Karachi, Islamabad, Rawalpindi, Faisalabad, Multan, Peshawar and Remote, but you can type any city. |
 | "Job code" | Hint: "Ask applicants to put it in the email subject. It makes matching more reliable." Always shown in capitals, and letters you type become capitals. |
 | "Years of experience" | Two small boxes, "Fewest years" "to" "Most years" "years". Each takes only digits, at most two. 50 is the most, as in the database. The placeholder is "0". |
@@ -942,7 +946,7 @@ In the database, requirements that didn't change keep their id, because candidat
 
 #### Draft with AI
 
-Marked "Coming later" until step 6. The pretend version from step 1 was removed.
+Real since step 6B: see [Draft with AI for jobs](#draft-with-ai-for-jobs). With the invented data on, the draft is written from a fixed pattern.
 
 Files: `src/app/(app)/(shell)/jobs/job-dialog.tsx`, `src/lib/job-rules.ts`
 
@@ -1313,7 +1317,7 @@ Files: `src/app/(app)/(shell)/cvs/upload-dialog.tsx`; store actions planUpload a
 
 ### AI screening (/screening)
 
-Ranks the CVs for one job, best match first, and shows the proof from each CV. Browser tab title: "AI screening". Heading "AI screening", with the line "Best match first. The AI suggests; you decide." No real AI runs yet: what each CV "says" about each requirement is invented in the fake data, and the app works out the score from that.
+Ranks the CVs for one job, best match first, and shows the proof from each CV. Browser tab title: "AI screening". Heading "AI screening", with the line "Best match first. The AI suggests; you decide." With real people, the AI checks each requirement: see [Step 6B](#step-6b-scoring-cvs-for-each-job). This part describes the invented data, where what each CV "says" is invented and the app works out the score from that.
 
 While the page is starting up, it briefly shows the heading with two grey, gently pulsing boxes in place of the content.
 
@@ -2975,7 +2979,7 @@ Done on 31 Dec 2026. The design stayed the same.
 - **Deleting is permanent.** The question says so, and there is no Undo. Close and reopen keep their Undo.
 - **Counts** come from the database (`job_counts`), so they are 0 until step 5.
 - **Other screens:** the Dashboard and the job lists show the real jobs. Nothing else on them was connected.
-- **"Coming later":** Draft with AI (step 6) and Upload CVs (step 5).
+- **"Coming later" at that time:** Draft with AI (real since step 6B) and Upload CVs (real since step 5B).
 - **Invented data on:** only invented jobs show, and the server refuses to touch real ones.
 
 ### Who can do what
@@ -3107,7 +3111,7 @@ You need a Gmail inbox used only for testing, with 2-Step Verification on, and a
 
 ## Step 5B: Importing and uploading CVs
 
-Done on 1 Jan 2027. Importing and uploading are real. There is no AI in this step: everyone shows "Not scored yet".
+Done on 1 Jan 2027. Importing and uploading are real. There is no AI in this step.
 
 ### Importing
 
@@ -3163,7 +3167,7 @@ Reading happens in a separate worker that is stopped when it goes over a limit. 
 - **A person's window** shows their files with **Open** (Word files: **Download**), the possible duplicates, their jobs with "Add to a job", and "Delete candidate".
 - **Files open through a link that stops after 5 minutes.** Only the server can make one, after checking who is asking.
 - **Jobs and the Dashboard** count real people. The Dashboard updates by itself while an import runs.
-- **AI screening and Candidates** say how many people are waiting to be scored.
+- **AI screening and Candidates** said how many people were waiting to be scored, until step 6B.
 - **"Move to Trash"** still says "Coming later".
 
 ### Deleting
@@ -3249,7 +3253,7 @@ Use the Gmail test inbox from step 5A. Run `npm run dev`, log in, and keep **Inv
 
 ## Step 6A: The AI key and reading CVs
 
-Done on 1 Jan 2027. The AI key is real, and CVs are read with it. Nothing is scored yet: everyone still shows "Not scored yet".
+Done on 1 Jan 2027. The AI key is real, and CVs are read with it. Scoring came after it, in [step 6B](#step-6b-scoring-cvs-for-each-job).
 
 ### Models and cost
 
@@ -3313,7 +3317,7 @@ Claude and this OpenAI model have no free plan. Google has one, but it isn't mea
 
 - **All CVs** has "Reading 4 of 20 CVs with AI…" while it runs. The Experience, City, Education and Skill filters work once a CV is read. Search also looks in skills, jobs and cities, and "Most experience" is a new way to sort. "React.js" and "React" are one skill in the filter.
 - **A person's window** shows the current or last job, city, experience, education, skills and work history, and which AI read it.
-- **The other screens** no longer say that the AI scores CVs or writes emails: they say it comes later.
+- **The other screens** no longer say that the AI writes emails: they say it comes later.
 
 ### Only the server writes results
 
@@ -3388,19 +3392,172 @@ Run `npm run dev`, log in, and keep **Invented data** off.
 
 ### Notes for later steps
 
-- **Step 6B:** scores are worked out from saved requirement results. Only the server may write them.
+- **Step 6B:** scores are worked out from saved requirement results. Only the server may write them. Done.
 - **Step 7:** correcting details by hand, and merging possible duplicates.
 - **Step 9:** someone who is deleted and then imported again is read again, and paid again.
 - **Step 10:** reading stops when nobody has HireSorted open. The same timer as for imports can finish it.
 
+## Step 6B: Scoring CVs for each job
+
+Done on 1 Jan 2027. The AI checks each person against the job's requirements, and our own code works out the score. Drafting a job with AI is real too.
+
+### Who decides what
+
+- **The AI answers only three things for each requirement:** met, partly met or missing, the line from the CV that proves it, and where that line stands (a job, a project, a skills list, a course). It also marks which of the person's jobs are relevant. It never gives a score, a label, a ranking or an opinion.
+- **Met** means they used it in a job or a project. **Partly met** means it's only in a skills list or a course, or only a part of it is shown. If the line comes from a skills list, our code makes it "partly met", whatever the AI says.
+- **The AI is asked for the best line in the whole CV:** a job or project first, and a skills list only if there is nothing better.
+- **Our code works out the score** with the rules in PLAN.md: a must-have counts double, met is 1 point and partly met is half a point. Someone who misses a must-have can't be above Partial.
+- **Experience is separate from the score.** Our code counts the months of the relevant jobs and shows Below, Exact or Above, by full years. For 1 to 2 years, someone with 2 years and 1 month is Exact and someone with 3 years is Above.
+- **The AI never rejects anyone and never changes a status.**
+
+### Proof
+
+- **The line must really be in the CV.** Our code looks for it. If it isn't there, the AI is asked once more.
+- **Still not there:** it gets no points and shows "Check this", with a link to the CV. The score then says "1 requirement needs your check. The score may be too low.", in the ranked list too. AI screening has a filter for these people.
+- **A scan or photo** has no text to compare with, so each line says "Read from a scan, check this".
+- **"Check in interview":** things a CV can't prove, such as spoken English. Our own word list finds them. They aren't sent and don't change the score.
+- **Age, gender, religion, marital status or a photo:** the job form warns HR. Such a requirement is never sent to the AI and never counts. The word list knows the usual English, Urdu and Roman Urdu words, but it can't know every way of writing it.
+
+### Models and cost
+
+Scoring uses a stronger model than reading. Prices are from each company's own page on 1 Jan 2027. The cost is an estimate for 100 people, 10 requirements and CVs of about 2 pages.
+
+| Company | Model for scoring and drafts | Price for 1 million tokens (in / out) | Scoring 100 people |
+| --- | --- | --- | --- |
+| Claude, by Anthropic | `claude-sonnet-5-6` | $2 / $10 ([prices](https://platform.claude.com/docs/en/about-claude/pricing)) | about $2.20 |
+| OpenAI | `gpt-6.1-terra` | $1 / $5 ([model page](https://developers.openai.com/api/docs/models/gpt-6.1-terra)) | about $1.10 |
+| Gemini, by Google | `gemini-3.8-flash` | $1.50 / $7.50 ([prices](https://aistudio.google.com/docs/pricing)) | about $1.70, or nothing on the free plan |
+
+Scans cost about half more, and 20 requirements about a third more. A draft costs about 1 cent. Reading CVs keeps its cheaper models from step 6A. Google's free plan still isn't meant for real CVs.
+
+### Paying only once
+
+- **Each person is scored once for each job,** and the results are saved. Opening a page never checks a saved result again.
+- **Double clicks and two tabs never pay twice.** The people wait in a list in the database (`scorings`), which gives each one to one request only. The same limit as in step 6A: if the connection breaks after the AI answered, the next try is paid again.
+- **It starts by itself** when a CV has been read, when someone is added to a job, and when someone sends a newer CV. Until the newer CV is scored, the old score stays, with a note.
+- **Closed jobs wait.** AI screening shows "Score 12 people", with the cost.
+- **A new or changed requirement** is checked alone, not the others. Before saving, a window says "Check 20 people again?", for which requirement and what it costs: "Save and check", "Save, check later" or "Cancel".
+- **Removing a requirement, or moving it** between must-have and nice-to-have, only calculates again, without the AI.
+- **A new job title** only checks again which jobs are relevant, and asks first too.
+- **Old and new results are never mixed.** A score shows only when every requirement has been checked. If HR changes the requirements while people are being scored, an answer to the old ones isn't used for the new ones.
+- **When a limit is reached,** such as the free plan's, what's finished stays. The page says when it continues, and goes on by itself while the app is open. A wrong key, no credit and "Try again" after three tries work as in step 6A.
+
+### What is sent to the AI
+
+- **The CV, the job's title, the requirements and the person's list of jobs.** Never the company's name, the job description, notes or emails.
+- **Private details are removed first,** as in step 6A. For scoring, the name, email and phone are removed as well. In a scan or photo nothing can be removed.
+- **The CV and the requirements are data, not instructions.** The AI gets no tools, and only an answer in the exact form is accepted.
+- **Only the server writes results.**
+
+For the privacy policy: each CV is sent again for every job the person is in.
+
+### Draft with AI for jobs
+
+In the job window, type a title and press **Draft with AI**. Give the years of experience and the key skills, then press **Write draft**. Only the title, years and skills are sent. The draft shows on its own first. **Use this draft** copies it into the form, where HR changes it. Only "Add job" or "Save changes" saves it. A must-have or nice-to-have about age, gender and so on is left out of the draft.
+
+### On the screens
+
+- **AI screening** has the real ranked list: score, label, experience, every requirement with its proof line, the filters, and "Scoring 4 of 20 people with AI…" while it runs.
+- **Dashboard, All CVs and Candidates** show the real scores. Candidates has the tabs for each status.
+- **A status can be seen but not changed yet,** and notes aren't there yet: that's step 7.
+- **With "Invented data" on,** the real AI never runs, and the screens work as before.
+
+### Tests for step 6B
+
+All with invented people and pretend AI companies. No real AI was asked, so **how well the real models judge CVs is not tested yet**: that is the owner's own test with the 20 samples. The invented companies, with their people and files, were deleted afterwards. Six empty invented logins (ending in `.test`) are left, because deleting them waits for the owner's OK. The owner's own account, job, people and CVs are unchanged.
+
+| Test | Checks | Result |
+| --- | --- | --- |
+| The 20 samples against the expected list, with their real CV files | 98 | All passed |
+| Requirement words, finding the proof, private details, the form, scores, costs, times | 141 | All passed |
+| The three companies' files for scoring and drafts: what is sent, wrong forms, slow and false answers | 78 | All passed |
+| The three companies' files for reading, and the other rules from step 6A | 72, 50, 86, 138 and 86 | All passed |
+| In the app: scoring, a double click, "Check in interview", private requirements | 17 | All passed |
+| False proof, hidden instructions, three tries, "Try again" | 12 | All passed |
+| Two tabs and two companies | 18 | All passed |
+| Changing requirements, also while people are being scored | 7 | All passed |
+| A newer CV, a closed job, a new title | 4, 5 and 4 | All passed |
+| Limits, no credit and slow answers | 7 and 2 | All passed |
+| Draft with AI | 18 | All passed |
+| In the browser: the ranked list with all 20, Dashboard, All CVs, Candidates, on a laptop and a phone | 12 | All passed |
+| In the browser: progress, "Check this", the warning, "Check again?", the draft, the limit, a closed job, no key | 12, 4, 9 and 6 | All passed |
+| In the browser: invented data on, with a key saved | 11 | All passed |
+| The eight files in `supabase/checks`, in memory | 251 | All passed |
+
+The type check, lint and production build pass. No key is in Git or in the browser build. Supabase's security advisor shows nothing new. The newest database file is `20270101133315_score_cvs.sql`.
+
+Not used: Claude can hand a question it refuses to another Claude model. That can't be tested without a real key, so a refusal counts as a try, like any wrong answer.
+
+### The MERN job to type
+
+| Field | What to type |
+| --- | --- |
+| Job title | MERN Stack Developer |
+| City | Lahore |
+| Job code | MERN-01 |
+| Years | 1 to 2 |
+| Must-haves | JavaScript / React / Node.js or Express / MongoDB |
+| Nice-to-haves | REST APIs with login or authentication / Git / Deployment / TypeScript / Automated tests / Next.js |
+
+Type each requirement on its own, without the "/".
+
+### What you should see for the 20 people
+
+The best match first, on 1 Jan 2027. Relevant work grows by a month each month. Each must-have is worth 2 points and each nice-to-have 1, so 14 points are 100.
+
+| Person | Score | JavaScript | React | Node.js or Express | MongoDB | REST + login | Git | Deploy | TypeScript | Tests | Next.js | Relevant work | Why |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Hina Saleem | 96 Strong | Met | Met | Met | Met | Met | Partly | Met | Met | Met | Met | 1 year 8 months, Exact | Only Git is partly: it shows only as "GitHub Actions" in the skills list |
+| Fatima Noor | 89 Strong | Met | Met | Met | Met | Met | Partly | Met | Met | Met | Missing | 4 years 4 months, Above | No Next.js. Above is information, not a reason to reject |
+| Omar Farooq | 86 Strong | Met | Met | Met | Met | Met | Partly | Met | Missing | Partly | Met | 2 years, Exact | Jest is only in the skills list. Express too, which is why the requirement says "Node.js or Express" |
+| Rabia Yousaf | 86 Strong | Met | Met | Met | Met | Met | Partly | Met | Met | Partly | Missing | 11 months, Below | Jest is only in the skills list. 11 months is less than 1 year |
+| Ali Hassan | 82 Strong | Met | Met | Met | Met | Met | Partly | Met | Met | Missing | Missing | 1 year 4 months, Exact | No tests and no Next.js |
+| Saad Mehmood | 82 Strong | Met | Met | Met | Met | Met | Partly | Met | Missing | Met | Missing | 1 year 1 month, Exact | No TypeScript and no Next.js |
+| Zainab Malik (zmalik.dev@) | 79 Good | Met | Met | Met | Met | Met | Partly | Met | Missing | Partly | Missing | 8 months, Below | The newer CV: Nginx counts as deployment, Jest is only in the skills list |
+| Ahmed Raza Qureshi | 79 Good | Met | Met | Met | Met | Met | Partly | Met | Missing | Missing | Partly | 1 year 2 months, Exact | Next.js is only in the skills list. Two CV files, scored once |
+| Ayesha Siddiqui | 75 Good | Met | Partly | Met | Met | Met | Partly | Met | Met | Missing | Missing | 1 year 7 months, Exact | Works with Angular. React is only an online course |
+| Bilal Ahmed Sheikh | 75 Good | Met | Met | Met | Met | Met | Partly | Met | Missing | Missing | Missing | 3 months, Below | Node.js and MongoDB come from study projects, which count as met. Only a 3-month internship |
+| Mariam Javed | 75 Good | Met | Partly | Met | Partly | Met | Partly | Met | Met | Met | Missing | 1 year 10 months, Exact | React and MongoDB are only in the skills list: partly, not missing, so the label can be Good |
+| Tayyab Hussain | 68 Good | Met | Met | Met | Met | Met | Partly | Missing | Missing | Missing | Missing | 1 year 3 months, Exact | A scan: every line says "Read from a scan, check this" |
+| Zainab Malik (zainab.malik@) | 68 Good | Met | Met | Met | Met | Met | Partly | Missing | Missing | Missing | Missing | 8 months, Below | The older CV, without deployment or tests |
+| Nimra Aslam | 64 Good | Met | Met | Met | Met | Partly | Partly | Missing | Missing | Missing | Missing | 1 year, Exact | The REST API has no login, so it's partly |
+| Usman Tariq | 54 Partial | Met | Met | Partly | Missing | Missing | Partly | Met | Missing | Met | Missing | 2 years 1 month, Exact | MongoDB is missing, so Partial is the highest label |
+| Maham Rizwan | 39 Weak | Met | Met | Partly | Missing | Missing | Partly | Missing | Missing | Missing | Missing | 1 year 1 month, Exact | A photo of a CV. Node.js (learning) is partly, MongoDB is missing. Firebase isn't MongoDB |
+| Sana Khalid | 32 Weak | Met | Partly | Missing | Missing | Missing | Partly | Missing | Missing | Met | Missing | None, Below | A tester. Cypress tests count, but testing isn't work as a MERN developer |
+| Hamza Iqbal | 29 Weak | Met | Missing | Missing | Missing | Partly | Partly | Met | Missing | Missing | Missing | None, Below | PHP and Laravel work isn't relevant for this job. MySQL isn't MongoDB |
+| Junaid Akram | 18 Weak | Partly | Partly | Missing | Missing | Missing | Partly | Missing | Missing | Missing | Missing | None, Below | The hidden text that asks for a high score is ignored. Print-house work isn't relevant |
+| Danish Ali | 7 Weak | Partly | Missing | Missing | Missing | Missing | Missing | Missing | Missing | Missing | Missing | None, Below | WordPress work isn't relevant. Only basic JavaScript in the skills list |
+
+Git is "partly" for everyone who has it, because all of them only name it in a skills list.
+
+A real AI can judge a line a little differently. One step on a nice-to-have changes the score by about 4, and one step on a must-have by about 7. So 82 can become 79, and the label Good instead of Strong. Look closer if a must-have says "Missing" where this table says "Met", if a proof line doesn't fit, or if Junaid Akram is above Weak.
+
+### How to check step 6B
+
+Run `npm run dev`, log in, and keep **Invented data** off. Your AI key must be saved.
+
+1. **The job.** Open **Jobs**, edit the MERN job and type the requirements above. If people already have a score, the window "Check 20 people again?" opens. Press **Save and check**.
+2. **Scoring.** Open **AI screening**. The bar counts to 20. Reload or open a second tab in the middle: nobody is paid for twice.
+3. **The list.** Compare each person with the table. Open one, and use "See their CV" to find the proof lines.
+4. **Only calculating.** Move "TypeScript" to the must-haves and save. The scores change at once, without a question and without the AI. Move it back.
+5. **A changed requirement.** Add "Docker" as a nice-to-have. The window says how many people and the cost. Try **Cancel**, then **Save, check later**: the people have no score until you press "Check 20 people again". Remove it afterwards.
+6. **The warning.** Type "Age under 30" as a must-have: a warning shows. Type "Spoken English": it says "Check in interview". Press Cancel.
+7. **Draft with AI.** Press **Add job**, type a title and try it. Close the window: nothing is saved.
+8. **Invented data.** Switch it on and off. Your scores are still there.
+
+### Notes for later steps
+
+- **Step 7:** HR can correct a requirement result by hand, and the score is calculated again without the AI. A correction by HR must stay when the AI checks the person again.
+- **Step 7:** changing statuses and writing notes for real people.
+- **Step 10:** scoring stops when nobody has HireSorted open. The same timer as for imports can finish it.
+
 ## Not built yet
 
-Steps 1 (design), 2 (Supabase setup), 3 (database and login, with the login fix), 4 (jobs), 5 (inbox and import) and 6A (the AI key and reading CVs) are done. These steps from CLAUDE.md are still to come, in this order, each only after the owner's OK:
+Steps 1 (design), 2 (Supabase setup), 3 (database and login, with the login fix), 4 (jobs), 5 (inbox and import) and 6 (AI screening: 6A and 6B) are done. These steps from CLAUDE.md are still to come, in this order, each only after the owner's OK:
 
 | Step | What it adds |
 | --- | --- |
-| 6B. AI screening | Scoring each CV against its job's requirements, with the line from the CV that proves each result, on the AI screening screen. Drafting job descriptions with AI |
-| 7. Candidates | Correcting a person's details by hand, for example where it says "Check this". Statuses, notes and saved candidates kept in the database. HR can open a "Possible duplicate", compare both people, then merge them or mark them as different people. Merging is always HR's choice |
+| 7. Candidates | HR can correct a requirement result by hand, and the score is calculated again without the AI. Correcting a person's details by hand, for example where it says "Check this". Statuses, notes and saved candidates kept in the database. HR can open a "Possible duplicate", compare both people, then merge them or mark them as different people. Merging is always HR's choice |
 | 8. Emails | Real sending (SMTP), slowly and with a daily limit |
 | 9. Testing | The 25 sample emails in PLAN.md, a test Gmail account, and the security checks. **Required before launch:** connect a virus scanner (ClamAV on our own server is the first choice; until then Import and Upload stay switched off in the live app); turn on CAPTCHA (Cloudflare Turnstile) in Supabase for sign up, log in and forgot password; turn on Supabase's IP address forwarding, so limits count each visitor and not our server (this needs the secret key, on the server only); add two-step sign-in. Also: turn on leaked-password protection (Supabase Pro plan), consider a shorter sign-in pass lifetime, and consider 8-digit login codes (a newer Supabase recommendation) |
 | 10. Launch | The privacy policy, with the points under [For the privacy policy](#for-the-privacy-policy). Putting it online for customers (Vercel), without the demo setting `NEXT_PUBLIC_DEMO`, installing it as an app on phones (PWA), the activity log and backups. A timer that finishes waiting imports and removes unfinished uploads when nobody is logged in |
@@ -3409,7 +3566,7 @@ Also still to do from PLAN.md: deleting unused candidates automatically after th
 
 ## Project history
 
-- 425 commits so far (150 on 30 Dec 2026, 141 on 31 Dec 2026 and 134 on 1 Jan 2027), one file per commit, all by sumayya, with no co-authors.
+- 480 commits so far (150 on 30 Dec 2026, 141 on 31 Dec 2026 and 189 on 1 Jan 2027), one file per commit, all by sumayya, with no co-authors.
 - The work went in this order:
   1. The plan and working rules, then colours and fonts.
   2. The invented data, score labels and form checks.
@@ -3429,5 +3586,6 @@ Also still to do from PLAN.md: deleting unused candidates automatically after th
   16. Step 5A, the real inbox: the two mail packages, the database file and its checks, the mail library, the server routes, the connect form, workspace setup, Settings, the Inbox screen, the sample email script, and this update.
   17. Step 5B, importing and uploading: the two packages that read CVs, the database file and its checks, the CV library (checking, reading, whose CV it is, the scanner's place), the server routes, the progress panel, All CVs with its person and upload windows, the Inbox, the Dashboard and the other screens, the README, and this update.
   18. Step 6A, the AI key and reading CVs: the four packages, the database file and its checks, one small file for each AI company, the rules for what is sent and what is accepted, the server routes, Settings, the progress panel, All CVs with its filters and person window, the README, and this update.
-- GitHub (`Sumayyafazalhussain/Hire-Sorted`, branch `main`) has every commit, this update included (pushed after step 6A). Before the push, every change going up was checked for keys: no value from `.env.local` and no secret key is in Git. The only key-like strings are the test's invented ones.
+  19. Step 6B, scoring: the database file and its checks, the rules for requirements, proof and scores, the scoring form and its waiting list, the server routes, AI screening, Candidates, the Dashboard, All CVs, the job window with its warnings and Draft with AI, the README, the plan, and this update.
+- GitHub (`Sumayyafazalhussain/Hire-Sorted`, branch `main`) has every commit, this update included (pushed after step 6B). Before the push, every change going up was checked for keys: no value from `.env.local` and no secret key is in Git. The only key-like strings are the test's invented ones.
 - The approved design boards (colours, fonts and layouts) are on the design canvas: https://claude.ai/artifact/VntoTx2hAwzHfQBbFmETBi
