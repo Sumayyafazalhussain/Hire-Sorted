@@ -9,12 +9,12 @@ import { readDoc, readDocx } from "./read-word";
 // and stops it when it takes too long or too much memory, so a file made to
 // block the app can't hold up anything else.
 
-async function read(file: Buffer): Promise<ReadResult> {
+async function read(file: Buffer, visibleOnly: boolean): Promise<ReadResult> {
   switch (kindOf(file.subarray(0, HEAD_BYTES))) {
     case "pdf":
-      return await readPdf(file);
+      return await readPdf(file, visibleOnly);
     case "zip":
-      return readDocx(file);
+      return readDocx(file, visibleOnly);
     case "ole":
       return await readDoc(file);
     case "jpeg":
@@ -27,8 +27,8 @@ async function read(file: Buffer): Promise<ReadResult> {
 }
 
 parentPort?.postMessage("started");
-const { file } = workerData as { file: Uint8Array };
-read(Buffer.from(file.buffer, file.byteOffset, file.byteLength)).then(
+const { file, visibleOnly } = workerData as { file: Uint8Array; visibleOnly: boolean };
+read(Buffer.from(file.buffer, file.byteOffset, file.byteLength), visibleOnly).then(
   (result) => parentPort?.postMessage({ result }),
   // Only the short reason. The error itself may repeat words from the CV.
   (error: unknown) => parentPort?.postMessage({ problem: error instanceof Unreadable ? error.problem : "damaged" }),
