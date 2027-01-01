@@ -115,7 +115,7 @@ const LOOKS_LIKE_WORDS = /^\p{L}[\p{L}\p{M}'’.\-\u200c\u200d]*$/u;
 const closeUp = (line: string) => (/^(?:\p{L} ){3,}\p{L}(?: |$)|^(?:\p{L} )+ (?:\p{L} ?)+$/u.test(line) ? line.split(/ {2,}/).map((w) => w.replace(/ /g, "")).join(" ") : line);
 
 /** "AHMED RAZA" becomes "Ahmed Raza". Names in small letters too. */
-function neat(name: string): string {
+export function neat(name: string): string {
   if (name !== name.toUpperCase() && name !== name.toLowerCase()) return name;
   return name.toLowerCase().replace(/(^|[\s'’.-])(\p{L})/gu, (_, before: string, letter: string) => before + letter.toUpperCase());
 }
