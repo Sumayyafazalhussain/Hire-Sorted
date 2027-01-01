@@ -44,7 +44,7 @@ function senderIs(name: string, sender: NonNullable<Sender>): boolean {
 type Read<F> = { file: F; scan: boolean; looks: Looks; owner: Owner };
 
 /** How likely this is to be the CV among several files. */
-function rank<F extends SortFile>({ file, scan, looks }: Read<F>): number {
+function rank({ file, scan, looks }: Pick<Read<SortFile>, "file" | "scan" | "looks">): number {
   if (looks.isCv && !scan) return 100 + looks.score;
   if (looks.namedExtra) return file.type === "image" ? 0 : 5;
   // Without words to go by, a scanned document comes before a letter, and a letter before a photo.
@@ -93,6 +93,26 @@ export function sortFiles<F extends SortFile>(files: F[], sender: Sender, ours: 
     owner.files.push(one.file);
   }
   return people;
+}
+
+/**
+ * Which of one person's files the AI should read. From each email or upload
+ * that's only the CV itself, never a cover letter, a certificate or a photo.
+ * When someone has nothing that looks like a CV, it's the likeliest file.
+ */
+export function cvsToRead<F extends SortFile & { /** Files of one email belong together. */ email: string | null; /** Chosen before. */ chosen: boolean }>(files: F[]): Set<F> {
+  const ranked = files.map((file) => {
+    const looks = looksLikeACv(file.text, file.name);
+    const one = { file, scan: isScan(file), looks };
+    return { file, rank: rank(one), isLikely: (looks.isCv || one.scan) && !looks.namedExtra };
+  });
+  const mains = ranked.filter((one) => one.file.email === null || !ranked.some((other) => other.file.email === one.file.email && other.rank > one.rank));
+  // Two files of one email that look just as much like the CV: the first one.
+  const firsts = mains.filter((one, n) => one.file.email === null || mains.findIndex((other) => other.file.email === one.file.email) === n);
+  const likely = firsts.filter((one) => one.isLikely);
+  if (likely.length > 0 || files.some((file) => file.chosen)) return new Set(likely.map((one) => one.file));
+  const best = firsts.toSorted((a, b) => b.rank - a.rank)[0];
+  return new Set(best ? [best.file] : []);
 }
 
 /** Whether a certificate or a photo names this person, in its own name or its words. */
